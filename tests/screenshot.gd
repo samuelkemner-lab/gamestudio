@@ -171,6 +171,31 @@ func _run() -> void:
 		tabs2.current_tab = 0
 		main.close_loopr()
 
+	if want.call("phonelife"):
+		var g: GameState = main.game
+		g.night = {"jobs": ["release_3star", "busk", "earn_150"], "jobs_done": ["busk"], "busk": 1, "earned": 85}
+		g.reputation = maxi(g.reputation, 20)
+		g.street_cred = maxi(g.street_cred, 16)
+		main._update_jobs()
+		main.player.position = Vector3(-0.2, 0.05, -0.2)
+		main.player.rotation.y = deg_to_rad(-95)
+		main.player.camera.rotation.x = deg_to_rad(-4)
+		for i in 8:
+			await physics_frame
+		await _save(out + "/shot_jobs_hud.png")
+		for line in [["Spike", "i'm at the snackbar. who wants a kapsalon"], ["Big Earl", "bring two"], ["Lil Tear", "no onions pls they make me cry. more than usual"]]:
+			g.message(PhoneLife.CREW, "%s: %s" % line)
+		main.toggle_phone()
+		main.phone.open_thread(PhoneLife.CREW)
+		await _save(out + "/shot_phone_crew.png")
+		var o := PhoneLife._make_offer(g, PhoneLife.offer("kees_fish"))
+		g.message(str(o.from), str(o.text))
+		main.phone.open_thread("Ome Kees")
+		await _save(out + "/shot_phone_offer.png")
+		main.phone.open_app("goals")
+		await _save(out + "/shot_phone_tonight.png")
+		main.toggle_phone()
+
 	if want.call("shop"):
 		main.game.money = 400
 		main.toggle_phone()

@@ -1,4 +1,4 @@
-# Studio Grind (prototype v0.13)
+# Studio Grind (prototype v0.14)
 
 Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapkamer en bouwt beats in **LOOPR**.
 
@@ -42,6 +42,29 @@ Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van n
 4. Klik **RECORD TAKE**. De rapper rapt twee maten en geeft een oordeel (1–5 sterren). Elke retake kost geduld.
 5. Klik **FINISH** om de beste take uit te brengen. Je krijgt geld, reputatie en Street Cred.
 6. Pas op met het volume: de geluidsmeter loopt op. Bij 100% belt de buurman de politie (€40 boete).
+
+## In v0.14: elke nacht wat te doen
+- **TONIGHT (linksboven in beeld, en bovenaan in de Goals-app):** elke nacht 3 klussen: één studio, één straat, één hustle. Bijvoorbeeld:
+  - een track van 3+ sterren uitbrengen;
+  - busken op Centraal;
+  - €150 verdienen.
+  - Elke klus betaalt apart. Alle drie = +€50 en +1 REP.
+  - Elke nacht alles af = jobstreak: +€10 extra per nacht, max +€50.
+- **Je telefoon leeft:** ongeveer elke 35–75 seconden gebeurt er iets.
+  - Rappers sturen DM's en reageren op je laatste track (of zijn jaloers als je met een ander werkte).
+  - De groepschat **KADE 17 CREW** loopt uit de hand.
+  - Mama, Henk, de huisbaas en apps sturen berichten.
+  - Tot 3 rappers bellen per nacht. Tijdens het opnemen word je niet gestoord.
+- **Side jobs in je DM's (DEAL / NAH):**
+  - Ome Kees wil vis, Mo daagt je uit voor de KADE RUN onder 30 s, Yasmina wil je op de open mic, Zoef heeft een piekbonus.
+  - Spike wil dat je gaat busken, Big Earl zoekt een oude tape, Ghost wil een 3★-track.
+  - Henk betaalt in wijn als je het stil houdt, en de kiosk geeft gratis koffie.
+  - Elke job heeft een deadline. Zonder antwoord binnen een uur vervalt hij.
+- **Snel antwoorden:** onder elk bericht staan drie antwoorden ("say less", "love you ma"…). Soms antwoorden ze terug.
+- **Niet storen** (Settings): geen oproepen, geen banners.
+- **12 lost tapes:** verstopt in hoeken, achter containers en aan het eind van kades in alle vier de wijken.
+  - Elke tape: €10.
+  - Alle 12: het Dusty drum kit gratis.
 
 ## In v0.13: leven op straat
 - **Energie (groene balk onder de geluidsmeter):** loopt leeg door de nacht, sneller bij sprinten en in de regen zonder paraplu. Leeg = moe, trager.

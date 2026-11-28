@@ -77,6 +77,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	Dailies.enabled = false  # switched on in their own section
+	PhoneLife.enabled = false
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -1065,6 +1067,139 @@ func _run() -> void:
 	check(arc.counts.miss >= 1 and arc.combo == 0, "let a note pass: miss, combo gone")
 	arc.quit()
 	check(not arc.visible, "ESC: walk away from the machine")
+
+	# ---------- TONIGHT: three jobs a night ----------
+	Dailies.enabled = true
+	gs.night = {}
+	gs.stats.erase("job_streak")
+	gs.stats.erase("jobs_last_day")
+	var jobs := Dailies.tonight(gs)
+	check(jobs.size() == 3 and Dailies.item(jobs[0]).cat == "studio" and Dailies.item(jobs[1]).cat == "street" and Dailies.item(jobs[2]).cat == "hustle",
+		"three jobs tonight: studio, street, hustle (%s)" % ", ".join(jobs))
+	var jobs_again: Array = gs.night.jobs.duplicate()
+	gs.night = {}
+	check(Dailies.tonight(gs) == jobs_again, "same night = same jobs (seeded by the day)")
+	gs.night = {"jobs": ["busk", "pigeons", "scratch"], "jobs_done": []}
+	var m_jobs := gs.money
+	gs.track("busk")
+	check(Dailies.done("busk", gs) and gs.money == m_jobs + int(Dailies.item("busk").money), "busking ticks off 'Busk at Centraal' and pays")
+	main._update_jobs()
+	check(main._jobs_label.text.contains("[x] Busk") and main._jobs_label.text.contains("[  ] Feed"), "TONIGHT list in the HUD, top left")
+	gs.track("pigeons")
+	var m_all := gs.money
+	gs.track("scratch")
+	check(gs.night.get("jobs_bonus", false) and gs.money >= m_all + int(Dailies.item("scratch").money) + Dailies.ALL_BONUS, "all three: night bonus +€%d" % Dailies.ALL_BONUS)
+	check(Dailies.streak(gs) == 1, "job streak starts")
+	gs.day += 1
+	gs.night = {"jobs": ["coffee"], "jobs_done": []}
+	var m_st := gs.money
+	gs.track("coffee")
+	check(gs.money >= m_st + int(Dailies.item("coffee").money) + Dailies.ALL_BONUS + Dailies.STREAK_STEP and Dailies.streak(gs) == 2, "next night again: streak 2, +€%d extra" % Dailies.STREAK_STEP)
+	gs.day -= 1
+	gs.night = {"jobs": ["earn_150"], "jobs_done": []}
+	gs.add(150, 0, 0)
+	check(Dailies.done("earn_150", gs), "earning money counts towards 'Earn €150 tonight'")
+	gs.night = {"jobs": ["release_3star"], "jobs_done": []}
+	gs.record_track("big_earl", 3, 70)
+	check(Dailies.done("release_3star", gs) and int(gs.night.release) == 1, "releasing a 3-star track counts")
+	main.phone.visible = true
+	main.phone.open_app("goals")
+	check(main.phone._screen.get_child_count() > 3, "Goals app shows TONIGHT on top")
+	main.phone.visible = false
+	Dailies.enabled = false
+
+	# ---------- the phone lives: DMs, crew chat, side jobs, quick replies ----------
+	gs.night = {}
+	gs.minutes = 22 * 60
+	gs.reputation = maxi(gs.reputation, 20)
+	gs.street_cred = maxi(gs.street_cred, 16)
+	var prng := RandomNumberGenerator.new()
+	prng.seed = 42
+	var acts: Array = []
+	for mm in range(22 * 60, 30 * 60):
+		gs.minutes = mm
+		acts.append_array(PhoneLife.tick(gs, {"busy": false, "can_call": true}, prng))
+	var n_msg := acts.filter(func(a): return a.kind == "msg").size()
+	check(int(gs.night.pings) >= 6 and n_msg >= 6, "a night of phone life: %d pings, %d messages, %d calls" % [int(gs.night.pings), n_msg, acts.size() - n_msg])
+	var froms := {}
+	for a in acts:
+		if a.kind == "msg":
+			froms[str(a.from)] = true
+	check(froms.size() >= 3, "from different people: %s" % ", ".join(froms.keys()))
+	gs.night = {}
+	gs.minutes = 23 * 60
+	check(PhoneLife.tick(gs, {"busy": true, "can_call": false}, prng).is_empty(), "no pings while you're recording")
+	# side job: Zoef peak hour, DEAL, two deliveries
+	gs.night = {}
+	gs.inbox = []
+	var zo := PhoneLife._make_offer(gs, PhoneLife.offer("zoef_peak"))
+	gs.message(str(zo.from), str(zo.text))
+	check(PhoneLife.open_offer(gs, "Zoef") == "zoef_peak", "side job in the DMs waits for DEAL / NAH")
+	main.phone.visible = true
+	main.phone.open_thread("Zoef")
+	var deal_btn: Button = null
+	for b in main.phone._screen.find_children("*", "Button", true, false):
+		if (b as Button).text == "DEAL":
+			deal_btn = b
+	check(deal_btn != null, "DEAL button in the chat")
+	deal_btn.pressed.emit()
+	check(PhoneLife.offers(gs).zoef_peak.state == "accepted", "DEAL: side job accepted")
+	var m_off := gs.money
+	gs.track("delivery")
+	gs.track("delivery")
+	check(PhoneLife.offers(gs).zoef_peak.state == "done" and gs.money >= m_off + 20, "two deliveries: peak bonus paid (+€20)")
+	check(int(gs.night.get("offer_done", 0)) == 1, "counts as a finished side job")
+	# lapsed and failed
+	gs.night = {}
+	PhoneLife._make_offer(gs, PhoneLife.offer("spike_busk"))
+	gs.minutes += PhoneLife.ANSWER_WINDOW + 1
+	PhoneLife.tick(gs, {"busy": true})
+	check(PhoneLife.offers(gs).spike_busk.state == "lapsed", "no answer within the hour: offer lapses")
+	gs.night = {}
+	PhoneLife._make_offer(gs, PhoneLife.offer("kees_fish"))
+	PhoneLife.answer(gs, "kees_fish", true)
+	gs.minutes += 200
+	var fails := PhoneLife.tick(gs, {"busy": true})
+	check(PhoneLife.offers(gs).kees_fish.state == "failed" and fails.size() == 1, "deadline missed: side job failed, Ome Kees lets you know")
+	# Henk: keep it quiet
+	gs.night = {}
+	gs.noise = 10.0
+	PhoneLife._make_offer(gs, PhoneLife.offer("henk_quiet"))
+	PhoneLife.answer(gs, "henk_quiet", true)
+	gs.buffs.gift = false
+	gs.minutes += 121
+	PhoneLife.tick(gs, {"busy": true})
+	check(PhoneLife.offers(gs).henk_quiet.state == "done" and gs.buffs.gift, "kept it quiet for Henk: wine at the door (neighbours more patient)")
+	# quick replies
+	gs.night = {}
+	gs.inbox = []
+	gs.message("Lil Tear", "do u think the moon gets lonely")
+	var qr := PhoneLife.quick_replies(gs, "Lil Tear")
+	check(qr.size() == 3, "quick replies under a rapper's DM")
+	PhoneLife.reply(gs, "Lil Tear", qr[0], prng)
+	check(PhoneLife.quick_replies(gs, "Lil Tear").is_empty() and int(gs.night.reply) == 1 and gs.inbox[-1].me, "reply sent, counts for 'Reply to 2 messages'")
+	main.phone.visible = false
+	# do not disturb
+	gs.stats.dnd = true
+	main._banner_t = 0.0
+	gs.message("Mama", "Are you eating well?")
+	check(main._banner_t == 0.0, "do not disturb: no banner")
+	gs.stats.dnd = false
+
+	# ---------- lost tapes ----------
+	check(LostTapes.SPOTS.size() == 12 and LostTapes.bodies.size() + LostTapes.found(gs).size() == 12, "12 lost tapes hidden over Zuidkade, Centraal, Marktplein and Havenkwartier")
+	gs.records.tapes = []
+	var tape_body: StaticBody3D = LostTapes.bodies.get("zk_alley")
+	var m_tape := gs.money
+	main._on_interacted(tape_body)
+	check("zk_alley" in LostTapes.found(gs) and gs.money == m_tape + LostTapes.MONEY and int(gs.night.get("tape", 0)) == 1, "pick up a lost tape: +€%d" % LostTapes.MONEY)
+	check(LostTapes.collect(gs, "zk_alley").is_empty(), "each tape only once")
+	gs.upgrades.erase("kit_dusty")
+	for sp in LostTapes.SPOTS:
+		if not sp.id in LostTapes.found(gs) and sp.id != "hv_club":
+			LostTapes.collect(gs, sp.id)
+	var last_tape := LostTapes.collect(gs, "hv_club")
+	check(last_tape.set_done and last_tape.kit and "kit_dusty" in gs.upgrades, "all 12 tapes: the Dusty drum kit for free")
 	main._set_ui_mode(false)
 	main._talk_mode = ""
 

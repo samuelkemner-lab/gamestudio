@@ -254,6 +254,8 @@ func sell_fish() -> int:
 		return 0
 	game.items.erase("vis")
 	game.add(n * FISH_PRICE, 0, 0)
+	game.track("fish_sold", n)
+	game.track("sell_fish")
 	message.emit("Sold %d fish to Ome Kees for €%d." % [n, n * FISH_PRICE])
 	return n * FISH_PRICE
 

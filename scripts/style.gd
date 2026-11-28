@@ -61,6 +61,7 @@ static func haircut(gs: GameState, kind: String) -> bool:
 	gs.stats.fresh_until = gs.day + int(c.nights) - 1
 	gs.stats.fresh_drip = int(c.drip)
 	gs.add(0, 1, 0)
+	gs.track("haircut")
 	return true
 
 

@@ -6,6 +6,7 @@ signal changed
 signal notified(from: String, text: String)  # new message: phone banner
 signal goal_completed(goal: Dictionary)
 signal leveled(level: int)
+signal tracked(key: String)  # a per-night counter changed (dailies, side jobs)
 
 const RENT := 100  # per week, due every 7th night
 const PLAQUES := [[25000, "gold"], [100000, "platinum"], [500000, "diamond"]]
@@ -74,6 +75,14 @@ func add(money_delta: int, rep_delta: int, cred_delta: int) -> void:
 	street_cred = maxi(street_cred + cred_delta, 0)
 	changed.emit()
 	save()
+	if money_delta > 0:
+		track("earned", money_delta)
+
+
+## Count something that happened tonight (night counters drive TONIGHT jobs and side jobs from DMs).
+func track(key: String, n := 1) -> void:
+	night[key] = int(night.get(key, 0)) + n
+	tracked.emit(key)
 
 
 ## song = arranged in the Playlist (4+ bars, 2+ patterns): a full song streams 1.5x better.
@@ -85,6 +94,13 @@ func record_track(rapper_id: String, stars: int, score: int, song: bool = false)
 		last_release_day = day
 	tracks.append({"rapper": rapper_id, "stars": stars, "score": score, "day": day, "streams": 0, "song": song})
 	save()
+	track("release")
+	if stars >= 3:
+		track("release3")
+	if stars >= 4:
+		track("release4")
+	if song:
+		track("release_song")
 
 
 ## Minute (from 00:00 day 1 base) at which you pass out. Snacks keep you up longer.

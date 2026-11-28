@@ -54,6 +54,7 @@ var _lpf: AudioEffectLowPassFilter
 var fishing: Fishing
 var trial: TimeTrial
 var arcade: ArcadeUI
+var _jobs_label: Label
 var _fish_line: MeshInstance3D  # chosen destination, waiting for "check in or not"
 const DISTRICT_ORIGINS := {"centraal": Vector3(0, 0, 1500), "markt": Vector3(0, 0, 2200), "haven": Vector3(0, 0, 2900)}
 const METRO_ORIGIN := Vector3(0, -80, 3600)
@@ -172,6 +173,9 @@ func _ready() -> void:
 	trial.gate_passed.connect(func(i: int, n: int): _play_sfx(AmbienceSynth.beep()); show_toast("Gate %d/%d  ·  %.1f s" % [i, n, trial.t]))
 	trial.finished.connect(_on_trial_finished)
 	trial.aborted.connect(func(reason: String): show_toast(reason))
+	LostTapes.build(city, "zuidkade", game)
+	for did in districts:
+		LostTapes.build(districts[did], did, game)
 	for d in districts.values():
 		d.set_player(player)
 		d.game = game
@@ -258,6 +262,7 @@ func _ready() -> void:
 		game.nightly_messages()
 	game.notified.connect(_on_notified)
 	game.goal_completed.connect(_on_goal)
+	game.tracked.connect(_on_tracked)
 	game.leveled.connect(func(lv):
 		_play_sfx(AmbienceSynth.cash())
 		show_toast("LEVEL UP! Producer level %d  (+€%d)" % [lv, 25 * lv]))
@@ -328,6 +333,8 @@ func _tick_clock(delta: float) -> void:
 		_maybe_call()
 		game.check_goals()
 		_vitals_tick()
+		_phone_tick()
+		_update_jobs()
 	var line := "DAY %d   ·   %s   ·   %s" % [game.day, game.clock_text(), area_title()]
 	if player and player.riding:
 		line += "\nE-STEP  %d km/h  ·  battery %d%%" % [int(round(player.riding.speed * 3.6)), int(ceil(float(game.estep.battery)))]
@@ -496,6 +503,8 @@ func _on_interacted(target: Object) -> void:
 			player._play_fx(AmbienceSynth.tick(1400.0))
 		"fish":
 			start_fishing(target)
+		"tape":
+			_pick_tape(target)
 		"trial":
 			var best := float(game.records.get("trial_best", 0.0))
 			show_toast("KADE RUN: quay → side street → main road. Mo %.0f s · Jesse %.0f s · Bilal %.0f s · you %s.%s" % [
@@ -506,6 +515,7 @@ func _on_interacted(target: Object) -> void:
 			show_toast("W go · S brake · A/D steer · B bell · E/SPACE get off")
 		"cat":
 			city.cat.pet()
+			game.track("cat")
 			if _cat_day != game.day:
 				_cat_day = game.day
 				game.add_buff("chill", 1)
@@ -534,6 +544,7 @@ func _on_interact_empty() -> void:
 
 func _talk_pedestrian(n: NPC) -> void:
 	_talk_npc = n
+	game.track("talk")
 	n.pause_route(60.0)
 	n.face(player.global_position)
 	n.play("idle")
@@ -594,6 +605,7 @@ func _on_talk_chosen(id: String) -> void:
 			"spray":
 				if Vitals.take(game, "keelspray"):
 					session.hype += 5
+					game.track("spray")
 					n.say(StreetTalk._pick(["*sprays* Ahh, smooth. Okay, I'm ready.", "Honey-lemon? Respect. Voice is clean now.", "*cough* ...okay that actually helps."]), 3.0)
 		_talk_npc = null
 		return
@@ -779,6 +791,7 @@ func go_to_sleep() -> void:
 	if in_city:
 		_leave_city()
 	var night := game.sleep()
+	_update_jobs()
 	results.show_night(night)
 	_set_ui_mode(true)
 
@@ -842,6 +855,8 @@ func _maybe_call(force := false) -> void:
 	if in_menu or session.is_active() or not game.pending.is_empty() or call_ui.ringing or results.visible:
 		return
 	var m := game.minutes
+	if not force and bool(game.stats.get("dnd", false)):
+		return
 	if not force and (game.calls_tonight >= 2 or m < 22 * 60 + 15 or m > 26 * 60 + 30 or randf() > 0.025):
 		return
 	var pool: Array = Rappers.all().filter(func(r): return session.can_book(r))
@@ -852,6 +867,7 @@ func _maybe_call(force := false) -> void:
 
 func _on_call_answered(r: Dictionary) -> void:
 	game.calls_tonight += 1
+	game.track("call_answered")
 	game.log_call(str(r.name), "answered")
 	if not session.can_book(r):
 		return
@@ -875,6 +891,64 @@ func _on_call_missed(r: Dictionary) -> void:
 	game.message(str(r.name), "called u. u dont pick up?? hit me if ur free")
 
 
+## Something happened tonight: pay finished TONIGHT jobs and side jobs from the DMs.
+func _on_tracked(key: String) -> void:
+	var r := Dailies.check(game)
+	for j in r.jobs:
+		_banner_from.text = "TONIGHT  ·  JOB DONE"
+		_banner_text.text = "%s   +€%d  +%d XP" % [j.text, int(j.money), int(j.xp)]
+		_banner_t = 4.5
+		_play_sfx(AmbienceSynth.cash())
+	if r.all:
+		_banner_from.text = "TONIGHT  ·  ALL JOBS DONE"
+		_banner_text.text = "Night bonus +€%d  +1 REP   ·   job streak %d" % [int(r.bonus), Dailies.streak(game)]
+		_banner_t = 5.5
+	for a in PhoneLife.on_track(game, key):
+		game.message(str(a.from), str(a.text))
+	_update_jobs()
+
+
+## Every game minute: the phone director decides if a rapper texts, the crew chat pops off, a side job comes in or someone calls.
+func _phone_tick() -> void:
+	if in_menu or not PhoneLife.enabled:
+		return
+	var busy := session.state == Session.State.RECORDING or results.visible or transit.is_riding()
+	var can_call := not session.is_active() and game.pending.is_empty() and not call_ui.ringing and not results.visible
+	for a in PhoneLife.tick(game, {"busy": busy, "can_call": can_call}):
+		match str(a.kind):
+			"msg":
+				game.message(str(a.from), str(a.text))
+			"call":
+				_maybe_call(true)
+
+
+func _update_jobs() -> void:
+	if _jobs_label == null:
+		return
+	var lines := ["TONIGHT"]
+	for id in Dailies.tonight(game):
+		var j := Dailies.item(id)
+		var ok := Dailies.done(id, game)
+		var t := int(j.target)
+		lines.append("%s %s%s" % ["[x]" if ok else "[  ]", j.text, ("  %d/%d" % [Dailies.progress(id, game), t]) if t > 1 and not ok else ""])
+	var st := Dailies.streak(game)
+	if st >= 2:
+		lines.append("job streak %d" % st)
+	_jobs_label.text = "\n".join(lines)
+
+
+func _pick_tape(target: Object) -> void:
+	var r := LostTapes.collect(game, str(target.get_meta("tape")))
+	if r.is_empty():
+		return
+	_play_sfx(AmbienceSynth.chime())
+	var line := "LOST TAPE %d/%d: \"%s\"  +€%d" % [r.count, r.total, r.name, r.money]
+	if r.set_done:
+		line += "  ·  ALL TAPES FOUND! " + ("The Dusty drum kit is yours (LOOPR)." if r.kit else "+3 REP.")
+		room.apply_upgrades(game.upgrades)
+	show_toast(line)
+
+
 func _on_goal(g: Dictionary) -> void:
 	_banner_from.text = "GOAL COMPLETE"
 	var reward := []
@@ -890,6 +964,10 @@ func _on_goal(g: Dictionary) -> void:
 
 func _on_notified(from: String, text: String) -> void:
 	if in_menu:
+		return
+	if bool(game.stats.get("dnd", false)):
+		if phone.visible:
+			phone._render()
 		return
 	_banner_from.text = "MESSAGE  ·  " + from
 	_banner_text.text = text.substr(0, 70) + ("…" if text.length() > 70 else "")
@@ -1091,6 +1169,7 @@ func _zoef_update() -> void:
 
 ## Pay out: full pay on time (half when late), tip for speed, +30% tips in the rain.
 func complete_delivery() -> Dictionary:
+	game.track("delivery")
 	var left := int(zoef.until) - game.minutes
 	var pay := int(zoef.pay) if left >= 0 else int(zoef.pay) / 2
 	var tip := randi() % 3
@@ -1127,6 +1206,7 @@ func use_item(id: String) -> void:
 			var flock := _nearest_flock()
 			if flock and flock.feed(35.0):
 				Vitals.take(game, "brood")
+				game.track("pigeons")
 				show_toast("You crumble the bread. The pigeons decide you're their new best friend.")
 				return
 	var line := Vitals.use(game, id)
@@ -1153,6 +1233,7 @@ func toggle_umbrella() -> void:
 
 ## Maas Miljoen scratch card: odds printed on the back, pays back about 55%.
 func scratch_card(r := -1.0) -> int:
+	game.track("scratch")
 	var v := randf() if r < 0.0 else r
 	var prize := 0
 	if v < 0.0001:
@@ -1259,6 +1340,7 @@ func start_fishing(spot: Node3D) -> void:
 
 func _on_catch(res: Dictionary) -> void:
 	game.stats.catches = int(game.stats.get("catches", 0)) + 1
+	game.track("catch")
 	game.add_xp(3)
 	match str(res.kind):
 		"fish":
@@ -1451,6 +1533,7 @@ func _board(kind: String, dest: String, checked_in := true) -> void:
 		_play_sfx(AmbienceSynth.beep())
 	else:
 		game.stats.dodges = int(game.stats.get("dodges", 0)) + 1
+	game.track("ride")
 	if kind == "metro":
 		transit.board_metro(dest, checked_in)
 	else:
@@ -1592,6 +1675,8 @@ func play_arcade(seed_val := -1) -> void:
 
 func _on_arcade_finished(final_score: int) -> void:
 	var r := ArcadeUI.result(game, final_score)
+	if final_score >= 10000:
+		game.track("arcade10k")
 	var line := "BEAT DROP: %d%s" % [final_score, "  ·  new high score!" if r.high else ""]
 	if not r.new_names.is_empty():
 		line += "  ·  you beat %s on the machine: +€%d" % [" & ".join(r.new_names), r.money]
@@ -1609,6 +1694,9 @@ func _on_trial_started() -> void:
 
 func _on_trial_finished(time: float) -> void:
 	var r := TimeTrial.result(game, time)
+	game.track("kade_run")
+	if time < 30.0:
+		game.track("kade_fast30")
 	trial.update_board(game)
 	_play_sfx(AmbienceSynth.cash() if int(r.money) > 0 else AmbienceSynth.chime())
 	var line := "FINISH  %.2f s%s" % [time, "  ·  personal best!" if r.pb else ""]
@@ -1686,6 +1774,7 @@ func _club(id: String) -> int:
 		line = "Polite clapping. Your beat needs more work."
 	game.add(tips, rep, cred)
 	game.add_xp(score / 2)
+	game.track("openmic")
 	_play_sfx(AmbienceSynth.cash())
 	show_toast("%s  +%d REP  +%d CRED%s" % [line, rep, cred, "  +€%d tips" % tips if tips > 0 else ""])
 	return score
@@ -1697,6 +1786,7 @@ func _district_spot(kind: String) -> void:
 			if game.spend(3):
 				game.add_buff("awake", 30)
 				Vitals.coffee(game)
+				game.track("coffee")
 				_play_sfx(AmbienceSynth.cash())
 				show_toast("Black coffee from the kiosk. +30 min, +20 energy.%s" % ("  (that's a lot of coffee: jittery)" if Vitals.has(game, "jitter") else ""))
 			else:
@@ -1711,6 +1801,7 @@ func _district_spot(kind: String) -> void:
 
 ## Play your beats on the station square for 30 minutes. Tips depend on your releases, REP and weather.
 func busk() -> int:
+	game.track("busk")
 	var best := 0
 	for tr in game.tracks:
 		best = maxi(best, int(tr.stars))
@@ -1860,7 +1951,8 @@ func start_game() -> void:
 	menu_cam.queue_free()
 	player.camera.current = true
 	_set_ui_mode(false)
-	show_toast("New DMs on your phone  [TAB]")
+	_update_jobs()
+	show_toast("Tonight's jobs: top left.  New DMs on your phone  [TAB]")
 
 
 # ---------- HUD ----------
@@ -1877,6 +1969,11 @@ func _build_hud() -> void:
 	var controls := UIKit.label("WASD move  ·  SHIFT sprint  ·  CTRL crouch  ·  Z lie down  ·  F light  ·  E interact  ·  TAB phone", 14, Color(0.85, 0.8, 1.0, 0.6))
 	controls.position = Vector2(24, 44)
 	hud.add_child(controls)
+	_jobs_label = UIKit.label("", 14, Color(1.0, 0.93, 0.75, 0.92))
+	_jobs_label.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.07))
+	_jobs_label.add_theme_constant_override("outline_size", 6)
+	_jobs_label.position = Vector2(24, 74)
+	hud.add_child(_jobs_label)
 
 	# Stats (top right)
 	var stats_panel := PanelContainer.new()

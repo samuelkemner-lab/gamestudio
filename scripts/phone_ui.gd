@@ -185,6 +185,12 @@ func badge_for(id: String) -> int:
 				if c.kind == "missed" and int(c.day) == _gs.day:
 					n += 1
 			return n
+		"goals":
+			var open := 0
+			for jid in Dailies.tonight(_gs):
+				if not Dailies.done(jid, _gs):
+					open += 1
+			return open
 	return 0
 
 
@@ -322,6 +328,7 @@ func _chat(from: String) -> void:
 			row.add_child(_spacer())
 		row.add_child(bubble)
 		_screen.add_child(row)
+	_reply_row(from)
 	var r := _rapper_named(from)
 	if r.is_empty():
 		return
@@ -342,6 +349,39 @@ func _chat(from: String) -> void:
 			_render())
 		actions.add_child(b)
 	_screen.add_child(actions)
+
+
+## Side job waiting for an answer: DEAL / NAH. Otherwise quick replies to the last message.
+func _reply_row(from: String) -> void:
+	var offer_id := PhoneLife.open_offer(_gs, from)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	if offer_id != "":
+		var o := PhoneLife.offer(offer_id)
+		var reward := "€%d" % int(o.get("money", 0)) if int(o.get("money", 0)) > 0 else ("+%d energy" % int(o.energy) if o.has("energy") else "a favour")
+		row.add_child(UIKit.label("side job · " + reward, 13, UIKit.GOLD))
+		row.add_child(_spacer())
+		for yes in [true, false]:
+			var b := UIKit.button("DEAL" if yes else "NAH", UIKit.ACCENT if yes else UIKit.PANEL_LIGHT, 14)
+			var y: bool = yes
+			b.pressed.connect(func():
+				PhoneLife.answer(_gs, offer_id, y)
+				_render())
+			row.add_child(b)
+		_screen.add_child(row)
+		return
+	var quick := PhoneLife.quick_replies(_gs, from)
+	if quick.is_empty():
+		return
+	row.add_child(_spacer())
+	for q in quick:
+		var b := UIKit.button(str(q), UIKit.PANEL_LIGHT, 13)
+		var t: String = q
+		b.pressed.connect(func():
+			PhoneLife.reply(_gs, from, t)
+			_render())
+		row.add_child(b)
+	_screen.add_child(row)
 
 
 # ---------- Phone ----------
@@ -538,6 +578,8 @@ func _goals() -> void:
 	var next_rent := 7 - ((_gs.day - 1) % 7)
 	_screen.add_child(UIKit.label("Release streak: %d night%s (streams ×%.1f)  ·  rent €%d in %d night%s" % [
 		_gs.streak, "" if _gs.streak == 1 else "s", _gs.streak_mult(), GameState.RENT, next_rent, "" if next_rent == 1 else "s"], 12, UIKit.CYAN))
+	_tonight()
+	_screen.add_child(UIKit.label("GOALS", 14, UIKit.DIM))
 	for g in Goals.active(_gs):
 		var card := _card()
 		var v := VBoxContainer.new()
@@ -563,6 +605,24 @@ func _goals() -> void:
 		_screen.add_child(UIKit.label("On your wall: " + ", ".join(pl.map(func(x): return str(x).capitalize() + " plaque")), 12, UIKit.GOLD))
 
 
+## Tonight's three jobs on top of the Goals app, with the night bonus and the streak.
+func _tonight() -> void:
+	var ids := Dailies.tonight(_gs)
+	if ids.is_empty():
+		return
+	var st := Dailies.streak(_gs)
+	_screen.add_child(UIKit.label("TONIGHT  ·  all 3 = +€%d +1 REP%s" % [Dailies.ALL_BONUS + mini(maxi(st, 0) * Dailies.STREAK_STEP, Dailies.STREAK_MAX), "  ·  streak %d" % st if st > 0 else ""], 14, UIKit.POP))
+	for id in ids:
+		var j := Dailies.item(id)
+		var ok := Dailies.done(id, _gs)
+		var card := _card(Color("1f3326") if ok else UIKit.PANEL)
+		var v := VBoxContainer.new()
+		card.add_child(v)
+		v.add_child(UIKit.wrap_label(("DONE  " if ok else "") + str(j.text), 15, UIKit.TEXT, 330))
+		v.add_child(UIKit.label("%d / %d    €%d  ·  +%d XP  ·  %s" % [Dailies.progress(id, _gs), int(j.target), int(j.money), int(j.xp), str(j.cat)], 12, UIKit.GOLD))
+		_screen.add_child(card)
+
+
 # ---------- Settings ----------
 
 func _settings() -> void:
@@ -573,6 +633,12 @@ func _settings() -> void:
 		hints_toggled.emit(_easy)
 		_render())
 	_screen.add_child(h)
+	var dnd := bool(_gs.stats.get("dnd", false))
+	var d := UIKit.button("Do not disturb: %s" % ("ON (no calls, no banners)" if dnd else "OFF"), UIKit.PANEL_LIGHT, 14)
+	d.pressed.connect(func():
+		_gs.stats.dnd = not dnd
+		_render())
+	_screen.add_child(d)
 	var q := UIKit.button("Graphics quality (F9)", UIKit.PANEL_LIGHT, 14)
 	q.pressed.connect(func(): quality_toggled.emit())
 	_screen.add_child(q)

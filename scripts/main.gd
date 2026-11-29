@@ -311,6 +311,11 @@ func _process(delta: float) -> void:
 	if fill:
 		fill.bg_color = UIKit.CYAN.lerp(UIKit.POP, game.noise / 100.0)
 	_tick_clock(delta)
+	# per-frame systems (these only ran in tests before v0.15)
+	_apply_vitals(delta)
+	_zoef_update()
+	_step_update()
+	_update_fish_line()
 	if _banner_t > 0.0:
 		_banner_t -= delta
 		_banner.modulate.a = clampf(_banner_t * 2.0, 0.0, 1.0)
@@ -424,6 +429,13 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			elif not _ui_open() and not transit.is_riding():
 				use_item(Vitals.HOTBAR[idx])
+				get_viewport().set_input_as_handled()
+		KEY_Y, KEY_N:
+			if call_ui.ringing:
+				if event.physical_keycode == KEY_Y:
+					call_ui.answer()
+				else:
+					call_ui.decline()
 				get_viewport().set_input_as_handled()
 		KEY_U:
 			if not _ui_open():

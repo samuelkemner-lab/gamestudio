@@ -285,10 +285,6 @@ func dap() -> void:
 		anim.play(ANIM["dap"], 0.15, 0.55)
 
 
-func is_walking() -> bool:
-	return not _path.is_empty()
-
-
 func face(point: Vector3) -> void:
 	var d := point - global_position
 	d.y = 0.0

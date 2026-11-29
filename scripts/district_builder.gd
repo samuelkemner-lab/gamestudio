@@ -95,10 +95,6 @@ func spawn_point() -> Vector3:
 	return metro_exit_point()
 
 
-func tram_stop_point() -> Vector3:
-	return to_global(Vector3(tram_stop_x, 0.05, ROAD_HW + 1.0))
-
-
 # ================= Shared street =================
 
 func _ground(o: Dictionary) -> void:

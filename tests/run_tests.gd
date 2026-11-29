@@ -611,11 +611,11 @@ func _run() -> void:
 	main._on_zoef("start")
 	check(not main.zoef.is_empty() and main._zoef_marker != null, "Zoef: order accepted, pickup marker")
 	pl.global_position = city.to_global(main.zoef.pick)
-	main._zoef_update()
+	main._process(0.016)
 	check(main.zoef.picked, "picked up at the snackbar")
 	var zoef_cash := gs.money
 	pl.global_position = city.to_global(main.zoef.drop)
-	main._zoef_update()
+	main._process(0.016)
 	check(main.zoef.is_empty() and gs.money > zoef_cash and gs.deliveries == 1, "delivered: paid €%d" % (gs.money - zoef_cash))
 	main._on_zoef("start")
 	gs.minutes += 999
@@ -831,7 +831,7 @@ func _run() -> void:
 	check(Vitals.count(gs, "paraplu") == 1, "tools: only one umbrella")
 	# joint
 	main.use_item("joint")
-	main._apply_vitals(0.1)
+	main._process(0.1)
 	check(Vitals.has(gs, "high") and pl.speed_mult < 0.8 and int(gs.buffs.chill) == 1 and AudioServer.is_bus_effect_enabled(0, main._lpf_idx), "joint: slow, muffled, +1 take")
 	for k in Vitals.HIGH:
 		Vitals.tick(gs)
@@ -841,11 +841,11 @@ func _run() -> void:
 	# raket
 	var e0 := gs.energy
 	main.use_item("raket")
-	main._apply_vitals(0.1)
+	main._process(0.1)
 	check(Vitals.has(gs, "raket") and pl.sprint_mult > 1.3 and gs.energy > e0, "RAKET: sprint faster, +energy")
 	for k in Vitals.RAKET:
 		Vitals.tick(gs)
-	main._apply_vitals(0.1)
+	main._process(0.1)
 	check(Vitals.has(gs, "crash") and not pl.can_sprint and pl.speed_mult < 1.0, "RAKET wears off → crash (no sprint)")
 	main.use_item("water")
 	check(not Vitals.has(gs, "crash"), "water ends the crash")
@@ -855,7 +855,7 @@ func _run() -> void:
 	# pils
 	main.use_item("pils")
 	main.use_item("pils")
-	main._apply_vitals(0.1)
+	main._process(0.1)
 	check(Vitals.drunk_level(gs) > 0.5 and pl.wobble > 0.5 and pl.crash_speed < 3.8, "two pils: wobbly, step crashes sooner")
 	check(Vitals.stage_bonus(gs) == 10, "1–2 beers: courage at the open mic")
 	gs.night.beers = 3
@@ -874,7 +874,7 @@ func _run() -> void:
 	Vitals.tick(gs, false, 1.0)
 	check(50.0 - gs.energy > dry_drain + 0.2, "sprinting costs energy")
 	gs.energy = 3.0
-	main._apply_vitals(0.1)
+	main._process(0.1)
 	check(not pl.can_sprint and pl.speed_mult < 0.75, "exhausted: slow, no sprint")
 	main.toggle_umbrella()
 	check(main.umbrella_open and pl.umbrella != null and pl.umbrella.visible, "umbrella opens")
@@ -932,7 +932,7 @@ func _run() -> void:
 	main._on_catch({"kind": "safe", "name": "a rusty little safe", "money": 60})
 	check(Vitals.count(gs, "vis") >= 1, "fish in your bag")
 	pl.leave_pose()
-	main._update_fish_line()
+	main._process(0.016)
 	check(not main.fishing.active and not pl.rod.visible, "SPACE: stop fishing")
 	main.open_shop("snackbar")
 	var m_fish := gs.money
@@ -1040,6 +1040,16 @@ func _run() -> void:
 	key.call(KEY_ESCAPE)
 	check(not main.talk_ui.visible, "ESC closes a menu")
 	main._set_ui_mode(false)
+	var calls0 := gs.calls_tonight
+	main.call_ui.ring(Rappers.by_id("big_earl"))
+	key.call(KEY_N)
+	check(not main.call_ui.ringing and gs.calls_tonight == calls0 + 1, "N declines an incoming call (mouse stays captured while walking)")
+	main.call_ui.ring(Rappers.by_id("big_earl"))
+	key.call(KEY_Y)
+	check(not main.call_ui.ringing and gs.call_log[-1].kind == "answered", "Y answers it")
+	if sess.is_active():
+		sess.state = Session.State.IDLE
+	gs.pending = {}
 
 	# ---------- BEAT DROP arcade (snackbar) ----------
 	var ch := ArcadeUI.chart(7)
@@ -1203,5 +1213,36 @@ func _run() -> void:
 	main._set_ui_mode(false)
 	main._talk_mode = ""
 
+	# ---------- lint: every function is used by the game itself (not only by tests) ----------
+	_lint_unused()
+
 	print("RESULT: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(failures)
+
+
+## Catches "only works in tests" bugs: a function no game script calls (v0.10–v0.14 had four of them).
+func _lint_unused() -> void:
+	const CALLBACKS := ["_ready", "_process", "_physics_process", "_input", "_unhandled_input", "_draw", "_init",
+		"_notification", "_gui_input", "_get_minimum_size", "_enter_tree", "_exit_tree"]
+	const TEST_HOOKS := ["skip_ride", "max_score"]  # deliberate helpers for tests
+	var src := {}
+	var all := ""
+	var dir := DirAccess.open("res://scripts")
+	for f in dir.get_files():
+		if f.ends_with(".gd"):
+			var text := FileAccess.get_file_as_string("res://scripts/" + f)
+			src[f] = text
+			all += text + "\n"
+	var re := RegEx.new()
+	re.compile("(?m)^(?:static )?func (\\w+)\\(")
+	var unused: Array = []
+	for f in src:
+		for m in re.search_all(src[f]):
+			var n := m.get_string(1)
+			if n in CALLBACKS or n in TEST_HOOKS:
+				continue
+			var word := RegEx.new()
+			word.compile("\\b" + n + "\\b")
+			if word.search_all(all).size() <= 1:
+				unused.append("%s:%s" % [f, n])
+	check(unused.is_empty(), "every function is called by the game (unused: %s)" % ", ".join(unused))

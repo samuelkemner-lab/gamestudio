@@ -646,20 +646,6 @@ func _south_side() -> void:
 		kit(self, "detail-dumpster-closed", Vector3(CROSS_X - 8.4, 0, z), 90.0, 3.6, {}, RETRO)
 
 
-## Dark gaps between buildings: dumpsters, a cable, a glowing back door.
-func _alleys(side: int, xs: Array) -> void:
-	var sorted := xs.duplicate()
-	sorted.sort()
-	for i in sorted.size() - 1:
-		var gx: float = (sorted[i] + sorted[i + 1]) / 2.0
-		if absf(gx - CROSS_X) < 8.0 or absf(gx + 50.0) < 10.0:
-			continue
-		var z: float = side * (LINE + 1.6)
-		if _rng.randf() < 0.7:
-			kit(self, "detail-dumpster-closed", Vector3(gx, 0, z), _rng.randf_range(-10, 10), 3.6, {}, RETRO)
-		part(self, box(Vector3(0.6, 0.9, 0.5)), Vector3(gx + 1.2, 0.45, side * (LINE + 0.6)), mat(Color("2b3a2e"), 0.8, ""))
-
-
 func _storefront(s: Dictionary) -> void:
 	var side: int = s.side
 	var w: float = s.w

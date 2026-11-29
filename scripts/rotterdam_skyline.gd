@@ -56,11 +56,89 @@ func facade_mat(p: Dictionary = {}) -> ShaderMaterial:
 
 
 ## A box tower standing on the ground (y = -1 is the far-bank street level).
-func tower(parent: Node3D, pos: Vector3, size: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+## Towers on the ground get a lit lobby band; tall ones a roof edge, plant room and (very tall) an antenna,
+## so the skyline reads as buildings and not as boxes.
+func tower(parent: Node3D, pos: Vector3, size: Vector3, m: Material, rot := Vector3.ZERO, detail := true) -> MeshInstance3D:
 	var mi := cb.part(parent, cb.box(size), pos + Vector3(0, size.y / 2.0, 0), m, rot)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	towers.append(mi)
+	if detail and rot == Vector3.ZERO:
+		_tower_details(parent, pos, size)
 	return mi
+
+
+func _tower_details(parent: Node3D, pos: Vector3, size: Vector3) -> void:
+	var dark := _dark_mat()
+	if pos.y <= 0.0:
+		# lobby: a recessed, warmly lit ground floor under a canopy
+		_nshadow(cb.part(parent, cb.box(Vector3(size.x + 0.4, 4.2, size.z + 0.4)), pos + Vector3(0, 2.1, 0), _lobby_mat()))
+		_nshadow(cb.part(parent, cb.box(Vector3(size.x + 1.6, 0.5, size.z + 1.6)), pos + Vector3(0, 4.5, 0), dark))
+	if size.y < 30.0:
+		return
+	var top := pos + Vector3(0, size.y, 0)
+	# parapet with a faint lit edge
+	_nshadow(cb.part(parent, cb.box(Vector3(size.x + 0.3, 1.2, size.z + 0.3)), top + Vector3(0, 0.6, 0), dark))
+	_nshadow(cb.part(parent, cb.box(Vector3(size.x + 0.4, 0.18, size.z + 0.4)), top + Vector3(0, 1.25, 0), _edge_mat()))
+	# plant room set back on the roof
+	_nshadow(cb.part(parent, cb.box(Vector3(size.x * 0.55, 4.5, size.z * 0.5)), top + Vector3(size.x * 0.1, 2.25, -size.z * 0.1), dark))
+	if size.y > 90.0:
+		_nshadow(cb.part(parent, cb.cyl(0.35, 14.0), top + Vector3(-size.x * 0.2, 11.5, 0), dark))
+		_nshadow(cb.part(parent, cb.sphere(0.55), top + Vector3(-size.x * 0.2, 18.8, 0), cb.glow(Color("ff2a1a"), 7.0)))
+
+
+## Filler towers in different shapes: a slab, a stepped tower, an octagon or a round tower.
+func tower_varied(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> void:
+	match _rng.randi() % 4:
+		0:
+			tower(parent, pos, size, m)
+		1:
+			# stepped: a wide base, a narrower shaft, an even narrower top
+			var h1 := size.y * 0.45
+			tower(parent, pos, Vector3(size.x, h1, size.z), m, Vector3.ZERO, false)
+			_tower_details(parent, pos, Vector3(size.x, 0.0, size.z))
+			tower(parent, pos + Vector3(0, h1, 0), Vector3(size.x * 0.75, size.y * 0.35, size.z * 0.8), m, Vector3.ZERO, false)
+			tower(parent, pos + Vector3(0, size.y * 0.8, 0), Vector3(size.x * 0.5, size.y * 0.2, size.z * 0.6), m)
+		2, 3:
+			var c := cb.cyl(size.x / 2.0, size.y)
+			c.radial_segments = 8 if _rng.randf() < 0.5 else 20
+			var mi := cb.part(parent, c, pos + Vector3(0, size.y / 2.0, 0), m)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			towers.append(mi)
+			var cap := cb.cyl(size.x / 2.0 + 0.3, 1.2)
+			cap.radial_segments = c.radial_segments
+			_nshadow(cb.part(parent, cap, pos + Vector3(0, size.y + 0.6, 0), _dark_mat()))
+			var ring := cb.cyl(size.x / 2.0 + 0.35, 0.18)
+			ring.radial_segments = c.radial_segments
+			_nshadow(cb.part(parent, ring, pos + Vector3(0, size.y + 1.25, 0), _edge_mat()))
+			_nshadow(cb.part(parent, cb.cyl(size.x / 2.0 + 0.2, 4.2), pos + Vector3(0, 2.1, 0), _lobby_mat()))
+
+
+func _nshadow(mi: MeshInstance3D) -> void:
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+var _dark: StandardMaterial3D
+var _edge: StandardMaterial3D
+var _lobby: StandardMaterial3D
+
+
+func _dark_mat() -> StandardMaterial3D:
+	if _dark == null:
+		_dark = cb.mat(Color("15161a"), 0.7, "")
+	return _dark
+
+
+func _edge_mat() -> StandardMaterial3D:
+	if _edge == null:
+		_edge = cb.glow(Color("cfd8ff"), 0.9)
+	return _edge
+
+
+func _lobby_mat() -> StandardMaterial3D:
+	if _lobby == null:
+		_lobby = cb.glow(Color("ffc890"), 0.55)
+		_lobby.albedo_color = Color(0.25, 0.2, 0.15)
+	return _lobby
 
 
 func beam(parent: Node3D, a: Vector3, b: Vector3, thick: Vector2, m: Material) -> MeshInstance3D:
@@ -282,13 +360,15 @@ func _east_cluster() -> void:
 	for i in 3:
 		var x := -125.0 + i * 35.0
 		var m := facade_mat({"facade": Color(0.05, 0.06, 0.08), "glass_frac": 0.82, "lit_chance": 0.34, "cool_ratio": 0.55})
-		tower(vert, Vector3(x, -1, 292), Vector3(30, 72, 26), m)
+		tower(vert, Vector3(x, -1, 292), Vector3(30, 72, 26), m, Vector3.ZERO, false)
+		_tower_details(vert, Vector3(x, -1, 292), Vector3(30, 0.0, 26))
 		tower(vert, Vector3(x + [3.0, -3.0, 2.0][i], 71, 292 + [6.0, -5.0, 3.0][i]), Vector3(30, 80, 26), m)
 	# tallest: slab with a stepped crown
 	var tall := facade_mat({"facade": Color(0.1, 0.11, 0.13), "glass_frac": 0.7, "lit_chance": 0.28, "cool_ratio": 0.6})
-	tower(g, Vector3(-250, -1, 305), Vector3(32, 150, 24), tall)
-	tower(g, Vector3(-250, 149, 305), Vector3(26, 9, 19), tall)
-	tower(g, Vector3(-250, 158, 305), Vector3(18, 7, 14), tall)
+	tower(g, Vector3(-250, -1, 305), Vector3(32, 150, 24), tall, Vector3.ZERO, false)
+	_tower_details(g, Vector3(-250, -1, 305), Vector3(32, 0.0, 24))
+	tower(g, Vector3(-250, 149, 305), Vector3(26, 9, 19), tall, Vector3.ZERO, false)
+	tower(g, Vector3(-250, 158, 305), Vector3(18, 7, 14), tall, Vector3.ZERO, false)
 	cb.part(g, cb.box(Vector3(18.2, 0.4, 14.2)), Vector3(-250, 164.8, 305), cb.glow(Color("dfe8ff"), 3.0))
 	# slim residential tower with a lit crown
 	var slim := facade_mat({"facade": Color(0.12, 0.12, 0.12), "glass_frac": 0.6, "col_w": 1.5, "lit_chance": 0.45, "cool_ratio": 0.2})
@@ -296,11 +376,13 @@ func _east_cluster() -> void:
 	cb.part(g, cb.box(Vector3(24.4, 3.0, 24.4)), Vector3(-292, 155, 335), cb.glow(Color("ffe2b0"), 1.6))
 	# brown tower with a cantilevered top
 	var brown := facade_mat({"facade": Color(0.22, 0.13, 0.09), "glass_frac": 0.55, "lit_chance": 0.4, "cool_ratio": 0.1})
-	tower(g, Vector3(-215, -1, 345), Vector3(24, 118, 22), brown)
+	tower(g, Vector3(-215, -1, 345), Vector3(24, 118, 22), brown, Vector3.ZERO, false)
+	_tower_details(g, Vector3(-215, -1, 345), Vector3(24, 0.0, 22))
 	tower(g, Vector3(-221, 117, 345), Vector3(30, 22, 22), brown)
 	# port centre with a curved lit cap
 	var port := facade_mat({"facade": Color(0.08, 0.1, 0.12), "glass_frac": 0.78, "lit_chance": 0.3, "cool_ratio": 0.5})
-	tower(g, Vector3(-335, -1, 300), Vector3(34, 118, 26), port)
+	tower(g, Vector3(-335, -1, 300), Vector3(34, 118, 26), port, Vector3.ZERO, false)
+	_tower_details(g, Vector3(-335, -1, 300), Vector3(34, 0.0, 26))
 	var cap := cb.cyl(17.0, 26.0)
 	cap.radial_segments = 24
 	cb.part(g, cap, Vector3(-335, 117, 300), port, Vector3(90, 0, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -311,7 +393,7 @@ func _east_cluster() -> void:
 	# filler behind
 	for i in 7:
 		var x := _rng.randf_range(-360, -120)
-		tower(g, Vector3(x, -1, _rng.randf_range(360, 420)), Vector3(_rng.randf_range(18, 30), _rng.randf_range(45, 100), 20),
+		tower_varied(g, Vector3(x, -1, _rng.randf_range(360, 420)), Vector3(_rng.randf_range(18, 30), _rng.randf_range(45, 100), 20),
 			facade_mat({"lit_chance": _rng.randf_range(0.2, 0.4), "cool_ratio": 0.4}))
 
 
@@ -321,7 +403,8 @@ func _west_centre() -> void:
 	var g := _group("west_centre")
 	# red-striped tower with a cantilever on top
 	var red := facade_mat({"facade": Color(0.16, 0.05, 0.04), "bands": 3.0, "band_color": Color(0.75, 0.1, 0.07), "glass_frac": 0.62, "lit_chance": 0.38, "cool_ratio": 0.1})
-	tower(g, Vector3(22, -1, 302), Vector3(22, 104, 22), red)
+	tower(g, Vector3(22, -1, 302), Vector3(22, 104, 22), red, Vector3.ZERO, false)
+	_tower_details(g, Vector3(22, -1, 302), Vector3(22, 0.0, 22))
 	tower(g, Vector3(28, 103, 302), Vector3(32, 20, 22), red)
 	# twin dark-glass office towers
 	var dark := facade_mat({"facade": Color(0.03, 0.05, 0.06), "glass": Color(0.02, 0.05, 0.06), "glass_frac": 0.92, "mullion": 0.05, "lit_chance": 0.22, "cool_ratio": 0.8})
@@ -330,7 +413,7 @@ func _west_centre() -> void:
 	cb.part(g, cb.sphere(0.7), Vector3(180, 151.5, 340), cb.glow(Color("ff2a1a"), 8.0))
 	# a few more office and apartment towers
 	for spec in [[-40.0, 335.0, 62.0], [-20.0, 365.0, 88.0], [70.0, 350.0, 74.0], [130.0, 380.0, 96.0], [300.0, 330.0, 55.0], [10.0, 400.0, 110.0]]:
-		tower(g, Vector3(spec[0], -1, spec[1]), Vector3(_rng.randf_range(20, 30), spec[2], _rng.randf_range(18, 26)),
+		tower_varied(g, Vector3(spec[0], -1, spec[1]), Vector3(_rng.randf_range(20, 30), spec[2], _rng.randf_range(18, 26)),
 			facade_mat({"lit_chance": _rng.randf_range(0.25, 0.45), "cool_ratio": _rng.randf_range(0.1, 0.5)}))
 
 

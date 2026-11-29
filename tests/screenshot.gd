@@ -26,6 +26,7 @@ func _save(path: String) -> void:
 
 
 func _run() -> void:
+	PhoneLife.enabled = false  # no calls or banners popping up in screenshots
 	var out := "/tmp"
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
@@ -308,6 +309,8 @@ func _run() -> void:
 			["city_alley", Vector3(20, 0.05, 30.0), 0.0, 4.0],
 			["city_rain", Vector3(-30, 0.05, 8.2), -60.0, 3.0],
 			["city_kaderun", Vector3(66, 0.05, 37.0), 90.0, 1.0],
+			["city_quayrow", Vector3(-10, 0.05, 39.2), 25.0, 16.0],
+			["city_roofs", Vector3(-30, 0.05, -1.0), -70.0, 22.0],
 		]:
 			if city_views.size() > 0 and not v[0] in city_views:
 				continue

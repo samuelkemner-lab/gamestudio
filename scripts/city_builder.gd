@@ -401,10 +401,20 @@ const SOUTH_ROW := [
 	[-13.5, 9.0, 4, "prewar", ""], [-3.5, 11.0, 4, "plaster", ""], [6.5, 9.0, 5, "prewar", ""],
 	[35.0, 12.0, 4, "prewar", ""], [46.5, 11.0, 5, "wederopbouw", ""], [56.5, 9.0, 4, "plaster", ""], [65.5, 9.0, 4, "prewar", ""],
 ]
+## The row facing the Maas (fronts at QUAY_Z, gap for the side street). "cafe" = glazed café with a terrace.
+const QUAY_ROW := [
+	[-64.0, 12.0, 4, "prewar", "cafe"], [-52.0, 12.0, 5, "plaster", ""], [-40.0, 12.0, 4, "prewar", "cafe"],
+	[-28.0, 12.0, 6, "wederopbouw", ""], [-16.0, 12.0, 4, "plaster", "cafe"], [-4.0, 12.0, 5, "prewar", ""],
+	[5.5, 9.0, 4, "prewar", "cafe"], [35.0, 10.0, 5, "prewar", ""], [45.5, 11.0, 4, "plaster", "cafe"],
+	[57.0, 12.0, 6, "wederopbouw", ""], [67.0, 8.0, 4, "prewar", ""],
+]
 const PLASTER_TINTS := [Color(0.86, 0.8, 0.68), Color(0.72, 0.78, 0.82), Color(0.85, 0.74, 0.66), Color(0.78, 0.8, 0.72)]
 
 var _win_batches := {}  # "w x h" -> {size, items: [[Transform3D, seed]]}
-var _reveal_batch: Array[Transform3D] = []
+var _reveal_batch: Array[Transform3D] = []  # stone: reveals, sills, cornices, pilasters, brackets, balconies
+var _metal_batch: Array[Transform3D] = []  # railings, antennas
+var _roof_batch: Array[Transform3D] = []  # slate slopes (boxes)
+var _prism_batch: Array[Transform3D] = []  # slate pitched roofs and dormer caps
 var _wall_mats := {}
 
 
@@ -433,10 +443,19 @@ func _facades() -> void:
 	for spec in SOUTH_ROW:
 		_facade(spec, 1, i, stone, dark_stone)
 		i += 1
+	# backdrop: a taller row one block back, whose upper floors and roofs show above the street
+	var back_styles := ["wederopbouw", "plaster", "prewar", "wederopbouw"]
+	for k in 12:
+		_facade([-66.0 + k * 12.0, 12.0, _rng.randi_range(6, 8), back_styles[k % back_styles.size()], ""], -1, 300 + k, stone, dark_stone, -26.0)
+	for spec in QUAY_ROW:
+		_facade(spec, -1, i, stone, dark_stone, QUAY_Z)
+		if spec[4] == "cafe":
+			_cafe_front(Vector3(spec[0], 0, QUAY_Z))
+		i += 1
 	_flush_facade_batches(stone)
 
 
-func _facade(spec: Array, side: int, idx: int, stone: Material, dark_stone: Material) -> void:
+func _facade(spec: Array, side: int, idx: int, stone: Material, dark_stone: Material, front_z := INF) -> void:
 	var x: float = spec[0]
 	var w: float = spec[1]
 	var floors: int = spec[2]
@@ -446,57 +465,271 @@ func _facade(spec: Array, side: int, idx: int, stone: Material, dark_stone: Mate
 	var plinth := 5.0 if shop != "" and shop != "home" else 4.2
 	var fh: float = st.floor_h
 	var top := plinth + floors * fh
+	# front_z: a custom building line facing +z (the quay row); otherwise the street rows
+	var facing := -side if front_z == INF else 1
+	var fz := float(side) * LINE if front_z == INF else front_z
 	var g := Node3D.new()
 	g.name = "Facade_%d" % idx
-	g.position = Vector3(x, 0, side * LINE)
-	g.rotation_degrees.y = 0.0 if side == -1 else 180.0
+	g.position = Vector3(x, 0, fz)
+	g.rotation_degrees.y = 0.0 if facing == 1 else 180.0
 	add_child(g)
 	var wall := _wall_mat(style, idx)
-	# body (10 m deep) + collision
-	part(g, box(Vector3(w, top + 0.4, 10.0)), Vector3(0, (top + 0.4) / 2.0, -5.0), wall)
-	solid(Vector3(w, top, 10.0), Vector3(x, top / 2.0, side * (LINE + 5.0)))
+	var roof := _pick_roof(style, w, floors)
+	# top floor of a "setback" roof is built separately, recessed
+	var main_floors := floors - 1 if roof == "setback" else floors
+	var body_top := plinth + main_floors * fh
+	part(g, box(Vector3(w, body_top + 0.4, 10.0)), Vector3(0, (body_top + 0.4) / 2.0, -5.0), wall)
+	solid(Vector3(w, top, 10.0), Vector3(x, top / 2.0, fz - facing * 5.0))
 	# plinth band
-	part(g, box(Vector3(w + 0.05, 0.4, 0.3)), Vector3(0, plinth, 0.1), stone)
-	if shop == "":
+	_sbox(g, Vector3(w + 0.05, 0.4, 0.3), Vector3(0, plinth, 0.1))
+	if shop == "cafe":
+		_cafe_plinth(g, w, plinth, dark_stone, idx)
+	elif shop == "":
 		_plinth(g, w, plinth, dark_stone, idx)
-	# floors: windows, reveals, sills, lintels, bands
+	# pilasters at the party walls: each house reads as its own house, not one long block
+	if style != "wederopbouw":
+		for ex in [-w / 2.0 + 0.2, w / 2.0 - 0.2]:
+			_sbox(g, Vector3(0.4, body_top - plinth, 0.14), Vector3(ex, plinth + (body_top - plinth) / 2.0, 0.07))
+	# a bay window (erker) over the first floors of wider pre-war and plaster houses
 	var win: Vector2 = st.win
 	var cols := maxi(2, int((w - 1.2) / (win.x + 1.1)))
 	var pitch := w / cols
-	for f in floors:
-		var y0 := plinth + 0.35 + f * fh + 0.75
+	var bay_col := -1
+	var bay_floors := 0
+	if style != "wederopbouw" and w >= 9.0 and main_floors >= 3 and _rng.randf() < 0.55:
+		bay_col = cols / 2
+		bay_floors = mini(2, main_floors - 1)
+		var bx := -w / 2.0 + pitch * (bay_col + 0.5)
+		var bw := win.x + 1.0
+		var by0 := plinth + 0.35
+		var bh := bay_floors * fh
+		part(g, box(Vector3(bw, bh, 0.75)), Vector3(bx, by0 + bh / 2.0, 0.37), wall)
+		_sbox(g, Vector3(bw + 0.2, 0.18, 0.95), Vector3(bx, by0 + bh + 0.09, 0.42))  # cap
+		_sbox(g, Vector3(bw + 0.1, 0.22, 0.9), Vector3(bx, by0 - 0.05, 0.4))  # base
+		for f in bay_floors:
+			_window(g, Vector3(bx, plinth + 0.35 + f * fh + 0.75 + win.y / 2.0, 0.75), win, false)
+	# floors: windows, reveals, sills, lintels, bands, balconies
+	var balconies := style == "wederopbouw" and _rng.randf() < 0.6
+	var parapet_balcony := _rng.randf() < 0.5
+	for f in main_floors:
+		var y_floor := plinth + 0.35 + f * fh
+		var y0 := y_floor + 0.75
 		var cy := y0 + win.y / 2.0
 		if st.bands and f > 0:
-			part(g, box(Vector3(w, 0.14, 0.12)), Vector3(0, plinth + 0.35 + f * fh, 0.06), stone)
+			_sbox(g, Vector3(w, 0.14, 0.12), Vector3(0, y_floor, 0.06))
 		for c in cols:
+			if c == bay_col and f < bay_floors:
+				continue
 			var cx := -w / 2.0 + pitch * (c + 0.5)
 			_window(g, Vector3(cx, cy, 0.0), win, st.lintel)
-	# cornice + parapet
+			# French balcony: a little railing in front of some pre-war windows
+			if style == "prewar" and f >= 1 and _rng.randf() < 0.3:
+				_railing(g, cx, y0 - 0.05, 0.28, win.x + 0.2, 0.9)
+		if balconies and f >= 1:
+			# post-war: balcony strips along the whole facade
+			var bd := 1.2
+			_sbox(g, Vector3(w - 0.6, 0.16, bd), Vector3(0, y_floor + 0.1, bd / 2.0))
+			if parapet_balcony:
+				_sbox(g, Vector3(w - 0.6, 0.95, 0.08), Vector3(0, y_floor + 0.65, bd - 0.04))
+			else:
+				_railing(g, 0.0, y_floor + 0.18, bd - 0.05, w - 0.7, 1.0)
+	# cornice (+ brackets on the older houses)
 	var cor: float = st.cornice
-	part(g, box(Vector3(w + 0.3, cor, 0.45)), Vector3(0, top + cor / 2.0, 0.15), stone)
+	_sbox(g, Vector3(w + 0.3, cor, 0.45), Vector3(0, body_top + cor / 2.0, 0.15))
 	if style == "prewar":
-		part(g, box(Vector3(w + 0.1, 0.18, 0.6)), Vector3(0, top - 0.1, 0.25), stone)
+		_sbox(g, Vector3(w + 0.1, 0.18, 0.6), Vector3(0, body_top - 0.1, 0.25))
+	if style != "wederopbouw":
+		var n_br := int(w / 0.9)
+		for k in n_br:
+			_sbox(g, Vector3(0.16, 0.32, 0.32), Vector3(-w / 2.0 + (k + 0.5) * w / n_br, body_top - 0.24, 0.18))
 	# zinc drainpipe on one edge
 	var px := w / 2.0 - 0.2 if idx % 2 == 0 else -w / 2.0 + 0.2
-	part(g, cyl(0.06, top), Vector3(px, top / 2.0, 0.12), mat(Color("6c6f76"), 0.35, ""))
-	# roof clutter
-	var roof_y := top + cor
-	for k in _rng.randi_range(1, 3):
-		var rx := _rng.randf_range(-w / 2.0 + 1.0, w / 2.0 - 1.0)
-		match _rng.randi() % 4:
-			0, 1:
-				part(g, box(Vector3(0.7, 1.4, 0.7)), Vector3(rx, roof_y + 0.7, -_rng.randf_range(2, 8)), wall)
-			2:
-				part(g, box(Vector3(1.1, 0.8, 0.8)), Vector3(rx, roof_y + 0.4, -_rng.randf_range(2, 8)), mat(Color("8c8f96"), 0.4, ""))
-			3:
-				part(g, cyl(0.03, 2.4), Vector3(rx, roof_y + 1.2, -3.0), mat(Color("3a3c42"), 0.4, ""))
-				part(g, box(Vector3(1.2, 0.04, 0.04)), Vector3(rx, roof_y + 2.1, -3.0), mat(Color("3a3c42"), 0.4, ""))
+	part(g, cyl(0.06, body_top), Vector3(px, body_top / 2.0, 0.12), mat(Color("6c6f76"), 0.35, ""))
+	var roof_y := body_top + cor
+	match roof:
+		"gable":
+			_gable_roof(g, w, roof_y, wall, idx)
+		"mansard":
+			_mansard_roof(g, w, roof_y)
+		"setback":
+			_setback_floor(g, w, roof_y, fh, win, wall)
+		_:
+			_flat_roof(g, w, roof_y, wall)
 	# wall grime under every window column (rain streaks)
 	if _rng.randf() < 0.7:
 		var d := DecalKit.make("grime", Vector3(w * 0.9, 0.6, plinth * 0.5), Color(1, 1, 1, 0.5))
 		g.add_child(d)
 		d.position = Vector3(0, plinth + 0.8, 0.0)
 		d.rotation_degrees = Vector3(-90, 0, 0)
+
+
+## Roof shape per house: Dutch stepped/bell gables on narrow pre-war houses, mansards with dormers,
+## a recessed top floor on post-war blocks, flat roofs with a parapet for the rest.
+func _pick_roof(style: String, w: float, floors: int) -> String:
+	var r := _rng.randf()
+	match style:
+		"prewar":
+			if w <= 11.0 and r < 0.5:
+				return "gable"
+			return "mansard" if r < 0.8 else "flat"
+		"plaster":
+			return "mansard" if r < 0.45 else "flat"
+		"wederopbouw":
+			return "setback" if r < 0.5 and floors >= 4 else "flat"
+	return "flat"
+
+
+func _flat_roof(g: Node3D, w: float, roof_y: float, wall: Material) -> void:
+	_sbox(g, Vector3(w, 0.9, 0.3), Vector3(0, roof_y + 0.45, -0.05))  # parapet
+	_sbox(g, Vector3(w + 0.1, 0.1, 0.42), Vector3(0, roof_y + 0.95, -0.05))  # coping
+	_roof_clutter(g, w, roof_y, wall)
+
+
+## Stepped gable (trapgevel) or bell gable (klokgevel) in front of a pitched roof.
+func _gable_roof(g: Node3D, w: float, roof_y: float, wall: Material, idx: int) -> void:
+	var gh := minf(w * 0.55, 5.5)
+	_prism(g, Vector3(w - 0.2, gh, 9.6), Vector3(0, roof_y + gh / 2.0, -5.0), Vector3.ZERO)  # the pitched roof behind
+	if idx % 2 == 0:
+		var steps := 4
+		for k in steps:
+			var sw := w * (1.0 - float(k) / steps * 0.78)
+			var sh := gh / steps
+			part(g, box(Vector3(sw, sh, 0.45)), Vector3(0, roof_y + sh * (k + 0.5), 0.0), wall)
+			_sbox(g, Vector3(sw + 0.12, 0.1, 0.55), Vector3(0, roof_y + sh * (k + 1) + 0.05, 0.0))
+	else:
+		part(g, _prism_mesh(), Vector3(0, roof_y + gh / 2.0, 0.0), wall, Vector3.ZERO, Vector3(w * 0.9, gh, 0.45))
+		part(g, box(Vector3(w * 0.9, 0.5, 0.45)), Vector3(0, roof_y + 0.25, 0.0), wall)
+		_sbox(g, Vector3(0.6, 0.4, 0.55), Vector3(0, roof_y + gh + 0.1, 0.0))  # top ornament
+	_window(g, Vector3(0, roof_y + gh * 0.38, 0.22), Vector2(0.8, 1.0), false)  # attic window
+
+
+## Mansard: a steep slate slope above the cornice with dormers, and a flat top behind it.
+func _mansard_roof(g: Node3D, w: float, roof_y: float) -> void:
+	var mh := 2.7
+	var lean := 1.1
+	var slope_len := sqrt(mh * mh + lean * lean)
+	var ang := atan2(lean, mh)
+	_roofbox(g, Vector3(w - 0.1, slope_len, 0.22), Vector3(0, roof_y + mh / 2.0, -lean / 2.0), Vector3(-rad_to_deg(ang), 0, 0))
+	_roofbox(g, Vector3(w - 0.1, mh, 8.6), Vector3(0, roof_y + mh / 2.0, -lean - 4.3), Vector3.ZERO)
+	_sbox(g, Vector3(w, 0.12, 0.3), Vector3(0, roof_y + mh + 0.06, -lean))  # ridge trim
+	var n := maxi(1, int(w / 3.6))
+	for k in n:
+		var dx := -w / 2.0 + (k + 0.5) * w / n
+		var dz := -0.45
+		_sbox(g, Vector3(1.4, 1.6, 1.3), Vector3(dx, roof_y + 1.05, dz - 0.4))
+		_prism(g, Vector3(1.7, 0.7, 1.5), Vector3(dx, roof_y + 2.2, dz - 0.4), Vector3.ZERO)
+		_window(g, Vector3(dx, roof_y + 1.05, dz + 0.26), Vector2(0.8, 1.05), false)
+
+
+## Post-war: the top floor sits back behind a railing, with a long strip of glass.
+func _setback_floor(g: Node3D, w: float, roof_y: float, fh: float, win: Vector2, wall: Material) -> void:
+	var back := 2.0
+	part(g, box(Vector3(w - 1.0, fh, 10.0 - back)), Vector3(0, roof_y + fh / 2.0, -back - (10.0 - back) / 2.0), wall)
+	var n := maxi(2, int((w - 1.6) / (win.x + 0.6)))
+	for k in n:
+		_window(g, Vector3(-(w - 1.6) / 2.0 + (k + 0.5) * (w - 1.6) / n, roof_y + 0.6 + win.y / 2.0, -back), win, false)
+	_sbox(g, Vector3(w - 0.8, 0.4, 0.5), Vector3(0, roof_y + fh + 0.2, -back + 0.1))  # roof edge
+	_railing(g, 0.0, roof_y, 0.15, w - 0.4, 1.0)
+	_roof_clutter(g, w - 1.0, roof_y + fh, wall)
+
+
+func _roof_clutter(g: Node3D, w: float, roof_y: float, wall: Material) -> void:
+	for k in _rng.randi_range(1, 3):
+		var rx := _rng.randf_range(-w / 2.0 + 1.0, w / 2.0 - 1.0)
+		match _rng.randi() % 4:
+			0, 1:
+				part(g, box(Vector3(0.7, 1.4, 0.7)), Vector3(rx, roof_y + 0.7, -_rng.randf_range(2, 8)), wall)  # chimney
+			2:
+				part(g, box(Vector3(1.1, 0.8, 0.8)), Vector3(rx, roof_y + 0.4, -_rng.randf_range(2, 8)), mat(Color("8c8f96"), 0.4, ""))  # air con
+			3:
+				_mbox(g, Vector3(0.06, 2.4, 0.06), Vector3(rx, roof_y + 1.2, -3.0))  # antenna
+				_mbox(g, Vector3(1.2, 0.04, 0.04), Vector3(rx, roof_y + 2.1, -3.0))
+
+
+## A metal railing: top rail + posts, centred on x at height y (bottom), `z` in front of the facade.
+func _railing(g: Node3D, x: float, y: float, z: float, width: float, h: float) -> void:
+	_mbox(g, Vector3(width, 0.05, 0.05), Vector3(x, y + h, z))
+	_mbox(g, Vector3(width, 0.03, 0.03), Vector3(x, y + 0.12, z))
+	var n := maxi(2, int(width / 0.14))
+	for k in n + 1:
+		_mbox(g, Vector3(0.025, h, 0.025), Vector3(x - width / 2.0 + width * k / n, y + h / 2.0, z))
+
+
+## Café on the quay: a glazed front with a warm interior and an awning.
+func _cafe_plinth(g: Node3D, w: float, h: float, dark_stone: Material, idx: int) -> void:
+	part(g, box(Vector3(w, h - 0.2, 0.15)), Vector3(0, (h - 0.2) / 2.0, 0.07), dark_stone)
+	var panes := maxi(2, int(w / 2.6))
+	var pw := w / panes
+	for k in panes:
+		var px := -w / 2.0 + (k + 0.5) * pw
+		# warm interior seen through the glass, a dark bar counter, and a slim frame
+		part(g, box(Vector3(pw - 0.5, 2.5, 0.04)), Vector3(px, 1.75, 0.12), _cafe_glass())
+		part(g, box(Vector3(pw - 0.6, 0.9, 0.05)), Vector3(px, 0.95, 0.15), mat(Color("2a1d16"), 0.7, "wood", 1.0))
+		_sbox(g, Vector3(0.12, 2.7, 0.2), Vector3(px - pw / 2.0 + 0.2, 1.75, 0.18))
+		_sbox(g, Vector3(0.12, 2.7, 0.2), Vector3(px + pw / 2.0 - 0.2, 1.75, 0.18))
+		_sbox(g, Vector3(pw - 0.3, 0.12, 0.2), Vector3(px, 3.05, 0.18))
+		_sbox(g, Vector3(pw - 0.3, 0.14, 0.3), Vector3(px, 0.45, 0.2))
+	var awning_col: Color = [Color("8c2f2f"), Color("2f5e4a"), Color("2a3f6a")][idx % 3]
+	part(g, box(Vector3(w - 0.4, 0.12, 1.6)), Vector3(0, 3.5, 0.8), mat(awning_col, 0.85, "fabric"), Vector3(-14, 0, 0))
+
+
+var _cafe_g: StandardMaterial3D
+func _cafe_glass() -> StandardMaterial3D:
+	if _cafe_g == null:
+		_cafe_g = glow(Color("ffc98f"), 0.75)
+		_cafe_g.albedo_color = Color(0.35, 0.25, 0.16)
+		_cafe_g.roughness = 0.1
+		_cafe_g.metallic_specular = 0.9
+	return _cafe_g
+
+
+func _sbox(g: Node3D, size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> void:
+	_reveal_batch.append(g.transform * Transform3D(Basis.from_euler(rot * PI / 180.0) * Basis.from_scale(size), pos))
+
+
+func _mbox(g: Node3D, size: Vector3, pos: Vector3) -> void:
+	_metal_batch.append(g.transform * Transform3D(Basis().scaled(size), pos))
+
+
+func _roofbox(g: Node3D, size: Vector3, pos: Vector3, rot: Vector3) -> void:
+	_roof_batch.append(g.transform * Transform3D(Basis.from_euler(rot * PI / 180.0) * Basis.from_scale(size), pos))
+
+
+func _prism(g: Node3D, size: Vector3, pos: Vector3, rot: Vector3) -> void:
+	_prism_batch.append(g.transform * Transform3D(Basis.from_euler(rot * PI / 180.0) * Basis.from_scale(size), pos))
+
+
+var _prism_unit: PrismMesh
+func _prism_mesh() -> PrismMesh:
+	if _prism_unit == null:
+		_prism_unit = PrismMesh.new()
+		_prism_unit.size = Vector3.ONE
+	return _prism_unit
+
+
+var _slate: StandardMaterial3D
+## Slate roof tiles: rows of overlapping tiles, drawn in code (dark blue-grey, a bit wet).
+func _slate_mat() -> StandardMaterial3D:
+	if _slate:
+		return _slate
+	var img := Image.create(64, 64, true, Image.FORMAT_RGB8)
+	for y in 64:
+		var row := y / 8
+		for x in 64:
+			var shift := 4 if row % 2 == 0 else 0
+			var edge := y % 8 == 7 or (x + shift) % 8 == 0
+			var n := 0.42 + 0.06 * sin(float(x * 13 + row * 7)) + 0.04 * float((x * 7 + y * 3) % 5) / 5.0
+			var v := n * (0.55 if edge else 1.0)
+			img.set_pixel(x, y, Color(v * 0.82, v * 0.86, v))
+	img.generate_mipmaps()
+	_slate = StandardMaterial3D.new()
+	_slate.albedo_texture = ImageTexture.create_from_image(img)
+	_slate.albedo_color = Color(0.5, 0.52, 0.58)
+	_slate.uv1_triplanar = true
+	_slate.uv1_scale = Vector3(0.6, 0.6, 0.6)
+	_slate.roughness = 0.55
+	_slate.metallic = 0.1
+	return _slate
 
 
 ## Ground floor of a house without a shop: a front door and either a closed shop (shutter + tag) or a window.
@@ -546,20 +779,21 @@ func _window(g: Node3D, c: Vector3, size: Vector2, lintel: bool) -> void:
 	var to_city := g.transform
 	var depth := 0.24
 	var t := 0.12
+	var z := c.z  # the plane the window sits in (0 = facade, bays and dormers stick out)
 	var reveal_specs := [
-		[Vector3(c.x - size.x / 2.0 - t / 2.0, c.y, depth / 2.0), Vector3(t, size.y + t * 2.0, depth)],
-		[Vector3(c.x + size.x / 2.0 + t / 2.0, c.y, depth / 2.0), Vector3(t, size.y + t * 2.0, depth)],
-		[Vector3(c.x, c.y + size.y / 2.0 + t / 2.0, depth / 2.0), Vector3(size.x, t, depth)],
-		[Vector3(c.x, c.y - size.y / 2.0 - 0.05, depth / 2.0 + 0.05), Vector3(size.x + 0.3, 0.1, depth + 0.1)],  # sill
+		[Vector3(c.x - size.x / 2.0 - t / 2.0, c.y, z + depth / 2.0), Vector3(t, size.y + t * 2.0, depth)],
+		[Vector3(c.x + size.x / 2.0 + t / 2.0, c.y, z + depth / 2.0), Vector3(t, size.y + t * 2.0, depth)],
+		[Vector3(c.x, c.y + size.y / 2.0 + t / 2.0, z + depth / 2.0), Vector3(size.x, t, depth)],
+		[Vector3(c.x, c.y - size.y / 2.0 - 0.05, z + depth / 2.0 + 0.05), Vector3(size.x + 0.3, 0.1, depth + 0.1)],  # sill
 	]
 	if lintel:
-		reveal_specs.append([Vector3(c.x, c.y + size.y / 2.0 + 0.25, 0.08), Vector3(size.x + 0.5, 0.3, 0.16)])
+		reveal_specs.append([Vector3(c.x, c.y + size.y / 2.0 + 0.25, z + 0.08), Vector3(size.x + 0.5, 0.3, 0.16)])
 	for r in reveal_specs:
 		_reveal_batch.append(to_city * Transform3D(Basis().scaled(r[1]), r[0]))
 	var key := "%.2fx%.2f" % [size.x, size.y]
 	if not _win_batches.has(key):
 		_win_batches[key] = {"size": size, "items": []}
-	_win_batches[key].items.append([to_city * Transform3D(Basis(), Vector3(c.x, c.y, 0.02)), _rng.randf()])
+	_win_batches[key].items.append([to_city * Transform3D(Basis(), Vector3(c.x, c.y, z + 0.02)), _rng.randf()])
 
 
 func _flush_facade_batches(stone: Material) -> void:
@@ -575,6 +809,14 @@ func _flush_facade_batches(stone: Material) -> void:
 	mmi.multimesh = mm
 	mmi.material_override = stone
 	g.add_child(mmi)
+	var metal := mat(Color("26282d"), 0.4, "")
+	metal.metallic = 0.6
+	_batch_node(g, "Railings", box(Vector3.ONE), _metal_batch, metal)
+	_batch_node(g, "RoofSlopes", box(Vector3.ONE), _roof_batch, _slate_mat())
+	_batch_node(g, "RoofPrisms", _prism_mesh(), _prism_batch, _slate_mat())
+	_metal_batch.clear()
+	_roof_batch.clear()
+	_prism_batch.clear()
 	var shader: Shader = load("res://assets/shaders/interior_window.gdshader")
 	for key in _win_batches.keys():
 		var b: Dictionary = _win_batches[key]
@@ -600,24 +842,27 @@ func _flush_facade_batches(stone: Material) -> void:
 		g.add_child(wi)
 
 
-# ================= Buildings =================
+func _batch_node(parent: Node3D, n: String, mesh: Mesh, xfs: Array[Transform3D], m: Material) -> void:
+	if xfs.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.name = n
+	mi.multimesh = mm
+	mi.material_override = m
+	parent.add_child(mi)
 
-func _building(model: String, x: float, side: int, rot: float = 0.0, scl: float = BSCALE, line: float = LINE) -> Node3D:
-	var b := kit(self, model, Vector3(x, 0, side * line), rot, scl, {"colormap": _bmat}, CITY)
-	var sz: Vector3 = b.get_meta("size")
-	var depth: float = sz.x if int(rot) % 180 != 0 else sz.z
-	var width: float = sz.z if int(rot) % 180 != 0 else sz.x
-	b.position.z = side * (line + depth / 2.0)
-	solid(Vector3(width, sz.y, depth), Vector3(x, sz.y / 2.0, b.position.z))
-	return b
+
+# ================= Buildings =================
 
 
 func _north_side() -> void:
-	var fillers := ["building-f", "building-l", "building-k", "building-h", "building-a", "building-c", "building-n"]
-	# backdrop row behind (rooftops seen from the quay / street)
-	for i in 12:
-		var m: String = fillers[i % fillers.size()]
-		_building(m, -66.0 + i * 12.0, -1, 0.0, BSCALE * 1.15, 26.0)
+	# (the taller backdrop row behind is built with the facades: BACK_ROW)
 	for s in SHOPS:
 		if s.side == -1:
 			_storefront(s)
@@ -627,20 +872,7 @@ func _south_side() -> void:
 	for s in SHOPS:
 		if s.side == 1:
 			_storefront(s)
-	# second row facing the quay (fronts at QUAY_Z)
-	var quay_models := ["building-a", "building-e", "building-h", "building-k", "building-f", "building-l", "building-c"]
-	var x := -64.0
-	var i := 0
-	while x < 70.0:
-		if absf(x - CROSS_X) > 9.0:
-			var b := kit(self, quay_models[i % quay_models.size()], Vector3(x, 0, 0), 180.0, BSCALE, {"colormap": _bmat}, CITY)
-			var sz: Vector3 = b.get_meta("size")
-			b.position.z = QUAY_Z - sz.z / 2.0
-			solid(Vector3(sz.x, sz.y, sz.z), Vector3(x, sz.y / 2.0, b.position.z))
-			if i % 2 == 0:
-				_cafe_front(Vector3(x, 0, QUAY_Z))
-		x += 12.0
-		i += 1
+	# the row facing the quay is built with the facades (QUAY_ROW)
 	# dumpsters in the side street
 	for z in [14.0, 22.0]:
 		kit(self, "detail-dumpster-closed", Vector3(CROSS_X - 8.4, 0, z), 90.0, 3.6, {}, RETRO)
@@ -985,7 +1217,7 @@ func _street_props() -> void:
 	var grate := mat(Color("26232e"), 0.6, "")
 	for spec in [[-58.0, -1], [-35.0, -1], [7.0, -1], [37.0, -1], [63.0, -1], [-36.0, 1], [2.0, 1], [46.0, 1], [64.0, 1]]:
 		var tp := Vector3(spec[0], 0, spec[1] * (ROAD_HW + 1.0))
-		kit(g, "tree-large", tp, _rng.randf_range(0, 90), 3.0, {"treeA": _tree_mat()}, RETRO)
+		_street_tree(g, tp)
 		part(g, box(Vector3(1.3, 0.14, 1.3)), tp + Vector3(0, 0.07, 0), grate)
 		solid(Vector3(0.5, 3.0, 0.5), tp + Vector3(0, 1.5, 0))
 	# benches
@@ -1021,18 +1253,52 @@ func _street_props() -> void:
 		g.add_child(wl)
 
 
-var _tree_m: ShaderMaterial
-func _tree_mat() -> ShaderMaterial:
-	if _tree_m:
-		return _tree_m
-	_tree_m = ShaderMaterial.new()
-	_tree_m.shader = load("res://assets/shaders/kenney_tint.gdshader")
-	_tree_m.set_shader_parameter("colormap", load("res://assets/models/kenney_retro_urban/Textures/treeA.png"))
-	_tree_m.set_shader_parameter("saturation", 0.75)
-	_tree_m.set_shader_parameter("value", 0.38)
-	_tree_m.set_shader_parameter("roughness_base", 0.85)
-	_tree_m.set_shader_parameter("metallic_base", 0.0)
-	return _tree_m
+## A Dutch street tree in late autumn: a tapered trunk, a few branches and a loose, faceted crown
+## (olive and rust clumps) instead of the voxel Kenney tree.
+func _street_tree(g: Node3D, tp: Vector3) -> void:
+	var t := Node3D.new()
+	t.position = tp
+	t.rotation.y = _rng.randf() * TAU
+	g.add_child(t)
+	var bark := _bark_mat()
+	var trunk := cyl(0.19, 3.4, 0.13)
+	trunk.radial_segments = 7
+	part(t, trunk, Vector3(0, 1.7, 0), bark)
+	for k in 3:
+		var a := k * TAU / 3.0 + _rng.randf_range(-0.3, 0.3)
+		var br := cyl(0.09, 1.8, 0.05)
+		br.radial_segments = 5
+		var dir := Vector3(cos(a), 0, sin(a))
+		part(t, br, Vector3(0, 3.6, 0) + dir * 0.45, bark, Vector3(rad_to_deg(sin(a)) * 0.6, 0, -rad_to_deg(cos(a)) * 0.6))
+	var leaves := [_leaf_mat(0), _leaf_mat(1), _leaf_mat(2)]
+	for k in 7:
+		var a := _rng.randf() * TAU
+		var r := _rng.randf_range(0.3, 1.3)
+		var c := sphere(_rng.randf_range(0.9, 1.5))
+		c.radial_segments = 7
+		c.rings = 4
+		var mi := part(t, c, Vector3(cos(a) * r, _rng.randf_range(4.2, 5.6), sin(a) * r), leaves[k % 3])
+		mi.scale = Vector3(1.0, _rng.randf_range(0.7, 0.9), 1.0)
+
+
+var _bark: StandardMaterial3D
+var _leaves := {}
+
+
+func _bark_mat() -> StandardMaterial3D:
+	if _bark == null:
+		_bark = mat(Color("3a332d"), 0.95, "")
+	return _bark
+
+
+func _leaf_mat(i: int) -> StandardMaterial3D:
+	if not _leaves.has(i):
+		var c: Color = [Color("4a5f2c"), Color("6b6a2a"), Color("7a5a24")][i]
+		var m := mat(c, 0.95, "")
+		m.backlight_enabled = true
+		m.backlight = Color(0.12, 0.1, 0.04)
+		_leaves[i] = m
+	return _leaves[i]
 
 
 func _bike(parent: Node3D, pos: Vector3, rot_y: float, color: Color) -> void:

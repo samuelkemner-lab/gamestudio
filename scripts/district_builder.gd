@@ -129,10 +129,15 @@ func _row(specs: Array, side: int) -> void:
 		i += 1
 
 
+## The street continues past the playable area: more houses (built like the real facades, not Kenney blocks).
 func _fill_ends(side: int) -> void:
-	var fillers := ["building-f", "building-l", "building-k", "building-h", "building-a", "building-c", "building-n"]
-	for x in [-70.0, -86.0, -102.0, -120.0, 70.0, 86.0, 102.0, 120.0]:
-		_building(fillers[_rng.randi() % fillers.size()], x, side, 0.0 if side == 1 else 180.0)
+	var stone := pbr("Concrete034", 1.5, Color(0.78, 0.76, 0.72), 0.0, 0.4, 0.5)
+	var dark_stone := pbr("Concrete047A", 2.0, Color(0.42, 0.41, 0.43), 0.0, 0.5, 0.6)
+	var styles := ["prewar", "plaster", "wederopbouw", "prewar"]
+	var i := 200 + (0 if side == -1 else 20)
+	for x in [-64.0, -76.0, -88.0, -100.0, 64.0, 76.0, 88.0, 100.0]:
+		_facade([x, 12.0, _rng.randi_range(4, 6), styles[_rng.randi() % styles.size()], ""], side, i, stone, dark_stone)
+		i += 1
 
 
 func _d_lights() -> void:
@@ -244,8 +249,8 @@ func _centraal() -> void:
 	# south row: hotel + offices
 	_row([[-48.0, 14.0, 6, "wederopbouw", ""], [-34.0, 14.0, 8, "plaster", ""], [-20.0, 14.0, 7, "wederopbouw", ""],
 		[-4.0, 18.0, 9, "plaster", ""], [13.0, 16.0, 6, "prewar", ""], [29.0, 16.0, 7, "wederopbouw", ""], [45.0, 16.0, 6, "plaster", ""]], 1)
-	_flush_facade_batches(pbr("Concrete034", 1.5, Color(0.78, 0.76, 0.72), 0.0, 0.4, 0.5))
 	_fill_ends(1)
+	_flush_facade_batches(pbr("Concrete034", 1.5, Color(0.78, 0.76, 0.72), 0.0, 0.4, 0.5))
 	text3d(self, "HOTEL MAAS", Vector3(-4.0, 30.5, LINE - 0.4), Color("ffd27a"), 0.02, Vector3(0, 180, 0), 3.0)
 	# station hall: long glass front, columns, and the pointed roof that sticks out over the square
 	var hall := group("StationHall")
@@ -319,9 +324,9 @@ func _markt() -> void:
 	_row([[-48.0, 14.0, 5, "prewar", ""], [-34.0, 14.0, 4, "plaster", ""], [32.0, 14.0, 5, "plaster", ""], [47.0, 16.0, 6, "wederopbouw", ""]], -1)
 	_row([[-46.0, 18.0, 5, "wederopbouw", ""], [-26.0, 16.0, 4, "prewar", "huisraad_store"], [-10.0, 12.0, 4, "plaster", "doner"],
 		[8.0, 16.0, 5, "prewar", "barber"], [26.0, 14.0, 4, "wederopbouw", "drip"], [44.0, 18.0, 5, "plaster", ""]], 1)
-	_flush_facade_batches(pbr("Concrete034", 1.5, Color(0.78, 0.76, 0.72), 0.0, 0.4, 0.5))
 	_fill_ends(-1)
 	_fill_ends(1)
+	_flush_facade_batches(pbr("Concrete034", 1.5, Color(0.78, 0.76, 0.72), 0.0, 0.4, 0.5))
 	_shopfront("huisraad_store", "HUISRAAD", "MEUBELS · LAMPEN · KLEDEN", -26.0, 1, 16.0, Color("e0a43a"), Color("ffe2a8"))
 	_shopfront("doner", "DONER PALACE", "DÖNER · DURUM · KAPSALON", -10.0, 1, 12.0, Color("ff5a3d"), Color("ffd0a0"))
 	_shopfront("barber", "FRESH FADES", "KNIPPEN · FADES · LINE-UPS", 8.0, 1, 16.0, Color("3ab8ff"), Color("d8f0ff"))
@@ -392,8 +397,8 @@ func _barber_pole(pos: Vector3) -> void:
 func _haven() -> void:
 	_row([[-48.0, 16.0, 4, "prewar", ""], [-30.0, 20.0, 3, "prewar", "club"], [-8.0, 18.0, 4, "wederopbouw", ""],
 		[12.0, 16.0, 3, "prewar", ""], [30.0, 18.0, 4, "prewar", ""], [47.0, 16.0, 3, "wederopbouw", ""]], -1)
-	_flush_facade_batches(pbr("Concrete034", 1.5, Color(0.78, 0.76, 0.72), 0.0, 0.4, 0.5))
 	_fill_ends(-1)
+	_flush_facade_batches(pbr("Concrete034", 1.5, Color(0.78, 0.76, 0.72), 0.0, 0.4, 0.5))
 	_shopfront("club", "DE KRAAN", "CLUB · OPEN MIC · DO-ZA", -30.0, -1, 20.0, Color("7a5cff"), Color("b8a8ff"))
 	# a queue at the club door and a bouncer
 	var queue := [{"model": "hoodie_male", "name": "Koen", "persona": "student"}, {"model": "casual_female", "name": "Ilona", "persona": "local"},

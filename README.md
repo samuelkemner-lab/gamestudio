@@ -43,6 +43,13 @@ Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van n
 5. Klik **FINISH** om de beste take uit te brengen. Je krijgt geld, reputatie en Street Cred.
 6. Pas op met het volume: de geluidsmeter loopt op. Bij 100% belt de buurman de politie (€40 boete).
 
+## In v0.16: gebouwen buiten
+- **Echte daklijnen:** trapgevels en klokgevels op smalle vooroorlogse panden, mansardedaken van lei met dakkapellen, en wederopbouwblokken met een teruggezette bovenverdieping achter een reling.
+- **Meer reliëf in de gevels:** erkers, balkonstroken, Franse balkonnetjes, pilasters tussen de panden en consoles onder de kroonlijst.
+- **De kade heeft nu echte panden in plaats van Kenney-blokken.** In de plint zitten cafés met warm verlichte ramen en een luifel. Ook de hogere rij achter de hoofdstraat en de straat voorbij de wijkgrenzen bestaan nu uit echte gevels.
+- **Bomen:** geen voxelbomen meer, maar straatbomen in de herfst.
+- **Skyline aan de overkant:** torens met een verlichte lobby, een borstwering met lichtrand, installaties op het dak en antennes met een rood lampje. Er staan ook ronde, achthoekige en getrapte torens.
+
 ## In v0.16: LOOPR 3, fase 1 (de tijdlijn)
 - **Studio View:** bovenin LOOPR staan nu drie sporen onder elkaar: **Beat**, **Keys** en **808**. Op elk spoor liggen gekleurde blokken (regions) op een tijdlijn met maatnummers. In elk blok zie je wat erin zit: drums als stipjes, noten als streepjes.
 - **De editors staan in een dock eronder:** Beat Pad, Piano Roll en Mixer. Dubbelklik op een blok (of Enter) en het juiste pattern opent in de juiste editor.

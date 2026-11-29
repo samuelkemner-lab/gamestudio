@@ -3,7 +3,7 @@ extends Node3D
 ## Title screen → bedroom studio → phone DMs → rapper session in the booth → rating & payout.
 
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
-const VERSION := "v0.18 prototype"
+const VERSION := "v0.19 prototype"
 const DAWN := 30 * 60  # 06:00 the next morning
 const BOOTH_LOOK := Vector3(1.45, 1.2, -1.6)
 const CITY_ORIGIN := Vector3(0, 0, 700)  # the street lives far away from the flat interior
@@ -55,6 +55,9 @@ var fishing: Fishing
 var trial: TimeTrial
 var arcade: ArcadeUI
 var pause: PauseMenu
+var tutorial: Tutorial
+var _tut_t := 0.0
+var _tut_edits := 0
 var _confirm_new := false
 var _jobs_label: Label
 var _fish_line: MeshInstance3D  # chosen destination, waiting for "check in or not"
@@ -297,6 +300,26 @@ func _ready() -> void:
 	room.apply_furniture(game.placed)
 	_spawn_step()
 
+	tutorial = Tutorial.new()
+	tutorial.name = "Tutorial"
+	add_child(tutorial)
+	tutorial.setup(game)
+	tutorial.intro_done.connect(func():
+		_set_ui_mode(false)
+		game.save()
+		show_toast("Tonight's jobs: top left.  New DMs on your phone  [TAB]"))
+	tutorial.completed.connect(func(paid: bool):
+		_play_sfx(AmbienceSynth.cash())
+		show_toast(("First night done! +€%d starter bonus. " % Tutorial.REWARD if paid else "Tips done. ") + "You're on your own now, producer."))
+	pause.tips_requested.connect(func():
+		pause.resume()
+		tutorial.restart()
+		tutorial.start_intro()
+		_set_ui_mode(true))
+	sequencer.pattern_changed.connect(func():
+		if loopr.visible:
+			_tut_edits += 1)
+
 	if DisplayServer.get_name() != "headless":
 		show_menu()
 
@@ -338,6 +361,10 @@ func _process(delta: float) -> void:
 	if fill:
 		fill.bg_color = UIKit.CYAN.lerp(UIKit.POP, game.noise / 100.0)
 	_tick_clock(delta)
+	_tut_t -= delta
+	if _tut_t <= 0.0:
+		_tut_t = 0.25
+		_tutorial_tick()
 	# per-frame systems (these only ran in tests before v0.15)
 	_apply_vitals(delta)
 	_zoef_update()
@@ -428,6 +455,10 @@ func _input(event: InputEvent) -> void:
 			start_game()
 			get_viewport().set_input_as_handled()
 		return
+	if tutorial.intro_showing():
+		tutorial.intro_input(event)  # SPACE / click = next card, ESC = skip
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	# LOOPR Studio View keys (split, duplicate, delete, mute, cycle, zoom...), unless you're typing in a field
@@ -492,6 +523,11 @@ func _input(event: InputEvent) -> void:
 		KEY_N:
 			if call_ui.ringing:
 				call_ui.decline()
+				get_viewport().set_input_as_handled()
+		KEY_H:
+			if tutorial.active() and not (get_viewport().gui_get_focus_owner() is LineEdit):
+				tutorial.hide_tips()
+				show_toast("Tips hidden. Pause menu (ESC) → Show the tips again.")
 				get_viewport().set_input_as_handled()
 		KEY_U:
 			if not _ui_open():
@@ -2040,7 +2076,24 @@ func start_game() -> void:
 	player.camera.current = true
 	_set_ui_mode(false)
 	_update_jobs()
+	if Tutorial.enabled and Tutorial.is_fresh(game) and not bool(game.stats.get("intro_seen", false)):
+		tutorial.start_intro()  # first time: the story cards, then the coach takes you through night 1
+		_set_ui_mode(true)
+		return
 	show_toast("Tonight's jobs: top left.  New DMs on your phone  [TAB]")
+
+
+## First night coach: tell it what's going on (4× a second).
+func _tutorial_tick() -> void:
+	if not Tutorial.enabled:
+		return
+	tutorial.tick({
+		"loopr": loopr.visible, "playing": sequencer.playing, "edits": _tut_edits,
+		"booked": session.is_active() or not game.pending.is_empty(),
+		"takes": session.takes_done if session.is_active() else 0,
+		"sessions": game.sessions, "day": game.day,
+		"hidden": results.visible or pause.visible or (arcade != null and arcade.visible),
+	})
 
 
 # ---------- HUD ----------

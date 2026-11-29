@@ -75,7 +75,7 @@ Lees **docs/LOOPR_DAW_MASTERPROMPT.md** vóór elke taak aan LOOPR. Richting: Ba
 - `tools/inspect_scene.gd`, `tools/contact_sheet.gd`: maten en materialen van modellen bekijken; `tools/audit_scene.gd`: nodes, meshes en lampen per gebied tellen (prestaties)
 - `scripts/player.gd`: first-person controller, [E] interactie via de `interact`-meta. Houdingen `Posture` STAND/CROUCH/PRONE (Ctrl/C, Z), sprint, `surface`-voetstappen, zaklamp (F), `enter_pose("seat"|"bed")`/`leave_pose()`, oppakken/gooien van RigidBodies met meta `interact = "grab"`; signaal `interact_empty` (E op niets, bv. in bed = slapen)
 - v0.9 details: `scripts/props.gd` (physics-props), `scripts/street_talk.gd` (alle straatteksten per persona + geheugen), `scripts/talk_ui.gd` (gespreksmenu, toetsen 1–4), `scripts/street_cat.gd`, `scripts/pigeon_flock.gd`. NPC's hebben `display_name`, `memory`, een StaticBody `body` met meta `interact = "npc"` en `npc = self`; reacties in `city_builder._reactions()`. Backlog met onderzochte ideeën: docs/DETAILS_BACKLOG.md
-- `scripts/rappers.gd`: rapperdata (smaak, feel, mix, geduld, brief, teksten); `scripts/judge.gd`: score 0–100 (BPM 20, drums 25, melodie 15, signature 15, feel 10, mix 15, clipping −6) → sterren + beloning
+- `scripts/rappers.gd`: **één datablok per rapper** (smaak, feel, mix, geduld, brief, teksten én alles wat andere systemen over hen zeggen: `flow`, `again`, `banter`, `react_good/bad`, `answers`, `bond_lines`, `titles`, `chart_line`, `unlock_hint`, `reward_buff`). Bond, Charts, PhoneLife, GameState en Takes lezen uit dat blok; een nieuwe rapper = één blok + `all()`. Test `_test_roster` bouwt per rapper de beat uit zijn eigen data en eist ≥4 sterren (zo blijft elke brief haalbaar). v0.19: 7 rappers (Big Earl, Lil Tear, Oma Riet, Kabaal, Nova Blu, Ghost, Spike); mix-wens `dirty` = 808-DRIVE ≥ 30%. `scripts/judge.gd`: score 0–100 (BPM 20, drums 25, melodie 15, signature 15, feel 10, mix 15, clipping −6) → sterren + beloning
 - `scripts/session.gd`: sessie-state machine (ARRIVING → WAITING → RECORDING → REVIEW → LEAVING); opnemen via LOOPR (zie F3)
 - `scripts/npc.gd`: Kenney Mini Character + accessoires, lopen, animaties, tekstballon, brabbelstem (`voice_synth.gd`)
 - `scripts/chaos.gd`: geluidsmeter → buren → politie; `scripts/game_state.gd`: geld/rep/cred + save (user://)
@@ -110,11 +110,12 @@ Lees **docs/LOOPR_DAW_MASTERPROMPT.md** vóór elke taak aan LOOPR. Richting: Ba
   - UI: StudioView tekent waveforms (`_draw_wave`), de live opname (`_draw_recording`) en de arm-knop; dock-tab **Takes** (index 2, Mixer = 3): `takes_grid` (rij = take, kolom = maat, klik = comp), `_set_comp()`, `takes_clip()`, notities als knoppen (playhead naar de maat). R = opnemen als `session.can_record()`, anders clap-pad. ♩ CLICK in de topbalk.
 - `scripts/loopr_ui.gd`: LOOPR-interface: Studio View bovenin, dock-header, dock eronder (Beat Pad met tools, Piano Roll met Melody/808-lane, Takes, Mixer; pagina's in ScrollContainers), UNDO/REDO, SAVE, crash-scherm; modus SONG/LOOP
 - `scripts/loopr_grid.gd`: zelfgetekend grid met sleep-tekenen (Beat Pad, piano roll); `scripts/loopr_meter.gd`: level meter
-- `tests/run_tests.gd`: headless smoke tests
+- `scripts/tutorial.gd` (Tutorial, CanvasLayer 25): introkaarten (`CARDS`, `start_intro()`, `intro_input()` vanuit `main._input`) en de eerste-nacht-coach (`STEPS`, `tick(ctx)` 4× per seconde vanuit `main._tutorial_tick`, vooruitspringen, `hide_tips()` = H, `restart()` vanuit het pauzemenu, telt vanaf `stats.tut_base`, bonus één keer via `stats.tut_paid`). Voortgang in `game_state.stats.tutorial` (-1 = klaar/verborgen). Tests zetten `Tutorial.enabled` uit en testen het apart.
+- `tests/run_tests.gd`: headless smoke tests (`tests/run.sh` = streng: faalt ook op een SCRIPT ERROR)
 - `tests/screenshot.gd`: screenshots voor visuele checks
 
 ## Testen
 ```
-godot --headless --path . -s tests/run_tests.gd        # moet RESULT: PASS geven
+GODOT=<pad naar godot> tests/run.sh                     # moet RESULT: PASS geven en faalt ook op SCRIPT ERROR
 xvfb-run -a godot --path . --rendering-driver vulkan -s tests/screenshot.gd -- /tmp   # vereist mesa-vulkan-drivers (lavapipe)
 ```

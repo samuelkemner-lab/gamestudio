@@ -110,7 +110,9 @@ func show_summary(s: Dictionary) -> void:
 		if s.get("song", false):
 			col.add_child(UIKit.label("FULL SONG ARRANGEMENT  ·  ×1.5 streams tonight", 15, UIKit.CYAN))
 		else:
-			col.add_child(UIKit.wrap_label("Just a loop. Arrange 4+ bars with 2+ patterns in Arrange before FINISH for ×1.5 streams.", 14, UIKit.DIM, 540))
+			col.add_child(UIKit.wrap_label("Just a loop. Put 4+ bars with 2+ clips on the timeline before FINISH for ×1.5 streams.", 14, UIKit.DIM, 540))
+		if str(s.get("buff_text", "")) != "":
+			col.add_child(UIKit.wrap_label(str(s.buff_text), 14, UIKit.GOLD, 540))
 
 	var btn := UIKit.button("CONTINUE", UIKit.ACCENT, 18)
 	btn.pressed.connect(func():

@@ -348,7 +348,7 @@ func _chat(from: String) -> void:
 	actions.add_child(UIKit.label("pays ~€%d · %s" % [int(r.pay), str(r.style)], 13, UIKit.GOLD))
 	actions.add_child(_spacer())
 	if not _session.unlocked(r):
-		actions.add_child(UIKit.label("LOCKED", 14, UIKit.POP))
+		actions.add_child(UIKit.label("LOCKED · " + str(r.get("unlock_hint", "")), 13, UIKit.POP))
 	elif r.id in _gs.booked_today:
 		actions.add_child(UIKit.label("seen tonight", 14, UIKit.DIM))
 	elif not _gs.pending.is_empty() and str(_gs.pending.rapper) == r.id:

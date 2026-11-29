@@ -166,6 +166,41 @@ func _add_accessory(kind: String, accent: Color) -> void:
 		"punk":
 			_chain(chest, silver, 0.1)
 			_part(chest, _box(Vector3(0.05, 0.05, 0.01)), Vector3(0.08, 0.1, 0.13), _glow(accent))
+		"headwrap":
+			# a tall patterned head wrap + gold hoops
+			var wrap := _mat(accent, 0.8)
+			_part(head, _cyl(0.118, 0.11, 0.13), Vector3(0, 0.215, -0.015), wrap)
+			var knot := SphereMesh.new()
+			knot.radius = 0.06
+			knot.height = 0.1
+			_part(head, knot, Vector3(0.03, 0.29, -0.03), _mat(Color("1f6f5c"), 0.8))
+			for side in [-1.0, 1.0]:
+				var hoop := TorusMesh.new()
+				hoop.inner_radius = 0.022
+				hoop.outer_radius = 0.028
+				_part(head, hoop, Vector3(0.095 * side, 0.06, 0.0), gold, Vector3(0, 0, 90))
+		"cap_back":
+			# backwards cap, chain and a car key on a lanyard
+			var red := _mat(Color("d91e36"), 0.7)
+			_part(head, _cyl(0.118, 0.07, 0.112), Vector3(0, 0.2, -0.005), red)
+			_part(head, _box(Vector3(0.15, 0.012, 0.11)), Vector3(0, 0.168, -0.115), _mat(Color("16161c"), 0.6))
+			_chain(chest, silver, 0.1)
+			_part(chest, _box(Vector3(0.03, 0.05, 0.012)), Vector3(-0.07, 0.06, 0.13), _mat(Color("16161c"), 0.4))
+		"oma":
+			# grey bun, reading glasses and a pearl necklace
+			var hair := _mat(Color("cfccc6"), 0.9)
+			var bun := SphereMesh.new()
+			bun.radius = 0.06
+			bun.height = 0.11
+			_part(head, bun, Vector3(0, 0.24, -0.07), hair)
+			var frame := _mat(Color("6b4f9e"), 0.4)
+			for side in [-1.0, 1.0]:
+				var lens := TorusMesh.new()
+				lens.inner_radius = 0.022
+				lens.outer_radius = 0.027
+				_part(head, lens, Vector3(0.035 * side, 0.1, 0.105), frame, Vector3(90, 0, 0))
+			_part(head, _box(Vector3(0.02, 0.006, 0.006)), Vector3(0, 0.1, 0.106), frame)
+			_chain(chest, _mat(Color("f3efe6"), 0.3, 0.1), 0.1)
 
 
 func _chain(parent: Node3D, m: Material, r: float) -> void:

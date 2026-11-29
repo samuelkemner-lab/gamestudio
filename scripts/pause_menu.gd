@@ -7,6 +7,7 @@ signal resumed
 signal quality_toggled
 signal quit_to_title
 signal quit_game
+signal tips_requested  # show the intro and the first-night tips again
 
 const PATH := "user://settings.cfg"
 const DEFAULTS := {"volume": 0.8, "sensitivity": 1.0, "fov": 75.0, "quality_high": true}
@@ -118,6 +119,14 @@ func _build() -> void:
 			_build())
 		row.add_child(h)
 	_col.add_child(row)
+	_col.add_child(UIKit.label("HOW IT WORKS", 13, UIKit.DIM))
+	_col.add_child(UIKit.wrap_label("1  Phone (TAB): invite a rapper  ·  2  LOOPR (E at your desk): build the beat from their brief  ·  3  R: record, keep the best bars (Takes), FINISH  ·  4  Sleep before 06:00: streams and money come in. Rent: €100 every 7 nights.", 13, UIKit.TEXT, 520))
+	if game:
+		var tips := UIKit.button("Show the intro and tips again", UIKit.PANEL_LIGHT, 14)
+		tips.pressed.connect(func():
+			tips_requested.emit()
+			_build())
+		_col.add_child(tips)
 	_col.add_child(UIKit.label("CONTROLS", 13, UIKit.DIM))
 	_col.add_child(UIKit.wrap_label("WASD move · SHIFT sprint · CTRL/C crouch · Z lie down · SPACE jump/stand up · E interact · F flashlight · TAB phone · Y/N answer/decline a call · 1–6 hotbar items · U umbrella · on the e-step: W/S/A/D, B bell, E get off · in LOOPR: SPACE play, R record a take, 1–8 clip, Q W E R T pads, U make unique, CTRL+S save, CTRL+Z undo · F9 graphics", 13, UIKit.TEXT, 520))
 	var bottom := HBoxContainer.new()

@@ -10,12 +10,6 @@ const LEVELS := [
 	{"name": "Homie", "min": 50, "takes": 1, "pay": 0.10},
 	{"name": "Day One", "min": 100, "takes": 2, "pay": 0.20},
 ]
-const LEVEL_UP := {
-	"big_earl": ["you keep showing up. I respect that.", "you're alright, kid. most producers don't listen. you do.", "we're family now. real hip hop family."],
-	"lil_tear": ["u actually answer my texts. thats rare", "ur the only one who gets my music. not being dramatic", "day one. forever. even when i'm sad. especially then."],
-	"ghost": ["ur ok.", "ok. u can have my number. my real number.", "day one. dont tell anyone i said that."],
-	"spike": ["YO YOU'RE MY GUY NOW", "BRO WE'RE BEST FRIENDS NOW. NO TAKEBACKS", "DAY ONE!!!! I'M GETTING YOUR NAME TATTOOED. (I'M NOT) (MAYBE)"],
-}
 
 
 static func points(gs: GameState, rid: String) -> int:
@@ -56,7 +50,7 @@ static func add(gs: GameState, rid: String, delta: int) -> int:
 	gs.bonds[rid] = clampi(points(gs, rid) + delta, 0, 200)
 	var after := level(gs, rid)
 	if after > before:
-		var lines: Array = LEVEL_UP.get(rid, ["we good."])
+		var lines: Array = Rappers.by_id(rid).get("bond_lines", ["we good."])
 		gs.message(str(Rappers.by_id(rid).name), "%s  [%s]" % [lines[clampi(after - 1, 0, lines.size() - 1)], str(LEVELS[after].name).to_upper()])
 		return after
 	return -1

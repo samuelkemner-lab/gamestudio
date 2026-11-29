@@ -59,17 +59,17 @@ func _run() -> void:
 
 	if want.call("lineup"):
 		var npcs := []
-		var x := -0.35
+		var x := -1.5
 		for r in Rappers.all():
 			var n := NPC.new()
 			main.add_child(n)
 			n.setup(r)
-			n.global_position = Vector3(x, 0, -0.1)
-			n.rotation.y = deg_to_rad(-x * 18)
+			n.global_position = Vector3(x, 0, -0.1 - 0.25 * float(npcs.size() % 2))
+			n.rotation.y = deg_to_rad(-x * 14)
 			n.say(r.name + "\n" + r.style, 30.0)
 			npcs.append(n)
-			x += 0.75
-		main.player.position = Vector3(0.4, 0.05, 2.0)
+			x += 0.55
+		main.player.position = Vector3(0.15, 0.05, 2.3)
 		main.player.rotation.y = deg_to_rad(0)
 		main.player.camera.rotation.x = deg_to_rad(-8)
 		for i in 12:
@@ -77,6 +77,29 @@ func _run() -> void:
 		await _save(out + "/shot_lineup.png")
 		for n in npcs:
 			n.queue_free()
+
+	if want.call("intro"):
+		Tutorial.enabled = true
+		main.tutorial.start_intro()
+		for i in 3:
+			main.tutorial.next_card()
+		for i in 20:
+			await process_frame
+		await _save(out + "/shot_intro.png")
+		main.tutorial.end_intro()
+		main._set_ui_mode(false)
+		main.tutorial.restart()
+		main._tutorial_tick()
+		for i in 6:
+			await process_frame
+		await _save(out + "/shot_coach_room.png")
+		main.open_loopr()
+		main._tutorial_tick()
+		for i in 6:
+			await process_frame
+		await _save(out + "/shot_coach_loopr.png")
+		main.close_loopr()
+		Tutorial.enabled = false
 
 	if want.call("phone"):
 		main.call_ui.ring(Rappers.LIL_TEAR)

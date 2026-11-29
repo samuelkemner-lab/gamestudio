@@ -64,12 +64,6 @@ var charts := {}
 const MAMA := ["Are you eating well, jongen? x Mama", "Your aunt says she saw you on the internet. Is that good?",
 	"Sunday dinner at 5. Bring that rapper friend, he looks hungry.", "Did you sleep at all this week? Answer me.",
 	"I put a pan of soup by your door. Don't let it go bad."]
-const RAPPER_AGAIN := {
-	"big_earl": ["u free tonight? got a new verse, real hip hop", "yo producer. same time? bring the dusty drums"],
-	"lil_tear": ["cant sleep again. can we make something sad", "my ex liked my last story. i need a song NOW"],
-	"ghost": ["studio tonight. dont be late", "got a new flow. need a cold beat"],
-	"spike": ["BRO TONIGHT?? i need ENERGY", "yo the crowd wants more. lets cook"],
-}
 
 
 func add(money_delta: int, rep_delta: int, cred_delta: int) -> void:
@@ -216,7 +210,7 @@ func log_call(from: String, kind: String) -> void:
 func nightly_messages() -> void:
 	for r in Rappers.all():
 		if street_cred >= int(r.get("min_cred", 0)) and reputation >= int(r.get("min_rep", 0)):
-			var again: Array = RAPPER_AGAIN.get(r.id, [])
+			var again: Array = r.get("again", [])
 			var first := true
 			for m in inbox:
 				if m.from == r.name:

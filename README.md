@@ -1,4 +1,4 @@
-# Studio Grind (prototype v0.18)
+# Studio Grind (prototype v0.19)
 
 Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapkamer en bouwt beats in **LOOPR**.
 
@@ -49,6 +49,15 @@ Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van n
 4. Klik **● RECORD** (of **R**). Na één maat aftellen rapt de rapper over 4 maten (of over de cycle) en beoordeelt hij elke maat (1–5 sterren). Elke retake kost geduld.
 5. Kies in het tabblad **Takes** per maat de beste take, en klik **FINISH** om de comp uit te brengen. Je krijgt geld, reputatie en Street Cred.
 6. Pas op met het volume: de geluidsmeter loopt op. Bij 100% belt de buurman de politie (€40 boete).
+
+## In v0.19: intro, eerste nacht en drie nieuwe rappers
+- **Intro:** een nieuwe save begint met vier korte kaarten: wie je bent, wat je doet en hoe een nacht werkt. SPATIE = volgende, ESC = overslaan.
+- **Eerste nacht met coach:** onderin staat steeds één stap (FIRST NIGHT 1/7 t/m 7/7): naar je bureau, LOOPR afspelen, de beat aanpassen, Big Earl uitnodigen, opnemen, uitbrengen en slapen. De coach volgt wat je doet en springt mee als je vooruitloopt. Klaar = €20 startbonus (één keer per save). **H** verbergt de tips; via het pauzemenu (ESC) speel je de intro en de tips opnieuw af. Het pauzemenu heeft nu ook een blok "HOW IT WORKS".
+- **Drie nieuwe rappers (zeven in totaal):**
+  - **Oma Riet** (lo-fi jazz, 72, woont in 3B). Unlock bij 3 reputatie. Heel geduldig, betaalt weinig. Na een goede sessie zorgt zij dat de buren rustig blijven.
+  - **Kabaal** (phonk, tuner met een Golf). Unlock bij 4 Street Cred. Ongeduldig en wil een vieze 808: zet DRIVE op het 808-spoor op 30% of meer.
+  - **Nova Blu** (afroswing). Unlock bij 6 reputatie. Wil bounce: kick op 1, 7 en 11, swing en een pluck-melodie.
+  - Ze hebben elk eigen kleren, teksten, appjes, side jobs, groepschat-scènes, tracktitels en een eigen flow in de takes. Op slot? De telefoon zegt wat je nodig hebt.
 
 ## In v0.18: LOOPR 3, fase 3 (de rapper opnemen)
 - **Opnemen gebeurt nu in LOOPR.** Onderin de Studio View staat een **Vocal**-spoor met een arm-knop (●). Druk op **● RECORD** of **R** (als er een rapper in de booth staat). Je hoort eerst één maat aftellen, daarna speelt je nummer en rapt de rapper live. Op het Vocal-spoor groeit een rode region met de waveform.

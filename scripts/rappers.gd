@@ -1,10 +1,16 @@
 class_name Rappers
 extends RefCounted
-## The rappers that can book a session. Pure data: looks, voice, taste, patience, lines.
+## The rappers that can book a session. Pure data, ONE block per rapper: looks, voice, taste, patience, lines,
+## and everything other systems say about them (phone texts, bond level-ups, track titles, chart reactions).
+## Adding a rapper = adding one block here and putting it in all().
 ## wants[track] = [min_hits, max_hits] in the 16-step pattern.
 ## signature = steps that must be hit on a track (the groove they recognise).
-## mix[track or "Keys"] = "loud" | "quiet" | "off" | "wet" (reverb) | "dry".
+## mix[track or "Keys"] = "loud" | "quiet" | "off" | "wet" (reverb) | "dry" | "dirty" (808 DRIVE 30%+).
 ## feel = how it should groove: swing range, ghost notes, hi-hat rolls, moving 808, 808 glide.
+## flow = the 16ths they rap on (vocal takes). again = DMs after the first one. banter = random texts.
+## react_good / react_bad = text after a release. answers = their reply to a quick reply.
+## bond_lines = text at each bond level-up. titles = their track names. chart_line = "#%d" reaction.
+## unlock_hint = shown in the phone while they're locked. reward_buff = a buff after a finished session.
 
 const BIG_EARL := {
 	"id": "big_earl",
@@ -39,6 +45,17 @@ const BIG_EARL := {
 		"angry": "I'm too old for this. I'm out.",
 		"pay": "Here's your money, kid. Keep that dusty sound alive.",
 	},
+	"flow": [0, 2, 3, 4, 6, 8, 10, 11, 12, 14],
+	"again": ["u free tonight? got a new verse, real hip hop", "yo producer. same time? bring the dusty drums"],
+	"banter": ["listening to tapes from '94. they don't make drums like that no more", "kids today rap over ringtones. we fix that tonight",
+		"who sampled my uncle's record without asking. was it you", "real talk: your snare is getting better. still too clean tho",
+		"went to the record fair. came back with 12 records and no money", "if a beat don't make my neck move it's not a beat"],
+	"react_good": "heard our track on the tram today. people nodding. that's the real stats",
+	"react_bad": "listened back. the mix was muddy. we do better next time",
+	"answers": ["word.", "real recognise real."],
+	"bond_lines": ["you keep showing up. I respect that.", "you're alright, kid. most producers don't listen. you do.", "we're family now. real hip hop family."],
+	"titles": ["Dusty Fingers", "Back in '94", "Crates & Concrete", "Old Soul, New Block", "Real Recognise Real"],
+	"chart_line": "#%d on the city chart. that's what dusty drums do.",
 }
 
 const LIL_TEAR := {
@@ -74,6 +91,16 @@ const LIL_TEAR := {
 		"angry": "you don't get my vision. bye.",
 		"pay": "sending you the bag. you're my producer now fr",
 	},
+	"flow": [0, 3, 6, 8, 11, 14],
+	"again": ["cant sleep again. can we make something sad", "my ex liked my last story. i need a song NOW"],
+	"banter": ["its 2am and i miss someone i never met", "wrote 3 songs in the bath again", "do u think the moon gets lonely",
+		"my mom found my lyrics. we're not talking about it", "can u make the 808 sound like crying", "my ex posted a sunset. im not ok"],
+	"react_good": "someone said our song made them cry in the metro. best day of my life",
+	"react_bad": "nobody's listening to our song. which honestly fits the vibe",
+	"answers": ["ok :(", "thank u. really"],
+	"bond_lines": ["u actually answer my texts. thats rare", "ur the only one who gets my music. not being dramatic", "day one. forever. even when i'm sad. especially then."],
+	"titles": ["Sad on the Tram", "Moon Talk", "Bathwater", "Left on Read", "Rain on Zuid"],
+	"chart_line": "we're #%d?? i'm crying (happy for once)",
 }
 
 const GHOST := {
@@ -109,6 +136,17 @@ const GHOST := {
 		"angry": "I'm gone. Don't hit my line again.",
 		"pay": "Here. You're on the team now.",
 	},
+	"flow": [0, 1, 3, 4, 6, 7, 9, 10, 12, 13, 15],
+	"again": ["studio tonight. dont be late", "got a new flow. need a cold beat"],
+	"banter": ["seen.", "streets quiet tonight. too quiet", "dont put my face on nothing", "beat needs to be colder. like january",
+		"who's the guy in the green coat at the metro. asking for a friend", "16 bars ready. no adlibs. i dont do adlibs"],
+	"react_good": "track is moving. dont let it go to your head",
+	"react_bad": "that last one. we dont talk about that one",
+	"answers": ["k.", "seen."],
+	"bond_lines": ["ur ok.", "ok. u can have my number. my real number.", "day one. dont tell anyone i said that."],
+	"titles": ["Cold Kade", "No Face", "January", "Seen.", "Quiet Streets"],
+	"chart_line": "#%d. not bad.",
+	"unlock_hint": "Needs 8 Street Cred",
 }
 
 const SPIKE := {
@@ -145,6 +183,159 @@ const SPIKE := {
 		"angry": "BORING. I'm out.",
 		"pay": "Take the money, you're insane, I love you!",
 	},
+	"flow": [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14],
+	"again": ["BRO TONIGHT?? i need ENERGY", "yo the crowd wants more. lets cook"],
+	"banter": ["BRO I JUST DRANK 3 RAKETS", "WHO WANTS TO MOSH", "my neighbour called the cops on my DOORBELL", "i need a beat that sounds like a car crash but in a good way",
+		"jumped off the stage tonight. nobody caught me. still worth it", "BRO WHAT IF WE PUT A SIREN ON EVERY BEAT"],
+	"react_good": "OUR TRACK IS GOING CRAZY BRO",
+	"react_bad": "the track flopped but at least it was LOUD",
+	"answers": ["LETS GOOO", "BET BET BET"],
+	"bond_lines": ["YO YOU'RE MY GUY NOW", "BRO WE'RE BEST FRIENDS NOW. NO TAKEBACKS", "DAY ONE!!!! I'M GETTING YOUR NAME TATTOOED. (I'M NOT) (MAYBE)"],
+	"titles": ["CAR CRASH", "MOSH PIT ON THE MAAS", "3 RAKETS", "SIREN SEASON", "NO SLEEP"],
+	"chart_line": "WE'RE #%d BRO I'M SCREAMING",
+	"unlock_hint": "Needs 12 reputation",
+}
+
+const NOVA := {
+	"id": "nova",
+	"name": "Nova Blu",
+	"style": "Afroswing",
+	"model": "casual_female",
+	"accessory": "headwrap",
+	"recolor": {"Orange": Color("e8a33a"), "Grey": Color("1f6f5c"), "Skin": Color("6e4429"), "Hair_Brown": Color("17110d")},
+	"accent": Color("f59e0b"),
+	"voice_hz": 215.0,
+	"patience": 3,
+	"min_rep": 6,
+	"pay": 100,
+	"cred_gain": 1,
+	"bpm": [98, 112],
+	"wants": {"Kick": [3, 6], "Snare": [0, 1], "Hi-hat": [6, 12], "Clap": [1, 3], "808": [1, 3]},
+	"signature": {"Kick": [0, 6, 10], "Clap": [12]},
+	"melody": {"notes": [4, 12], "scale": "minor", "instrument": "pluck"},
+	"kit": "default",
+	"mix": {"Hi-hat": "quiet", "Keys": "wet", "Clap": "wet"},
+	"feel": {"swing": [0.2, 0.4], "bass_notes": 2},
+	"brief_easy": "Wants 98–112 BPM, kick on steps 1, 7 and 11 (that bounce), a clap on 13 with reverb, soft busy hats, 1–3 808s on 2+ notes, swing 20–40%, and a pluck melody (4+ notes, C minor) with reverb.",
+	"brief_pro": "\"Make it bounce, make it warm. I want the aunties dancing at the wedding AND the club.\"",
+	"dm": "hiii are u the producer from kade 17? i need something with bounce. like summer in december",
+	"lines": {
+		"hello": "Okay, this room has vibes. Let's make the aunties dance.",
+		"wait": "Hum it to me first. I'll tell you if it bounces.",
+		"recording": "Lights low. One take magic, watch.",
+		"great": "YES. That's the summer song. Mark my words!",
+		"ok": "Cute, but my shoulders aren't moving yet.",
+		"bad": "Where's the bounce? This is a funeral, babe.",
+		"angry": "I don't have time for this energy. Doei!",
+		"pay": "For your talent. Don't spend it all on kapsalon.",
+	},
+	"flow": [0, 3, 6, 8, 10, 13],
+	"again": ["studio tonight? i have a melody stuck in my head", "need bounce. u free?"],
+	"banter": ["who has a good jollof spot in zuid. asking for my sanity", "my cousin's wedding needs a song by saturday. no pressure",
+		"danced in the tram again. a man joined. legend", "if the beat doesn't move ur shoulders it's not done",
+		"my mum wants a feature. we are NOT doing that", "recorded a voice note at the market. the fish guy is on the hook now"],
+	"react_good": "my cousin played our song at a party and the whole room sang the hook",
+	"react_bad": "nobody danced to our song. i'm choosing to blame the weather",
+	"answers": ["haha ok, let's dance", "love that"],
+	"bond_lines": ["you're actually fun to work with. rare.", "my mum asked who made the beat. i said MY producer", "day one. you're coming to the wedding. no excuses."],
+	"titles": ["Zuid Summer", "Aunties Dancing", "Rooftop Jollof", "No Rain Tonight", "Maasglow"],
+	"chart_line": "#%d!! the family group chat is going crazy",
+	"unlock_hint": "Needs 6 reputation",
+}
+
+const KABAAL := {
+	"id": "kabaal",
+	"name": "Kabaal",
+	"style": "Phonk",
+	"model": "worker_male",
+	"accessory": "cap_back",
+	"recolor": {"Worker_Vest": Color("16161c"), "Worker_Yellow": Color("d91e36"), "Moustache": Color("1a1410")},
+	"accent": Color("ef4444"),
+	"voice_hz": 92.0,
+	"patience": 2,
+	"min_cred": 4,
+	"pay": 110,
+	"cred_gain": 2,
+	"bpm": [125, 140],
+	"wants": {"Kick": [3, 6], "Snare": [1, 2], "Hi-hat": [8, 16], "Clap": [0, 2], "808": [3, 6]},
+	"signature": {"Kick": [0], "Snare": [8]},
+	"melody": {"notes": [3, 10], "scale": "minor", "instrument": "bell"},
+	"kit": "drill",
+	"mix": {"808": ["loud", "dirty"], "Hi-hat": "loud"},
+	"feel": {"bass_notes": 2},
+	"brief_easy": "Wants 125–140 BPM, kick on step 1, a snare on 9, 8+ loud hats, 3–6 loud 808s on 2+ notes with DRIVE on (808 lane, 30%+), and a dark bell melody (3+ notes, C minor).",
+	"brief_pro": "\"Make that 808 KRAKEN. If my rear-view mirror doesn't shake, it's not phonk.\"",
+	"dm": "yo. u got subwoofers? no? doesn't matter. i need a beat that blows the windows out",
+	"lines": {
+		"hello": "Small hok, big dreams. Doesn't matter. BASS UP!",
+		"wait": "Hurry up man, my Golf is double parked.",
+		"recording": "Open that 808. Helemaal open.",
+		"great": "THIS. This is drifting on the Maasboulevard at 3 AM!",
+		"ok": "Lekker, but it doesn't crack yet.",
+		"bad": "This is elevator music. Lift muziek, man.",
+		"angry": "I'm out. My car has more bass than this.",
+		"pay": "Hier. Fill up your tank. Oh wait, you don't have a car.",
+	},
+	"flow": [0, 2, 3, 6, 8, 10, 11, 14],
+	"again": ["tonight? bring the distortion", "yo. need something to drift to"],
+	"banter": ["blew my speakers again. third time this month", "the police asked me to turn it down. i turned it UP",
+		"found a tape in my dad's car. memphis 1995. we cook tonight", "my car is louder than your whole flat",
+		"who has jump cables. asking for me", "bass so heavy the neighbours' cat moved out"],
+	"react_good": "they played our track at the car meet. 40 cars bouncing",
+	"react_bad": "track flopped. not enough bass. never enough bass",
+	"answers": ["respect.", "bass up."],
+	"bond_lines": ["you know your bass. respect.", "you can ride shotgun now. don't touch the radio", "day one. your name goes on my spoiler."],
+	"titles": ["MAASBOULEVARD DRIFT", "SUBWOOFER PSALM", "OPEL NIGHTS", "TUNNEL SCREAM", "RED LIGHT, NO BRAKES"],
+	"chart_line": "#%d. doing donuts in the parking lot to celebrate",
+	"unlock_hint": "Needs 4 Street Cred",
+}
+
+const OMA_RIET := {
+	"id": "oma_riet",
+	"name": "Oma Riet",
+	"style": "Lo-fi jazz",
+	"model": "suit_female",
+	"accessory": "oma",
+	"recolor": {"Black": Color("6a5584"), "Hair_Brown": Color("cfccc6"), "Hair_Blond": Color("cfccc6"), "Brown": Color("5d4b3c")},
+	"accent": Color("c4b5fd"),
+	"voice_hz": 185.0,
+	"patience": 5,
+	"min_rep": 3,
+	"pay": 45,
+	"cred_gain": 1,
+	"bpm": [70, 86],
+	"wants": {"Kick": [2, 4], "Snare": [2, 2], "Hi-hat": [4, 9], "Clap": [0, 0], "808": [0, 0]},
+	"signature": {"Snare": [4, 12]},
+	"melody": {"notes": [4, 12], "scale": "minor", "instrument": "keys"},
+	"kit": "dusty",
+	"mix": {"Keys": "wet", "Kick": "quiet", "Hi-hat": "quiet"},
+	"feel": {"swing": [0.35, 0.6], "ghost": {"Hi-hat": 2}},
+	"brief_easy": "Wants 70–86 BPM, snare on 5 and 13, no clap and no 808, quiet kick and hats, lots of swing (35–60%), 2 soft ghost hats, and a jazzy keys melody (4+ notes, C minor) with reverb. Dusty kit = bonus.",
+	"brief_pro": "\"Lieverd, make it like a rainy Sunday with the radio on. Nothing that rattles my good china.\"",
+	"dm": "Hallo jongen, this is Riet from 3B. I hear your music through the floor. I have poems. Can we make a record? x Riet",
+	"lines": {
+		"hello": "Goodness, it's dark in here! I brought stroopwafels. Now, where do I stand?",
+		"wait": "No rush, lieverd. I'm 72. I have all the time. Well, some of it.",
+		"recording": "Is it on? The red light? Oh, how exciting.",
+		"great": "Oh my! That's lovelier than the band at my wedding!",
+		"ok": "Very nice, dear. Could it be a bit more... Sunday?",
+		"bad": "What a racket! My hip is rattling.",
+		"angry": "I'm going back upstairs. My kettle is calling.",
+		"pay": "Here you go, lieverd. I'll tell the neighbours to go easy on you tonight.",
+	},
+	"flow": [0, 4, 6, 8, 12, 14],
+	"again": ["Session tonight, lieverd? I have a new poem x", "I'm coming down with soup and a verse x"],
+	"banter": ["I found my old jazz records in the attic. Do you want them? They smell a bit", "The man in 2A plays his music too loud. Not like you, you're an artist",
+		"I wrote a poem about the pigeons on the Zuidkade", "My grandson says I'm 'viral'. Is that the flu?",
+		"Pea soup on the stove. Come and get some before the session x", "Can you make a beat for the bridge club anthem?"],
+	"react_good": "The lady at the bakery heard our song on the radio! I bought her a cake.",
+	"react_bad": "Nobody listened to our record. Well, the cat liked it.",
+	"answers": ["Lovely, dear x", "Take care of yourself x"],
+	"bond_lines": ["You're a good boy. You call back. Not like my grandson.", "I told the bridge club about you. They want a track too.", "Day one, lieverd. You're in my will. (The record player.)"],
+	"titles": ["Rainy Sunday", "Tea at 3B", "The Tram in 1968", "My Good China", "Stroopwafel Blues"],
+	"chart_line": "#%d! The bridge club is throwing me a party, lieverd.",
+	"unlock_hint": "Needs 3 reputation (the neighbours have to hear you first)",
+	"reward_buff": "gift",
 }
 
 const COP := {
@@ -166,7 +357,7 @@ const INSPECTOR := {
 
 
 static func all() -> Array:
-	return [BIG_EARL, LIL_TEAR, GHOST, SPIKE]
+	return [BIG_EARL, LIL_TEAR, OMA_RIET, KABAAL, NOVA, GHOST, SPIKE]
 
 
 static func by_id(id: String) -> Dictionary:

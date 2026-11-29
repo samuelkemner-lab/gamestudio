@@ -79,6 +79,7 @@ func _initialize() -> void:
 func _run() -> void:
 	Dailies.enabled = false  # switched on in their own section
 	PhoneLife.enabled = false
+	Tutorial.enabled = false  # its own section at the end
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -1338,6 +1339,12 @@ func _run() -> void:
 	# ---------- LOOPR 3 · F3: vocal takes, count-in, comping ----------
 	_test_daw_f3(main)
 
+	# ---------- v0.19: seven rappers, one data block each ----------
+	_test_roster(main)
+
+	# ---------- v0.19: intro + first-night coach ----------
+	_test_tutorial(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -1384,6 +1391,205 @@ func _arrange(seq: Sequencer, bars: Array) -> void:
 			if int(bars[b]) >= 0:
 				seq.project.add_region(int(beat.id), b * DawProject.TPB, DawProject.TPB, int(bars[b]))
 		return true)
+
+
+## The beat a rapper's data asks for, built straight from it (so every brief is proven to be reachable).
+func _ideal_beat(seq: Sequencer, r: Dictionary) -> void:
+	seq.select_pattern(0)
+	seq.clear()
+	_reset_mix(seq)
+	seq.edit(func():
+		seq.project.track_of_type("bass").drive = 0.0
+		return true)
+	seq.apply_mix()
+	seq.bpm = (float(r.bpm[0]) + float(r.bpm[1])) / 2.0
+	var sig: Dictionary = r.signature
+	var feel: Dictionary = r.get("feel", {})
+	for track in r.wants.keys():
+		var ti := Sequencer.TRACKS.find(track)
+		var lo: int = r.wants[track][0]
+		var hi: int = r.wants[track][1]
+		var target := (lo + hi + 1) / 2
+		var steps: Array = (sig.get(track, []) as Array).duplicate()
+		var k := 0
+		while steps.size() < target and k < 64:
+			var st := (k * 16 / maxi(target, 1)) % 16 if k < 16 else (k * 7) % 16
+			if not st in steps:
+				steps.append(st)
+			k += 1
+		for st in steps:
+			if ti == Sequencer.BASS:
+				seq.set_bass(int(st), [0, 3, 5, 7, 10][steps.find(st) % 5], true)
+			else:
+				seq.set_step(ti, int(st), true)
+		var ghosts: int = feel.get("ghost", {}).get(track, 0)
+		for g in ghosts:
+			var gs0: int = steps[(g + 1) % steps.size()]
+			if not gs0 in sig.get(track, []):
+				seq.set_velocity(ti, gs0, 0.3)
+		var rolls: int = feel.get("rolls", {}).get(track, 0)
+		for rl in rolls:
+			seq.set_roll(ti, int(steps[(rl * 3 + 1) % steps.size()]), 3)
+	var mel: Dictionary = r.melody
+	var n_notes := int(mel.notes[0]) + 1 if int(mel.notes[0]) > 0 else 0
+	for i in n_notes:
+		seq.set_note(i * 2 % 16, [0, 3, 7, 10, 12, 8, 5, 2][i % 8], true)
+	if feel.has("swing"):
+		seq.set_swing((float(feel.swing[0]) + float(feel.swing[1])) / 2.0)
+	if feel.get("glide", false):
+		seq.set_glide(true)
+	seq.set_kit(str(r.kit))
+	seq.set_instrument(str(mel.instrument))
+	for track in r.mix.keys():
+		var bus := AudioServer.get_bus_index(track)
+		var wishes: Array = r.mix[track] if r.mix[track] is Array else [r.mix[track]]
+		for w in wishes:
+			match w:
+				"loud":
+					seq.set_volume(bus, 1.0)
+				"quiet":
+					seq.set_volume(bus, 0.7)
+				"off":
+					seq.set_volume(bus, 0.0)
+				"wet":
+					seq.set_reverb(bus, 0.3)
+				"dry":
+					seq.set_reverb(bus, 0.0)
+				"dirty":
+					seq.set_track_mix(int(seq.project.track_of_type("bass").id), "drive", 0.5)
+	if seq.peak_db() > 0.0:
+		seq.set_volume(0, 0.7)  # keep the master out of the red
+
+
+func _test_roster(main: Node) -> void:
+	var seq: Sequencer = main.sequencer
+	var sess: Session = main.session
+	var gs: GameState = main.game
+	var all := Rappers.all()
+	check(all.size() == 7 and not Rappers.by_id("nova").is_empty() and not Rappers.by_id("kabaal").is_empty() and not Rappers.by_id("oma_riet").is_empty(),
+		"7 rappers: Nova Blu, Kabaal and Oma Riet join")
+	var keys := ["flow", "again", "banter", "react_good", "react_bad", "answers", "bond_lines", "titles", "chart_line", "brief_easy", "brief_pro", "dm"]
+	for r in all:
+		var missing := keys.filter(func(k): return not r.has(k))
+		var lines_ok: bool = (r.lines as Dictionary).has_all(["hello", "wait", "recording", "great", "ok", "bad", "angry", "pay"])
+		check(missing.is_empty() and lines_ok and (r.bond_lines as Array).size() == 3, "%s: one complete data block %s" % [r.name, str(missing) if not missing.is_empty() else ""])
+	for r in all:
+		_ideal_beat(seq, r)
+		var res := Judge.evaluate(seq, r)
+		check(int(res.stars) >= 4, "%s's brief is reachable: the beat from their data gets %d stars (%d) %s" % [r.name, int(res.stars), int(res.score), "" if int(res.stars) >= 4 else str(res.notes)])
+	var kabaal := Rappers.KABAAL
+	_ideal_beat(seq, kabaal)
+	seq.set_kit("default")  # without the kit/instrument bonus a perfect beat isn't capped at 100
+	seq.set_instrument("keys")
+	var dirty := Judge.evaluate(seq, kabaal)
+	seq.set_track_mix(int(seq.project.track_of_type("bass").id), "drive", 0.0)
+	var clean := Judge.evaluate(seq, kabaal)
+	check(int(dirty.score) > int(clean.score) and str(clean.notes).contains("DRIVE"), "Kabaal wants a dirty 808: DRIVE matters (%d vs %d)" % [int(dirty.score), int(clean.score)])
+	# the other systems read the same block
+	check(Charts.title_for("kabaal", 0) == "MAASBOULEVARD DRIFT" and Charts.reaction({"rapper": "oma_riet", "pos": 3}).begins_with("#3!"), "titles and chart reactions come from the rapper block")
+	gs.bonds.erase("nova")
+	Bond.add(gs, "nova", 25)
+	check(str(gs.inbox[-1].text).contains("fun to work with"), "bond level-up text comes from the rapper block")
+	var flow_take := Takes.make(seq, Rappers.OMA_RIET, 0, 1, 7, [])
+	flow_take.rapper = "oma_riet"
+	check((Takes.render(flow_take, 1, 78.0).peaks as PackedFloat32Array).size() > 10, "Oma Riet raps on her own flow")
+	for r in [Rappers.NOVA, Rappers.KABAAL, Rappers.OMA_RIET]:
+		var npc := NPC.new()
+		main.add_child(npc)
+		npc.setup(r)
+		check(npc.get_child_count() > 2, "%s has a body (%s, %s)" % [r.name, r.model, r.accessory])
+		npc.queue_free()
+	# Oma Riet calms the building down after a good session
+	gs.reset()
+	gs.reputation = 3
+	check(sess.unlocked(Rappers.OMA_RIET) and not sess.unlocked(Rappers.NOVA), "Oma Riet unlocks at 3 rep, Nova at 6")
+	sess.book(Rappers.OMA_RIET)
+	sess.state = Session.State.WAITING
+	_ideal_beat(seq, Rappers.OMA_RIET)
+	_arrange(seq, [0, 0, 0, 0])
+	seq.edit(func(): seq.project.cycle.on = false)
+	seq.seek(0)
+	gs.noise = 50.0
+	sess.record_take()
+	for i in 16 + 64:
+		seq._process(seq.step_length() * 1.001)
+	var summary := sess.finish()
+	check(int(summary.get("stars", 0)) >= 3 and bool(gs.buffs.gift) and gs.noise == 0.0 and str(summary.buff_text).contains("neighbours"),
+		"a good session with Oma Riet: the neighbours calm down (%d stars)" % int(summary.get("stars", 0)))
+	sess.state = Session.State.IDLE
+
+
+func _test_tutorial(main: Node) -> void:
+	var seq: Sequencer = main.sequencer
+	var sess: Session = main.session
+	var gs: GameState = main.game
+	var tut: Tutorial = main.tutorial
+	Tutorial.enabled = true
+	var key := func(code: Key) -> void:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = code
+		ev.pressed = true
+		main._input(ev)
+	gs.reset()
+	check(Tutorial.is_fresh(gs), "a new save is fresh")
+	# the intro cards: SPACE = next, the last one closes it
+	tut.start_intro()
+	check(tut.intro_showing() and tut.card == 0, "intro starts at card 1")
+	key.call(KEY_TAB)
+	check(tut.card == 1 and not main.phone.visible, "any key = next card (TAB doesn't open the phone under it)")
+	for i in Tutorial.CARDS.size() - 1:
+		key.call(KEY_SPACE)
+	check(not tut.intro_showing() and bool(gs.stats.intro_seen), "after the last card the night starts")
+	tut.start_intro()
+	key.call(KEY_ESCAPE)
+	check(not tut.intro_showing(), "ESC skips the intro")
+	# the coach follows what you do
+	tut.restart()
+	main._tut_edits = 0
+	main._tutorial_tick()
+	check(tut.step() == 0 and tut._coach.visible and tut._coach_title.text.contains("WALK TO YOUR DESK"), "coach: walk to your desk")
+	main.open_loopr()
+	main._tutorial_tick()
+	check(tut.step() == 1, "coach: LOOPR open → press SPACE")
+	seq.play()
+	main._tutorial_tick()
+	check(tut.step() == 2, "coach: playing → make it yours")
+	for c in [2, 6, 10]:
+		main.loopr.rack.cell_pressed.emit(2, c, MOUSE_BUTTON_LEFT, Vector2(0.5, 0.5))
+	main._tutorial_tick()
+	check(tut.step() == 3, "coach: 3 edits → call a rapper")
+	seq.stop()
+	main.close_loopr()
+	gs.booked_today.clear()
+	sess.book(Rappers.BIG_EARL)
+	main._tutorial_tick()
+	check(tut.step() == 4, "coach: rapper booked → record")
+	sess.takes_done = 1
+	main._tutorial_tick()
+	check(tut.step() == 5, "coach: a take → release it")
+	sess._leave()
+	sess.state = Session.State.IDLE
+	gs.sessions += 1
+	main._tutorial_tick()
+	check(tut.step() == 6, "coach: released → sleep")
+	var cash := gs.money
+	gs.day += 1
+	main._tutorial_tick()
+	check(tut.step() == -1 and gs.money == cash + Tutorial.REWARD and not tut._coach.visible, "slept: first night done, +€%d once" % Tutorial.REWARD)
+	gs.day += 1
+	gs.sessions += 2
+	tut.restart()
+	main._tutorial_tick()
+	check(tut.step() == 0, "replaying the tips on night %d counts from now, not from night 1" % gs.day)
+	key.call(KEY_H)
+	check(tut.step() == -1 and not tut.active(), "H hides the tips")
+	cash = gs.money
+	tut.restart()
+	gs.sessions += 1
+	gs.day += 1
+	main._tutorial_tick()
+	check(gs.money == cash, "the bonus is paid once per save")
+	Tutorial.enabled = false
 
 
 func _test_daw_f3(main: Node) -> void:

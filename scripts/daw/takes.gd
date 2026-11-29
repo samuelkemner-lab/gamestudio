@@ -205,7 +205,7 @@ static func render(take: Dictionary, bars: int, bpm: float) -> Dictionary:
 	var buf := PackedFloat32Array()
 	buf.resize(int(ceil((bars * Sequencer.STEPS * step + 0.4) * RATE)))
 	var bank := _bank(float(take.voice))
-	var flow: Array = FLOWS.get(str(take.style), FLOWS["Boom bap"])
+	var flow: Array = Rappers.by_id(str(take.rapper)).get("flow", FLOWS.get(str(take.style), FLOWS["Boom bap"]))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(take.seed) * 31 + 7
 	for b in bars:

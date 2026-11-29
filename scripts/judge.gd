@@ -158,6 +158,11 @@ static func evaluate(seq: Sequencer, rapper: Dictionary, upgrades: Array = []) -
 						score += mix_per
 					else:
 						notes.append("Too much reverb on the %s. Keep it dry." % track)
+				"dirty":
+					if float(seq.project.track_of_type("bass").get("drive", 0.0)) >= 0.3:
+						score += mix_per
+					else:
+						notes.append("The 808 needs grit: DRIVE 30%+ (Piano Roll → 808 lane).")
 
 	# Clipping: the master goes over 0 dB. Everyone hears it.
 	var peak := seq.peak_db()

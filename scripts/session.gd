@@ -209,11 +209,16 @@ func finish() -> Dictionary:
 	_gs.add(rw.money, rw.rep, rw.cred)
 	var song: bool = _seq.arrangement().song
 	_gs.record_track(rapper.id, stars, best.score, song)
+	var buff_text := ""
+	if str(rapper.get("reward_buff", "")) == "gift" and stars >= 3:
+		_gs.buffs.gift = true  # Oma Riet calms the building down
+		_gs.noise = 0.0
+		buff_text = "%s puts in a good word with the neighbours: noise rises slower tonight." % rapper.name
 	npc.say(rapper.lines.pay, 3.5)
 	var summary := {
 		"rapper": rapper, "stars": stars, "score": best.score, "notes": best.notes,
 		"money": rw.money, "tip": rw.tip, "rep": rw.rep, "cred": rw.cred, "stormed_out": false,
-		"takes": takes_done, "song": song,
+		"takes": takes_done, "song": song, "buff_text": buff_text,
 	}
 	_leave()
 	finished.emit(summary)

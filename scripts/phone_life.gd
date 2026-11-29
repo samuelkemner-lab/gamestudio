@@ -16,29 +16,6 @@ const CREW := "KADE 17 CREW"
 
 static var enabled := true  # main only runs the director when this is on (tests switch it off)
 
-const BANTER := {
-	"big_earl": ["listening to tapes from '94. they don't make drums like that no more", "kids today rap over ringtones. we fix that tonight",
-		"who sampled my uncle's record without asking. was it you", "real talk: your snare is getting better. still too clean tho",
-		"went to the record fair. came back with 12 records and no money", "if a beat don't make my neck move it's not a beat"],
-	"lil_tear": ["its 2am and i miss someone i never met", "wrote 3 songs in the bath again", "do u think the moon gets lonely",
-		"my mom found my lyrics. we're not talking about it", "can u make the 808 sound like crying", "my ex posted a sunset. im not ok"],
-	"ghost": ["seen.", "streets quiet tonight. too quiet", "dont put my face on nothing", "beat needs to be colder. like january",
-		"who's the guy in the green coat at the metro. asking for a friend", "16 bars ready. no adlibs. i dont do adlibs"],
-	"spike": ["BRO I JUST DRANK 3 RAKETS", "WHO WANTS TO MOSH", "my neighbour called the cops on my DOORBELL", "i need a beat that sounds like a car crash but in a good way",
-		"jumped off the stage tonight. nobody caught me. still worth it", "BRO WHAT IF WE PUT A SIREN ON EVERY BEAT"],
-}
-const REACT_GOOD := {
-	"big_earl": "heard our track on the tram today. people nodding. that's the real stats",
-	"lil_tear": "someone said our song made them cry in the metro. best day of my life",
-	"ghost": "track is moving. dont let it go to your head",
-	"spike": "OUR TRACK IS GOING CRAZY BRO",
-}
-const REACT_BAD := {
-	"big_earl": "listened back. the mix was muddy. we do better next time",
-	"lil_tear": "nobody's listening to our song. which honestly fits the vibe",
-	"ghost": "that last one. we dont talk about that one",
-	"spike": "the track flopped but at least it was LOUD",
-}
 const REACT_JEALOUS := "saw u made a track with %s. so we're cheating now?"
 
 ## Group chat scenes: lines in order, one every few minutes. Only scenes where everyone is unlocked.
@@ -51,6 +28,10 @@ const SCENES := [
 	[["big_earl", "producer, when we doing the tape"], ["spike", "WHAT TAPE"], ["big_earl", "the one we talk about every week"], ["ghost", "we're not doing a tape"]],
 	[["lil_tear", "the cat at the zuidkade looked at me today"], ["ghost", "it does that to everyone"], ["lil_tear", "let me have this"]],
 	[["spike", "inspector caught me without checking in AGAIN"], ["ghost", "run next time"], ["big_earl", "or pay two euros like an adult"], ["spike", "NEVER"]],
+	[["oma_riet", "Who left a can of RAKET on the stairs of my building?"], ["spike", "..."], ["oma_riet", "I'm not angry. I drank it. Lovely stuff x"], ["spike", "OMA RIET IS THE REALEST"]],
+	[["kabaal", "who parked a step in front of my car"], ["lil_tear", "it's a free country"], ["kabaal", "it's a free PARKING SPOT. it was"], ["big_earl", "y'all fighting over parking at 2am"]],
+	[["nova", "wedding saturday. who's coming"], ["oma_riet", "Me! I'll bring a cake"], ["kabaal", "can i bring my car"], ["nova", "the car is NOT invited"]],
+	[["big_earl", "Riet, that poem about the pigeons. that's real hip hop"], ["oma_riet", "Thank you Earl. You're a gentleman x"], ["ghost", "ok that's actually hard"]],
 ]
 
 ## Side jobs. key = GameState.night counter; target counted from the moment you say DEAL.
@@ -79,6 +60,15 @@ const OFFERS := [
 	{"id": "henk_quiet", "from": "Buurman Henk", "hold": true, "minutes": 120, "max_noise": 60.0,
 		"text": "Big meeting tomorrow. Keep the noise down until %s and there's a bottle of wine at your door. Deal?",
 		"done": "Lovely and quiet. The wine is at your door. The neighbours will be patient with you tonight.", "fail": "So much for quiet. Forget the wine."},
+	{"id": "riet_soup", "from": "oma_riet", "key": "coffee", "target": 1, "minutes": 150, "money": 8,
+		"text": "Lieverd, could you bring me a coffee from the kiosk at Centraal before %s? Mine broke. There's €8 and soup in it for you x",
+		"done": "Oh, you're an angel. €8 for you, and the soup is by your door x", "fail": "Never mind dear, I made tea x"},
+	{"id": "kabaal_trial", "from": "kabaal", "needs": "estep", "key": "kade_run", "target": 1, "minutes": 120, "money": 15,
+		"text": "u got a step right. do the KADE RUN before %s. if u can't drive u can't make phonk. €15",
+		"done": "ok u can drive. €15. still no car tho", "fail": "thought so. pedestrian."},
+	{"id": "nova_busk", "from": "nova", "needs": "track", "key": "busk", "target": 1, "minutes": 150, "money": 12,
+		"text": "go busk at Centraal and play something with bounce before %s. if people dance i pay €12",
+		"done": "my friend saw people dancing!! €12 sent", "fail": "no dancing tonight? sad"},
 	{"id": "kiosk_coffee", "from": "Kiosk Centraal", "key": "coffee", "target": 1, "minutes": 120, "money": 0, "energy": 30,
 		"text": "Night owl special: come get a coffee before %s and the second one's on us.",
 		"done": "Enjoy! The second one's on the house. (+30 energy)", "fail": ""},
@@ -92,7 +82,6 @@ const QUICK := {
 }
 const ANSWERS := {
 	"Mama": ["Eat something with vegetables. x", "Good boy. Call me Sunday. x", "Working at 3am? Your father would worry. So do I. x"],
-	"rapper": {"big_earl": ["word.", "real recognise real."], "lil_tear": ["ok :(", "thank u. really"], "ghost": ["k.", "seen."], "spike": ["LETS GOOO", "BET BET BET"]},
 }
 const LIFE := [
 	["Mama", "Did you lock your bike? There are thieves everywhere. x Mama"],
@@ -218,11 +207,11 @@ static func _banter(gs: GameState, rng: RandomNumberGenerator) -> Dictionary:
 	if not gs.tracks.is_empty() and rng.randf() < 0.35:
 		var last: Dictionary = gs.tracks[gs.tracks.size() - 1]
 		if str(last.rapper) == r.id:
-			text = REACT_GOOD[r.id] if int(last.stars) >= 3 else REACT_BAD[r.id]
+			text = str(r.get("react_good", "track's out!")) if int(last.stars) >= 3 else str(r.get("react_bad", "we go again."))
 		elif Rappers.by_id(str(last.rapper)).has("name"):
 			text = REACT_JEALOUS % str(Rappers.by_id(str(last.rapper)).name)
 	if text == "":
-		var lines: Array = BANTER.get(r.id, ["yo"])
+		var lines: Array = r.get("banter", ["yo"])
 		text = lines[rng.randi() % lines.size()]
 	return {"kind": "msg", "from": str(r.name), "text": text}
 
@@ -370,7 +359,7 @@ static func reply(gs: GameState, from: String, text: String, rng: RandomNumberGe
 		Bond.on_reply(gs, rid)
 	var answers: Array = []
 	if rid != "":
-		answers = ANSWERS.rapper.get(rid, [])
+		answers = Rappers.by_id(rid).get("answers", [])
 	elif from == "Mama":
 		answers = ANSWERS.Mama
 	if not answers.is_empty() and rng.randf() < 0.7:

@@ -18,17 +18,11 @@ const NPC := [
 ]
 const CYCLE := 21  # an NPC song charts for three weeks, then comes back with a "new" one later
 const TIERS := [{"pos": 20, "rep": 1, "money": 0}, {"pos": 10, "rep": 2, "money": 25}, {"pos": 3, "rep": 3, "money": 60}, {"pos": 1, "rep": 5, "money": 150}]
-const TITLES := {
-	"big_earl": ["Dusty Fingers", "Back in '94", "Crates & Concrete", "Old Soul, New Block", "Real Recognise Real"],
-	"lil_tear": ["Sad on the Tram", "Moon Talk", "Bathwater", "Left on Read", "Rain on Zuid"],
-	"ghost": ["Cold Kade", "No Face", "January", "Seen.", "Quiet Streets"],
-	"spike": ["CAR CRASH", "MOSH PIT ON THE MAAS", "3 RAKETS", "SIREN SEASON", "NO SLEEP"],
-}
 
 
 ## A title for a new release (stays with the track in GameState.tracks).
 static func title_for(rid: String, n: int) -> String:
-	var list: Array = TITLES.get(rid, ["Untitled"])
+	var list: Array = Rappers.by_id(rid).get("titles", ["Untitled"])
 	var t: String = list[n % list.size()]
 	if n >= list.size():
 		t += " (Remix)" if n < list.size() * 2 else " pt. %d" % (n / list.size() + 1)
@@ -96,14 +90,5 @@ static func update(gs: GameState, lines: Array) -> Dictionary:
 
 ## Rapper texts when their song does something on the chart.
 static func reaction(e: Dictionary) -> String:
-	var pos := int(e.pos)
-	match str(e.get("rapper", "")):
-		"big_earl":
-			return "#%d on the city chart. that's what dusty drums do." % pos
-		"lil_tear":
-			return "we're #%d?? i'm crying (happy for once)" % pos
-		"ghost":
-			return "#%d. not bad." % pos
-		"spike":
-			return "WE'RE #%d BRO I'M SCREAMING" % pos
-	return "#%d on the chart!" % pos
+	var line := str(Rappers.by_id(str(e.get("rapper", ""))).get("chart_line", "#%d on the chart!"))
+	return line % int(e.pos)

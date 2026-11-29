@@ -498,6 +498,13 @@ func load_game() -> void:
 		street_cred = int(d.get("street_cred", 0))
 		sessions = int(d.get("sessions", 0))
 		tracks = d.get("tracks", [])
+		# saves from before v0.15: give every track a title
+		var per_rapper := {}
+		for t in tracks:
+			var rid := str(t.get("rapper", ""))
+			if not t.has("title"):
+				t.title = Charts.title_for(rid, int(per_rapper.get(rid, 0)))
+			per_rapper[rid] = int(per_rapper.get(rid, 0)) + 1
 		day = int(d.get("day", 1))
 		upgrades = d.get("upgrades", [])
 		booked_today = d.get("booked_today", [])

@@ -146,7 +146,7 @@ Tempo-doel:
 | P3 | Huisraad: meubels kopen/plaatsen in slots, VIBE/AKOESTIEK/COMFORT met echte effecten, dozen verdwijnen | ✅ v0.10 |
 | P4 | Zoef-bezorgen: ophalen bij de snackbar, afleveren bij een deur, timer, loon, fooi | ✅ v0.10 |
 | P5a | Doelen-app (altijd 3 doelen, 17 in totaal), producer-XP/level (+€25×level), release-streak (streams tot ×1,5), huur €100 per week, goud/platina/diamant-platen aan de muur | ✅ v0.11 |
-| P5b | Charts (top 20 van de stad), relaties met rappers, skillboom | ⬜ |
+| P5b | Charts (MAAS TOP 20) en relaties met rappers ✅ v0.15; skillboom | ◐ |
 | P6a | OV + nieuwe wijken: metro (4 stations), tram 4, Centraal (kiosk, busking), Marktplein (Huisraad-warenhuis, döner), Havenkwartier (club De Kraan, open mic) | ✅ v0.12 |
 | P6b | Loft, vrij plaatsen, Beatmarkt, crate digging, step-diefstal + slot, step mee in de metro | ⬜ |
 | P6c | Zwartrijden + controleurs (boete, smoesje, wegrennen) | ✅ v0.12.1 |
@@ -171,3 +171,10 @@ Tempo-doel:
 - **P4:**
   - Een rit starten maakt een ophaalpunt en een afleverpunt.
   - Aankomen betaalt uit; te laat betaalt minder.
+
+## 8. Analyse v0.15: wat nog beter kan (volgorde = impact)
+1. **LOOPR 3** (docs/LOOPR_DAW_MASTERPROMPT.md, F1–F6). De kern van de game. Begin bij F1 (tijdlijn-model + regions).
+2. **Geldputten op lange termijn.** Alles is na ~15 nachten gekocht. Opties: verhuizen (loft, P6b), dure studio-upgrades, eigen label of release-promotie.
+3. **Prestaties buiten.** Zuidkade = ~1.700 losse MeshInstances (elke `part()` is een draw call). Statische delen per materiaal samenvoegen bij het bouwen (rolluiken, poorten en bewegende delen uitsluiten).
+4. **Skillboom** (Oor, Snelheid, Netwerk, Hustle) op het producer-level.
+5. **Tutorial-overlay** in LOOPR (5 stappen; nu leren nacht 1 en 2 het spel via de TONIGHT-klussen).

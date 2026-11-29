@@ -65,7 +65,12 @@ Lees **docs/LOOPR_DAW_MASTERPROMPT.md** vóór elke taak aan LOOPR. Richting: Ba
   - `scripts/phone_life.gd` (PhoneLife): regisseur per game-minuut (`main._phone_tick` → `tick()`): `BANTER`/reacties, groepschat `SCENES` (`CREW`), `OFFERS` (side jobs; `answer()` via DEAL/NAH in `phone_ui._reply_row`, `on_track()`, deadlines in `_expire()`, `hold`-jobs zoals Henk), `LIFE`, `{"kind": "call"}` → `main._maybe_call(true)`. Snelle antwoorden `quick_replies()`/`reply()` met wachtrij `night.queue`. Niet storen = `stats.dnd`.
   - `scripts/lost_tapes.gd` (LostTapes): 12 `SPOTS` per gebied, `build()` vanuit main, `collect()` (meta `interact = "tape"`), alle 12 = `kit_dusty`.
   - Tests zetten `Dailies.enabled` en `PhoneLife.enabled` uit (voorspelbare bedragen) en testen ze apart.
-- `tools/inspect_scene.gd`, `tools/contact_sheet.gd`: maten en materialen van modellen bekijken
+- v0.15:
+  - Per-frame systemen in `main._process`: `_apply_vitals`, `_zoef_update`, `_step_update`, `_update_fish_line`. **Regel:** tests sturen de echte loop aan (`main._process`, `main._input`), niet alleen interne functies; `_lint_unused()` in de tests faalt als een functie alleen door tests wordt aangeroepen (uitzonderingen in `TEST_HOOKS`).
+  - `scripts/pause_menu.gd` (PauseMenu, eigen CanvasLayer, `PROCESS_MODE_ALWAYS`, `get_tree().paused`): instellingen in `user://settings.cfg` (`load_settings()`, `apply()`); `player.sens_mult`/`base_fov`. Titel: `main.new_game()` (2× N). `main.clock_rate()`: 0.25 in LOOPR.
+  - `scripts/bond.gd` (Bond): `game_state.bonds`, `LEVELS` (takes/pay), `add()`/`on_release()`/`on_reply()`; hooks in `session.book/finish/_storm_out`, `main._on_call_*`, `PhoneLife.reply/_pay`; `_maybe_call` weegt op band.
+  - `scripts/charts.gd` (Charts): `NPC` (fictieve acts, fase per act), `update()` vanuit `game_state.sleep()` (→ `night.chart`), `TIERS` eenmalig (`records.chart_tiers`), `title_for()` (titels in `record_track`, migratie in `load_game`). Phone-app `charts` (`_charts()`), resultaten in `results_ui.show_night`.
+- `tools/inspect_scene.gd`, `tools/contact_sheet.gd`: maten en materialen van modellen bekijken; `tools/audit_scene.gd`: nodes, meshes en lampen per gebied tellen (prestaties)
 - `scripts/player.gd`: first-person controller, [E] interactie via de `interact`-meta. Houdingen `Posture` STAND/CROUCH/PRONE (Ctrl/C, Z), sprint, `surface`-voetstappen, zaklamp (F), `enter_pose("seat"|"bed")`/`leave_pose()`, oppakken/gooien van RigidBodies met meta `interact = "grab"`; signaal `interact_empty` (E op niets, bv. in bed = slapen)
 - v0.9 details: `scripts/props.gd` (physics-props), `scripts/street_talk.gd` (alle straatteksten per persona + geheugen), `scripts/talk_ui.gd` (gespreksmenu, toetsen 1–4), `scripts/street_cat.gd`, `scripts/pigeon_flock.gd`. NPC's hebben `display_name`, `memory`, een StaticBody `body` met meta `interact = "npc"` en `npc = self`; reacties in `city_builder._reactions()`. Backlog met onderzochte ideeën: docs/DETAILS_BACKLOG.md
 - `scripts/rappers.gd`: rapperdata (smaak, feel, mix, geduld, brief, teksten); `scripts/judge.gd`: score 0–100 (BPM 20, drums 25, melodie 15, signature 15, feel 10, mix 15, clipping −6) → sterren + beloning
@@ -87,8 +92,8 @@ Lees **docs/LOOPR_DAW_MASTERPROMPT.md** vóór elke taak aan LOOPR. Richting: Ba
 - `scripts/shop.gd`: shop-items (upgrades, kits, instrumenten); `room_builder.apply_upgrades()` maakt ze zichtbaar in de kamer
 - Dagcyclus: 1 echte seconde = 1 game-minuut, om 06:00 val je in slaap; `game_state.sleep()` berekent streams, inkomsten en leaks
 - `scripts/sequencer.gd`: audiokern. 4 patterns (A–D) met drums + velocity + rolls + melodie + 808-toonhoogte, playlist van 8 maten (PAT/SONG), swing, glide, undo, scheduler voor rolls/swing. Per bus: lo-cut, reverb, pan; mute/solo. Deterministisch levelmodel (`step_peak`, `peak_db`) voor meters, clip-waarschuwing en judge
-- `scripts/loopr_ui.gd`: LOOPR-interface (Channel Rack met tools, Piano Roll met Melody/808-lane, Playlist, Mixer, SAVE, crash-scherm)
-- `scripts/loopr_grid.gd`: zelfgetekend grid met sleep-tekenen (rack, piano roll, playlist); `scripts/loopr_meter.gd`: level meter
+- `scripts/loopr_ui.gd`: LOOPR-interface (Beat Pad met tools, Piano Roll met Melody/808-lane, Arrange, Mixer, SAVE, crash-scherm; modus LOOP/SONG)
+- `scripts/loopr_grid.gd`: zelfgetekend grid met sleep-tekenen (Beat Pad, piano roll, Arrange); `scripts/loopr_meter.gd`: level meter
 - `tests/run_tests.gd`: headless smoke tests
 - `tests/screenshot.gd`: screenshots voor visuele checks
 

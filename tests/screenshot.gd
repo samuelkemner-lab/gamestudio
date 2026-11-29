@@ -196,6 +196,27 @@ func _run() -> void:
 		await _save(out + "/shot_phone_tonight.png")
 		main.toggle_phone()
 
+	if want.call("v15"):
+		var g: GameState = main.game
+		g.bonds = {"big_earl": 62, "lil_tear": 24}
+		g.record_track("big_earl", 4, 82)
+		g.record_track("lil_tear", 3, 64)
+		main._set_ui_mode(true)
+		main.pause.open()
+		await _save(out + "/shot_pause.png")
+		main.pause.resume()
+		var night := g.sleep()
+		main.results.show_night(night)
+		await _save(out + "/shot_night_chart.png")
+		main.results.visible = false
+		main.toggle_phone()
+		main.phone.open_app("charts")
+		await _save(out + "/shot_phone_charts.png")
+		g.message("Big Earl", "listening to tapes from '94. they don't make drums like that no more")
+		main.phone.open_thread("Big Earl")
+		await _save(out + "/shot_phone_bond.png")
+		main.toggle_phone()
+
 	if want.call("shop"):
 		main.game.money = 400
 		main.toggle_phone()

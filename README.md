@@ -1,4 +1,4 @@
-# Studio Grind (prototype v0.14)
+# Studio Grind (prototype v0.15)
 
 Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapkamer en bouwt beats in **LOOPR**.
 
@@ -18,7 +18,7 @@ Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapka
 | SPATIE | Springen / opstaan / van stoel of bed af |
 | F | Zaklamp |
 | W/S/A/D op de e-step | Gas, remmen, sturen (B = bel, E of SPATIE = afstappen) |
-| Y / N | Telefoon opnemen / weigeren |
+| Y / N | Inkomende oproep opnemen / weigeren |
 | E | Interactie: monitor = LOOPR, stoel = zitten, bed = liggen (nog een keer E = slapen), lichtknop, deur, winkels, mensen aanspreken, kat aaien, bankjes. Losse spullen (blikjes, fles, bal, doos) oppakken / neerleggen |
 | Linkermuis / rechtermuis | Opgepakt voorwerp gooien / neerleggen |
 | 1–4 | Keuze in een gesprek (of pattern A–D in LOOPR) |
@@ -31,7 +31,7 @@ Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapka
 | Ctrl+Z | Ongedaan maken in LOOPR |
 | F9 | Grafische kwaliteit High/Low (Low = sneller op zwakke pc's) |
 | SPATIE | Beat afspelen/stoppen (in LOOPR) |
-| ESC | LOOPR, menu of arcade sluiten / muis vrijgeven |
+| ESC | LOOPR, menu of arcade sluiten; in de wereld: pauzemenu (instellingen, besturing, opslaan en stoppen) |
 
 Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van na 2016.
 
@@ -42,6 +42,39 @@ Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van n
 4. Klik **RECORD TAKE**. De rapper rapt twee maten en geeft een oordeel (1–5 sterren). Elke retake kost geduld.
 5. Klik **FINISH** om de beste take uit te brengen. Je krijgt geld, reputatie en Street Cred.
 6. Pas op met het volume: de geluidsmeter loopt op. Bij 100% belt de buurman de politie (€40 boete).
+
+## In v0.15: analyse en verbeteringen
+- **Fixes (dit werkte in het echte spel nooit, alleen in de tests):**
+  - Zoef-bezorgen: ophalen en afleveren werkt nu.
+  - De effecten van joint, RAKET en pils werken nu: traag lopen, zwalken, kleurtint en gedempt geluid. De energiebalk en de hotbar lopen mee.
+  - De waarschuwing voor een lege step-batterij en de vislijn werken.
+  - Bellen gaat nu met **Y/N**. Eerder kon je met de muis vast in het spel niet opnemen.
+  - Een nieuwe test vangt dit soort fouten voortaan: elke functie moet door de game zelf worden aangeroepen, niet alleen door een test.
+- **Pauzemenu (ESC):**
+  - Het spel staat stil terwijl het menu open is.
+  - Instellingen: volume, muisgevoeligheid, beeldhoek (FOV), grafische kwaliteit, niet storen en beat-hints. Ze worden apart van je save bewaard.
+  - Verder: een overzicht van de besturing, opslaan en terug naar het titelscherm, en opslaan en stoppen.
+- **Titelscherm:** 2× **N** = nieuwe game (je save wordt gewist, je instellingen blijven).
+- **In LOOPR loopt de klok 4× trager.** Een beat maken kost niet meer de halve nacht.
+- **Balans:**
+  - De studio is weer de hoofdinkomst. De klussen geven vooral XP en zakgeld: €3–40 per klus, +€25 als je alle drie haalt, en een streak tot +€25. Side jobs betalen ongeveer 30% minder.
+  - Nacht 1 en 2 hebben vaste klussen die het spel uitleggen.
+- **LOOPR:** eigen namen in plaats van FL Studio-termen: Beat Pad (was Channel Rack), Arrange (was Playlist), LOOP/SONG (was PAT/SONG).
+- **Band met rappers (Stranger → Regular → Homie → Day One):**
+  - Wat de band laat groeien: goede sessies, opnemen als ze bellen, antwoorden op DM's en side jobs voor ze.
+  - Wat punten kost: flops, weglopen uit een sessie en gemiste oproepen.
+  - Wat je ervoor terugkrijgt:
+    - Regular: +1 take.
+    - Homie: +10% gage.
+    - Day One: +2 takes en +20% gage.
+    - Hoe hechter de band, hoe vaker ze bellen.
+  - Je ziet het niveau bovenin de chat.
+- **MAAS TOP 20 (nieuwe app "Top 20"):**
+  - Elke ochtend een stadshitlijst: jouw tracks tegen 24 fictieve Rotterdamse acts die stijgen en zakken.
+  - Elke track heeft nu een titel ("Dusty Fingers", "Sad on the Tram", …).
+  - Eenmalige beloningen: de eerste keer in de top 20 (+1 REP), in de top 10 (+2 REP, €25), in de top 3 (+3 REP, €60) en op #1 (+5 REP, €150).
+  - Rappers reageren als jullie stijgen.
+- **Nachtoverzicht:** de 5 beste tracks, de rest in één regel, plus je hitlijstposities.
 
 ## In v0.14: elke nacht wat te doen
 - **TONIGHT (linksboven in beeld, en bovenaan in de Goals-app):** elke nacht 3 klussen: één studio, één straat, één hustle. Bijvoorbeeld:

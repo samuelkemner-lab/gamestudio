@@ -663,12 +663,13 @@ func _cafe_plinth(g: Node3D, w: float, h: float, dark_stone: Material, idx: int)
 	for k in panes:
 		var px := -w / 2.0 + (k + 0.5) * pw
 		# warm interior seen through the glass, a dark bar counter, and a slim frame
-		part(g, box(Vector3(pw - 0.5, 2.5, 0.04)), Vector3(px, 1.75, 0.12), _cafe_glass())
-		part(g, box(Vector3(pw - 0.6, 0.9, 0.05)), Vector3(px, 0.95, 0.15), mat(Color("2a1d16"), 0.7, "wood", 1.0))
-		_sbox(g, Vector3(0.12, 2.7, 0.2), Vector3(px - pw / 2.0 + 0.2, 1.75, 0.18))
-		_sbox(g, Vector3(0.12, 2.7, 0.2), Vector3(px + pw / 2.0 - 0.2, 1.75, 0.18))
-		_sbox(g, Vector3(pw - 0.3, 0.12, 0.2), Vector3(px, 3.05, 0.18))
-		_sbox(g, Vector3(pw - 0.3, 0.14, 0.3), Vector3(px, 0.45, 0.2))
+		# (in front of the dark plinth wall, whose face is at z 0.145)
+		part(g, box(Vector3(pw - 0.5, 2.5, 0.04)), Vector3(px, 1.75, 0.17), _cafe_glass())
+		part(g, box(Vector3(pw - 0.6, 0.9, 0.05)), Vector3(px, 0.95, 0.21), mat(Color("2a1d16"), 0.7, "wood", 1.0))
+		_sbox(g, Vector3(0.12, 2.7, 0.2), Vector3(px - pw / 2.0 + 0.2, 1.75, 0.24))
+		_sbox(g, Vector3(0.12, 2.7, 0.2), Vector3(px + pw / 2.0 - 0.2, 1.75, 0.24))
+		_sbox(g, Vector3(pw - 0.3, 0.12, 0.2), Vector3(px, 3.05, 0.24))
+		_sbox(g, Vector3(pw - 0.3, 0.14, 0.3), Vector3(px, 0.45, 0.26))
 	var awning_col: Color = [Color("8c2f2f"), Color("2f5e4a"), Color("2a3f6a")][idx % 3]
 	part(g, box(Vector3(w - 0.4, 0.12, 1.6)), Vector3(0, 3.5, 0.8), mat(awning_col, 0.85, "fabric"), Vector3(-14, 0, 0))
 

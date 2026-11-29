@@ -14,6 +14,8 @@ signal timeline_changed
 signal play_state_changed(is_playing: bool)
 signal pattern_changed
 signal pattern_selected(index: int)
+signal take_done(rec: Dictionary)  # a vocal take reached the end of its range
+signal take_aborted  # stopped (or crashed) mid-take
 
 const TRACKS: Array[String] = ["Kick", "Snare", "Hi-hat", "Clap", "808"]
 const BASS := 4  # index of the 808 track
@@ -85,9 +87,29 @@ var _muted := {}
 var _solo := {}  # mixer strips
 var _solo_tracks := {}  # track headers
 
+# LOOPR 3 F3: vocal playback, recording, count-in and metronome
+var metronome := false
+var count_in := 0  # steps of count-in left before the song starts
+var rec := {}  # the take being recorded: {start_bar, bars, take, render, pos}
+var _vocal: AudioStreamPlayer
+var _vocal_on := false
+var _vocal_region := -1
+var _vocal_render := {}
+var _click: AudioStreamPlayer
+var _click_hi: AudioStreamWAV
+var _click_lo: AudioStreamWAV
+
 
 func _ready() -> void:
 	_setup_buses()
+	_vocal = AudioStreamPlayer.new()
+	_vocal.bus = "Vocal"
+	add_child(_vocal)
+	_click = AudioStreamPlayer.new()
+	_click.volume_db = -4.0
+	add_child(_click)
+	_click_hi = VoiceSynth.click(true)
+	_click_lo = VoiceSynth.click(false)
 	for i in TRACKS.size():
 		var p := AudioStreamPlayer.new()
 		p.bus = TRACKS[i]
@@ -103,7 +125,7 @@ func _ready() -> void:
 	set_instrument("keys")
 	for i in PATTERNS:
 		patterns.append(_empty_pattern())
-	for name in TRACKS + ["Keys", "Beat"]:
+	for name in TRACKS + ["Keys", "Beat", "Vocal"]:
 		levels[name] = 0.0
 	_bind(0)
 	load_default_pattern()
@@ -177,7 +199,7 @@ func _bind(i: int) -> void:
 
 func _setup_buses() -> void:
 	# "Beat" is the drum group of the Beat track: kick, snare, hat and clap send into it
-	for track_name in ["Beat"] + TRACKS + ["Keys"]:
+	for track_name in ["Beat"] + TRACKS + ["Keys", "Vocal"]:
 		var idx := AudioServer.get_bus_index(track_name)
 		if idx == -1:
 			idx = AudioServer.bus_count
@@ -197,6 +219,9 @@ func _setup_buses() -> void:
 			AudioServer.add_bus_effect(idx, rev, FX_REVERB)
 			AudioServer.set_bus_effect_enabled(idx, FX_REVERB, false)
 			AudioServer.add_bus_effect(idx, AudioEffectPanner.new(), FX_PAN)
+			if track_name == "Vocal":  # a bit of room on the voice by default
+				(AudioServer.get_bus_effect(idx, FX_REVERB) as AudioEffectReverb).room_size = 0.35
+				set_reverb(idx, 0.18)
 		if AudioServer.get_bus_effect_count(idx) == 3:
 			var dist := AudioEffectDistortion.new()
 			dist.mode = AudioEffectDistortion.MODE_OVERDRIVE
@@ -640,6 +665,17 @@ func make_unique(rid: int) -> int:
 	var src := int(r.pattern)
 	if linked_count(layer, src) < 2:
 		return -1
+	if layer == "vocal":  # takes: copy the clip (takes + comp) under a new id
+		var c := project.clip(src)
+		if c.is_empty():
+			return -1
+		return int(edit(func():
+			var nid := project.new_clip(int(c.bars), int(c.start_bar))
+			var copy := project.clip(nid)
+			copy.takes = (c.takes as Array).duplicate(true)
+			copy.comp = (c.comp as Array).duplicate()
+			r.pattern = nid
+			return nid))
 	var dst := free_slot(layer)
 	if dst < 0:
 		return -1
@@ -862,7 +898,7 @@ func play() -> void:
 	_pending.clear()
 	current_step = -1
 	play_step = start_step - 1
-	if project.cycle.on and (start_step * DawProject.TPS < int(project.cycle.start) or start_step * DawProject.TPS >= int(project.cycle.end)):
+	if rec.is_empty() and project.cycle.on and (start_step * DawProject.TPS < int(project.cycle.start) or start_step * DawProject.TPS >= int(project.cycle.end)):
 		play_step = int(project.cycle.start) / DawProject.TPS - 1
 	_last_bass = -1
 	_advance()
@@ -872,6 +908,13 @@ func play() -> void:
 func stop() -> void:
 	playing = false
 	_pending.clear()
+	count_in = 0
+	_vocal.stop()
+	_vocal_on = false
+	_vocal_region = -1
+	if not rec.is_empty():
+		rec = {}
+		take_aborted.emit()
 	current_step = -1
 	play_step = -1  # like BandLab: stop jumps back to where you started
 	step_changed.emit(-1)
@@ -933,9 +976,19 @@ func _advance() -> void:
 		_trigger_step(current_pattern, current_step)
 		step_changed.emit(current_step)
 		return
+	if count_in > 0:
+		if count_in % 4 == 0:
+			_tick_click(count_in == STEPS)
+		count_in -= 1
+		step_changed.emit(-1)
+		return
 	play_step += 1
 	var tps := DawProject.TPS
-	if project.cycle.on and int(project.cycle.end) > int(project.cycle.start):
+	if not rec.is_empty():
+		if play_step >= (int(rec.start_bar) + int(rec.bars)) * STEPS:
+			_finish_take()
+			return
+	elif project.cycle.on and int(project.cycle.end) > int(project.cycle.start):
 		if play_step * tps >= int(project.cycle.end) or play_step * tps < int(project.cycle.start):
 			play_step = int(project.cycle.start) / tps
 	else:
@@ -945,7 +998,12 @@ func _advance() -> void:
 	current_step = play_step % STEPS
 	var peak := 0.0
 	var odd := play_step % 2 == 1
+	if metronome and play_step % 4 == 0:
+		_tick_click(play_step % STEPS == 0)
+	_vocal_step(play_step)
 	for t in project.tracks:
+		if t.type == "vocal":
+			continue
 		var src := project.source_at(t, play_step * tps)
 		if src.is_empty():
 			continue
@@ -957,6 +1015,136 @@ func _advance() -> void:
 		if peak > 1.0:
 			clip_timer = 1.2)
 	step_changed.emit(current_step)
+
+
+func _tick_click(accent: bool) -> void:
+	_click.stream = _click_hi if accent else _click_lo
+	_click.play()
+
+
+## The Vocal track at a step: the take being recorded, or the comp of the clip under the playhead.
+func _vocal_step(ps: int) -> void:
+	if not rec.is_empty():
+		var local := ps - int(rec.start_bar) * STEPS
+		rec.pos = local
+		if local == 0:
+			_play_vocal(rec.render, 0.0)
+		_meter("Vocal", Takes.level_at(rec.render, local * step_length()) * 0.6)
+		return
+	var src := project.source_at(project.track_of_type("vocal"), ps * DawProject.TPS)
+	var c := project.clip(int(src.get("pattern", -1))) if not src.is_empty() else {}
+	if c.is_empty() or (c.takes as Array).is_empty():
+		if _vocal_on:
+			_vocal.stop()
+			_vocal_on = false
+			_vocal_region = -1
+		return
+	var r := Takes.comp_render(c, bpm)
+	var at := int(src.step) * step_length()
+	var fresh: bool = not _vocal_on or int(src.region) != _vocal_region or _vocal_render.get("stream") != r.stream
+	if fresh or (int(src.step) % STEPS == 0 and absf(_vocal.get_playback_position() - at) > 0.04):
+		_play_vocal(r, at)
+		_vocal_region = int(src.region)
+	_meter("Vocal", Takes.level_at(r, at) * 0.6)
+
+
+func _play_vocal(r: Dictionary, at: float) -> void:
+	_vocal_render = r
+	_vocal.stream = r.stream
+	_vocal.play(at)
+	_vocal_on = true
+
+
+## The bars a take covers: the cycle range when cycle is on (max 8 bars), else 4 bars from the playhead's bar.
+func take_range() -> Dictionary:
+	var tpb := DawProject.TPB
+	if project.cycle.on and int(project.cycle.end) > int(project.cycle.start):
+		var a := int(project.cycle.start) / tpb
+		var b := int(ceil(float(project.cycle.end) / tpb))
+		return {"start_bar": a, "bars": clampi(b - a, 1, Takes.MAX_BARS)}
+	return {"start_bar": mini(start_step / STEPS, DawProject.MAX_BARS - 4), "bars": 4}
+
+
+## Record a vocal take: one bar of count-in, then the song plays from `start_bar` while the take runs.
+func start_take(start_bar: int, bars: int, take: Dictionary) -> void:
+	stop()
+	song_mode = true
+	start_step = start_bar * STEPS
+	rec = {"start_bar": start_bar, "bars": bars, "take": take, "render": Takes.render(take, bars, bpm), "pos": -1}
+	count_in = STEPS
+	play()
+
+
+func _finish_take() -> void:
+	var done := rec
+	rec = {}
+	stop()
+	take_done.emit(done)
+
+
+func recording() -> bool:
+	return not rec.is_empty()
+
+
+# ---------- what plays in a bar (the judge per bar) ----------
+
+## One pattern with everything that sounds in `bar` on the Beat, Keys and 808 tracks ({} = silence).
+func bar_pattern(bar: int) -> Dictionary:
+	var d := _empty_pattern()
+	var any := false
+	var solo := false
+	for t in project.tracks:
+		solo = solo or bool(t.solo)
+	for t in project.tracks:
+		var layer := str(t.type)
+		if layer == "vocal" or t.mute or (solo and not t.solo):
+			continue
+		var first := true
+		for s0 in STEPS:
+			var src := project.source_at(t, (bar * STEPS + s0) * DawProject.TPS)
+			if src.is_empty() or int(src.pattern) >= patterns.size():
+				continue
+			var p: Dictionary = patterns[int(src.pattern)]
+			var ss := int(src.step) % STEPS
+			if layer == "instrument":
+				for n in p.melody[ss]:
+					d.melody[s0].append(n)
+					var key := "%d:%d" % [ss, int(n)]
+					if p.note_len.has(key):
+						d.note_len["%d:%d" % [s0, int(n)]] = p.note_len[key]
+					if p.note_vel.has(key):
+						d.note_vel["%d:%d" % [s0, int(n)]] = p.note_vel[key]
+					any = true
+				continue
+			var rows := [BASS] if layer == "bass" else [0, 1, 2, 3]
+			for row in rows:
+				if first:
+					d.row_vol[row] = p.row_vol[row]
+					d.row_pitch[row] = p.row_pitch[row]
+				if p.pattern[row][ss] and not p.row_mute[row]:
+					d.pattern[row][s0] = true
+					d.velocity[row][s0] = p.velocity[row][ss]
+					d.rolls[row][s0] = p.rolls[row][ss]
+					any = true
+			if layer == "bass":
+				d.bass[s0] = p.bass[ss]
+				d.bass_len[s0] = p.bass_len[ss]
+				d.bass_glide[s0] = p.bass_glide[ss]
+			elif first:
+				d.swing = p.swing
+			first = false
+	return d if any else {}
+
+
+## Run `fn` (the judge) with `pat` bound as the current pattern, then put everything back.
+func evaluate_with(pat: Dictionary, fn: Callable) -> Variant:
+	var keep := current_pattern
+	patterns.append(pat)
+	_bind(patterns.size() - 1)
+	var res = fn.call()
+	patterns.pop_back()
+	_bind(keep)
+	return res
 
 
 func _trigger_step(p: int, s: int) -> void:

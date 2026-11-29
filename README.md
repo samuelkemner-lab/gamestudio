@@ -1,4 +1,4 @@
-# Studio Grind (prototype v0.17)
+# Studio Grind (prototype v0.18)
 
 Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapkamer en bouwt beats in **LOOPR**.
 
@@ -25,6 +25,7 @@ Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapka
 | 1–8 (in LOOPR) | Clip A–H kiezen |
 | Q W E R T (in LOOPR) | Pads van de Beat Pad spelen (tijdens afspelen = opnemen) |
 | U (in LOOPR) | Make Unique: het gekozen blok krijgt een eigen kopie |
+| R (in LOOPR, rapper in de booth) | Take opnemen (één maat aftellen, dan rapt hij over de cycle of 4 maten vanaf de playhead) |
 | ↑ / ↓ (in LOOPR) | Piano roll transponeren (Shift = octaaf) |
 | 1–6 | Item uit je hotbar gebruiken (joint, RAKET, pils, water, brood, kraslot), als er geen menu open is |
 | U | Paraplu open/dicht |
@@ -44,10 +45,18 @@ Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van n
 ## Zo speel je een sessie
 1. Druk **TAB** en boek een rapper (Big Earl en Lil Tear zijn open; Ghost unlock je met 8 Street Cred, Spike met 12 reputatie. Elke rapper kan één keer per nacht).
 2. De rapper loopt binnen en gaat in de booth staan.
-3. Ga achter de pc (**E**) en maak in LOOPR een beat die past bij de brief bovenin.
-4. Klik **RECORD TAKE**. De rapper rapt twee maten en geeft een oordeel (1–5 sterren). Elke retake kost geduld.
-5. Klik **FINISH** om de beste take uit te brengen. Je krijgt geld, reputatie en Street Cred.
+3. Ga achter de pc (**E**) en maak in LOOPR een beat die past bij de brief bovenin. Zet hem op de tijdlijn.
+4. Klik **● RECORD** (of **R**). Na één maat aftellen rapt de rapper over 4 maten (of over de cycle) en beoordeelt hij elke maat (1–5 sterren). Elke retake kost geduld.
+5. Kies in het tabblad **Takes** per maat de beste take, en klik **FINISH** om de comp uit te brengen. Je krijgt geld, reputatie en Street Cred.
 6. Pas op met het volume: de geluidsmeter loopt op. Bij 100% belt de buurman de politie (€40 boete).
+
+## In v0.18: LOOPR 3, fase 3 (de rapper opnemen)
+- **Opnemen gebeurt nu in LOOPR.** Onderin de Studio View staat een **Vocal**-spoor met een arm-knop (●). Druk op **● RECORD** of **R** (als er een rapper in de booth staat). Je hoort eerst één maat aftellen, daarna speelt je nummer en rapt de rapper live. Op het Vocal-spoor groeit een rode region met de waveform.
+- **Welke maten:** staat de cycle aan, dan rapt hij over de cycle (max 8 maten). Anders rapt hij 4 maten vanaf de playhead. Staat daar nog niets op de tijdlijn, dan zet LOOPR je huidige clip eronder.
+- **De rapper beoordeelt per maat:** elke maat wordt beoordeeld op de beat die eronder speelt, plus hoe hij die maat rapte (de ene take is "on fire", de andere "tired" of "off-beat"). De feedback wijst naar maten ("Bars 3–4: Needs more Kick"). Klik op een opmerking en de playhead springt erheen.
+- **Takes en comping:** een retake over dezelfde maten komt in dezelfde clip. In het nieuwe dock-tabblad **Takes** zie je per take de score per maat. Klik op een maat om die take daar te gebruiken. Op Easy kiest LOOPR automatisch de beste maat van elke take; met **★ BEST OF EACH BAR** doe je dat zelf. **FINISH** brengt de comp uit, dus twee middelmatige takes kunnen samen 5 sterren halen. Neem je in één sessie ook andere maten op (bijvoorbeeld een verse en een hook), dan tellen al die clips samen mee. Verwijder je een vocal-blok, dan telt het niet meer mee.
+- **Chaos in de take:** bonkt de buurman op de muur tijdens de opname, dan hoor je de bonk in de take en kost die maat punten (−1 ster).
+- **♩ CLICK** zet een metronoom aan tijdens het afspelen. In SONG-modus speelt de comp mee op de tijdlijn.
 
 ## In v0.17: LOOPR 3, fase 2 (de editors in het dock)
 - **Gekoppelde en losse clips:** staat dezelfde clip vaker op de tijdlijn (⟲ in het blok), dan zie je een wijziging in alle kopieën. Boven het dock staat welke clip je bewerkt en hoeveel kopieën eraan hangen ("linked ×3"). **MAKE UNIQUE** (of **U**, of rechtsklik op het blok) geeft dat ene blok een eigen kopie die je los aanpast. Er zijn nu 8 clipslots (A–H, toetsen 1–8).

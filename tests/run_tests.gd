@@ -248,8 +248,10 @@ func _run() -> void:
 	await _wait_until(func(): return sess.state == Session.State.WAITING, 15.0)
 	check(sess.state == Session.State.WAITING, "rapper walks into the booth")
 	_boom_bap(seq)
+	_arrange(seq, [0, 0, 0, 0])  # F3: the take is judged on what plays under it on the timeline
+	seq.seek(0)
 	check(sess.record_take(), "record take starts")
-	await _wait_until(func(): return sess.state == Session.State.REVIEW, 15.0)
+	await _wait_until(func(): return sess.state == Session.State.REVIEW, 25.0)
 	check(sess.state == Session.State.REVIEW and int(sess.best.stars) >= 4, "take judged: %s" % str(sess.best.get("stars")))
 	var money_before := gs.money
 	var lv_before := gs.level()
@@ -1333,6 +1335,9 @@ func _run() -> void:
 	# ---------- LOOPR 3 · F2: dock editors, linked vs unique clips ----------
 	_test_daw_f2(main)
 
+	# ---------- LOOPR 3 · F3: vocal takes, count-in, comping ----------
+	_test_daw_f3(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -1379,6 +1384,136 @@ func _arrange(seq: Sequencer, bars: Array) -> void:
 			if int(bars[b]) >= 0:
 				seq.project.add_region(int(beat.id), b * DawProject.TPB, DawProject.TPB, int(bars[b]))
 		return true)
+
+
+func _test_daw_f3(main: Node) -> void:
+	var seq: Sequencer = main.sequencer
+	var ui: LooprUI = main.loopr
+	var sess: Session = main.session
+	var gs: GameState = main.game
+	var earl := Rappers.BIG_EARL
+	const TPB := DawProject.TPB
+	var step := func(n: int) -> void:
+		for i in n:
+			seq._process(seq.step_length() * 1.001)
+	main.open_loopr()
+	seq.stop()
+	var p := seq.project
+	var vt := p.track_of_type("vocal")
+	check(not vt.is_empty() and bool(vt.arm), "LOOPR has a Vocal track, armed")
+	var old := p.to_dict()
+	old.tracks = (old.tracks as Array).filter(func(t): return t.type != "vocal")
+	old.erase("clips")
+	var q := DawProject.create()
+	q.load_dict(old)
+	check(q.tracks.size() == 4 and q.track_of_type("vocal").regions.is_empty(), "a save from before F3 gets an empty Vocal track")
+	# judge per bar: boom bap under bars 1-2, a trap clap loop under bars 3-4
+	_boom_bap(seq)
+	seq.select_pattern(1)
+	seq.clear()
+	for st in [4, 12]:
+		seq.set_step(3, st, true)
+	for st in 16:
+		seq.set_step(2, st, true)
+	seq.select_pattern(0)
+	_arrange(seq, [0, 0, 1, 1])
+	var t1 := Takes.make(seq, earl, 0, 4, 1234, [])
+	check(int(t1.bars[0].beat) > int(t1.bars[2].beat) + 20, "judged per bar: Earl rates the boom bap bars (%d) over the trap bars (%d)" % [int(t1.bars[0].beat), int(t1.bars[2].beat)])
+	var solo := {"id": 0, "bars": 4, "start_bar": 0, "takes": [t1], "comp": [0, 0, 0, 0]}
+	var cnotes: Array = Takes.composite(solo).notes
+	check(not cnotes.is_empty() and str(cnotes[0]).begins_with("Bars 3–4:"), "feedback points at bars: \"%s\"" % str(cnotes[0]) if not cnotes.is_empty() else "")
+	var t1b := Takes.make(seq, earl, 0, 4, 1234, [])
+	check(t1b.bars == t1.bars, "same seed = the same take")
+	var rr := Takes.render(t1, 4, seq.bpm)
+	var expect := int(ceil((4 * 16 * 60.0 / seq.bpm / 4.0 + 0.4) * Takes.RATE))
+	check((rr.buf as PackedFloat32Array).size() == expect and (rr.peaks as PackedFloat32Array).size() > 100 and (rr.stream as AudioStreamWAV).data.size() == expect * 2,
+		"a take renders to audio + waveform peaks, sample-exact to the bars")
+	# the F3 bar: two takes + a comp beat the best single take
+	_arrange(seq, [0, 0, 0, 0])
+	var a := Takes.make(seq, earl, 0, 4, 11, [])
+	var found := {}
+	for sd in range(12, 80):
+		var b := Takes.make(seq, earl, 0, 4, sd, [])
+		var two := {"id": 0, "bars": 4, "start_bar": 0, "takes": [a, b], "comp": []}
+		two.comp = Takes.best_comp(two)
+		var comp := Takes.composite(two)
+		if int(comp.score) > maxi(int(a.score), int(b.score)):
+			found = {"comp": int(comp.score), "best": maxi(int(a.score), int(b.score))}
+			break
+	check(not found.is_empty(), "2 takes + a comp score higher than the best single take (%s)" % str(found))
+	# the real flow: R → count-in → the song plays from bar 1 with the take → the take lands on the Vocal track
+	gs.booked_today.clear()
+	sess.book(earl)
+	sess.state = Session.State.WAITING
+	seq.edit(func(): p.cycle = {"on": true, "start": 0, "end": 2 * TPB})
+	var r_ev := InputEventKey.new()
+	r_ev.physical_keycode = KEY_R
+	r_ev.pressed = true
+	main._input(r_ev)
+	check(sess.state == Session.State.RECORDING and seq.recording() and seq.count_in == 15 and seq._click.playing, "R: the rapper starts, one bar of count-in clicks")
+	step.call(15)
+	check(seq.count_in == 0 and not seq._vocal.playing and seq.play_step < 0, "…the song waits for the count-in")
+	step.call(1)
+	check(seq.play_step == 0 and seq._vocal.playing and int(seq.rec.pos) == 0, "…then bar 1 starts and the take plays")
+	step.call(5)
+	main.chaos.bang()
+	check((seq.rec.take.thumps as Array).has(5), "a neighbour bang mid-take lands in the take")
+	step.call(30)
+	var regs: Array = p.track_of_type("vocal").regions
+	var c := p.clip(sess.active_clip)
+	check(sess.state == Session.State.REVIEW and regs.size() == 1 and int(regs[0].start) == 0 and int(regs[0].length) == 2 * TPB and c.takes.size() == 1,
+		"the take is a 2-bar region on the Vocal track")
+	check(int(c.takes[0].stars) == maxi(Judge.stars_for(int(c.takes[0].score)) - 1, 1) and str(sess.best.notes).contains("neighbour"), "…the bang costs a star and is in the feedback")
+	sess.takes_left = maxi(sess.takes_left, 2)
+	check(sess.record_take(), "retake")
+	step.call(16 + 32)
+	c = p.clip(sess.active_clip)
+	check(p.track_of_type("vocal").regions.size() == 1 and c.takes.size() == 2, "a retake over the same bars joins the clip (2 takes)")
+	check(c.comp == Takes.best_comp(c) and int(sess.best.score) >= maxi(int(c.takes[0].score), int(c.takes[1].score)), "Easy: the comp takes the best bar of every take")
+	ui._open_editor("vocal")
+	ui.refresh_grid()
+	check(ui.tabs.current_tab == 2 and ui.takes_grid.visible and ui.takes_grid.rows == 2 and ui.takes_grid.cols == 2, "Takes tab: 2 lanes × 2 bars")
+	var before: Array = (c.comp as Array).duplicate()
+	var other := 1 - int(c.comp[1])
+	ui.takes_grid.cell_pressed.emit(other, 1, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	check(int(p.clip(sess.active_clip).comp[1]) == other, "click a bar of a take = use it in the comp")
+	seq.undo()
+	check(p.clip(sess.active_clip).comp == before, "undo the comp change")
+	ui.takes_grid.label_pressed.emit(1)
+	check(p.clip(sess.active_clip).comp == [1, 1], "click a take's name = use all of it")
+	ui._best_btn.pressed.emit()
+	# stopping mid-take keeps nothing
+	sess.takes_left = maxi(sess.takes_left, 1)
+	sess.record_take()
+	step.call(20)
+	seq.stop()
+	check(sess.state == Session.State.REVIEW and p.clip(sess.active_clip).takes.size() == 2, "stop mid-take: nothing kept, back to review")
+	# playback: the comp plays on the timeline
+	seq.edit(func(): p.cycle.on = false)
+	seq.seek(0)
+	seq.play()
+	check(seq._vocal.playing and seq._vocal.stream == Takes.comp_render(p.clip(sess.active_clip), seq.bpm).stream, "SONG playback plays the comp on the Vocal track")
+	seq.stop()
+	var back := DawProject.create()
+	back.load_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(back.to_dict() == p.to_dict(), "takes and comp survive a JSON round trip")
+	# a second stretch (bars 3-4) in the same session: FINISH releases both clips together
+	var first_clip := sess.active_clip
+	sess.takes_left = maxi(sess.takes_left, 1)
+	seq.edit(func(): p.cycle = {"on": true, "start": 2 * TPB, "end": 4 * TPB})
+	sess.record_take()
+	step.call(16 + 32)
+	check(sess.clips.size() == 2 and p.track_of_type("vocal").regions.size() == 2 and sess.active_clip != first_clip, "a take over other bars = a second clip on the Vocal track")
+	var both := Takes.combine([p.clip(first_clip), p.clip(sess.active_clip)])
+	check(int(sess.best.score) == int(both.score), "the release = both comps, weighted by bars")
+	var rid2 := int(p.track_of_type("vocal").regions[1].id)
+	seq.edit(func(): return p.delete_region(rid2))
+	ui.refresh_grid()
+	check(int(sess.best.score) == int(Takes.composite(p.clip(first_clip)).score), "delete a vocal region = it's not released")
+	var summary := sess.finish()
+	check(not summary.is_empty() and int(summary.stars) == int(Takes.composite(p.clip(first_clip)).stars), "FINISH releases the comp")
+	sess.state = Session.State.IDLE
+	main.close_loopr()
 
 
 func _test_daw_f2(main: Node) -> void:
@@ -1560,10 +1695,10 @@ func _test_daw_f1(seq: Sequencer) -> void:
 	var beat := p.track_of_type("beat")
 	var keys := p.track_of_type("instrument")
 	var bass := p.track_of_type("bass")
-	check(p.tracks.size() == 3 and beat.regions.size() == 3 and keys.regions.size() == 2 and bass.regions.size() == 2,
-		"v0.6 song migrated: regions on Beat (3), Keys (2) and 808 (2)")
+	check(p.tracks.size() == 4 and beat.regions.size() == 3 and keys.regions.size() == 2 and bass.regions.size() == 2 and p.track_of_type("vocal").regions.is_empty(),
+		"v0.6 song migrated: regions on Beat (3), Keys (2) and 808 (2), empty Vocal track")
 	check(int(beat.regions[0].start) == 0 and int(beat.regions[0].length) == 2 * TPB and int(beat.regions[1].pattern) == 1, "A A B A → A (2 bars), B, A")
-	check(seq.snapshot().version == 3 and seq.snapshot().project.tracks.size() == 3, "saves are version 3")
+	check(seq.snapshot().version == 3 and seq.snapshot().project.tracks.size() == 4, "saves are version 3")
 	var json := JSON.stringify(p.to_dict())
 	var back := DawProject.create()
 	back.load_dict(JSON.parse_string(json))

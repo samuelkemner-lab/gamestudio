@@ -349,7 +349,7 @@ Regels:
 - Linked vs unique clips.
 - *Klaar wanneer:* een wijziging in een gelinkte clip in alle kopieën te zien is en "Make Unique" dat verbreekt.
 
-**F3. Vocal-opname**
+**F3. Vocal-opname** ✅ (v0.18: Vocal-spoor met arm, 1 maat count-in, metronoom, live groeiende rode region met waveform; takes als recept (seed + score per maat) en offline gerenderd met peaks (`scripts/daw/takes.gd`); judge per maat op wat er onder de vocal speelt; Takes-tab met comping per maat; bonk van de buurman in de take. Nog niet: comping op tick-niveau, take-lanes onder de region in de Studio View, sample-exacte lookahead-planning (§11): de vocal hersynct per maat)
 - Arm, count-in, metronoom en een live groeiende region met waveform. Takes en comping. De judge per maat.
 - *Klaar wanneer:* twee takes plus een composite een hogere score geven dan de beste losse take, in een deterministische test.
 

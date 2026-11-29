@@ -551,12 +551,73 @@ func _run() -> void:
 		for i in 4:
 			await process_frame
 		await _save(out + "/shot_daw_keys.png")
-		tabs3.current_tab = 2
+		tabs3.current_tab = 3
 		for i in 6:
 			await process_frame
 		await _save(out + "/shot_daw_mixer.png")
 		sq.stop()
 		tabs3.current_tab = 0
+		main.close_loopr()
+
+	if want.call("vocal"):
+		# LOOPR 3 F3: three takes of Big Earl over a 4-bar boom bap, comped; then a take mid-recording
+		var sq: Sequencer = main.sequencer
+		var ss: Session = main.session
+		sq.stop()
+		sq.select_pattern(0)
+		sq.clear()
+		sq.bpm = 99  # a touch fast for Earl: not every bar is perfect, so the comp matters
+		sq.set_swing(0.25)
+		for st in [0, 7, 10]:
+			sq.set_step(0, st, true)
+		for st in [4, 12]:
+			sq.set_step(1, st, true)
+		for st in range(0, 16, 2):
+			sq.set_step(2, st, true)
+		for n in [[0, 3, 4], [4, 7, 4], [8, 10, 4], [12, 7, 4]]:
+			sq.set_note(n[0], n[1], true)
+			sq.set_note_len(n[0], n[1], n[2])
+		sq.clone_to_next()
+		sq.set_step(2, 5, true)
+		sq.set_step(3, 12, true)
+		sq.select_pattern(0)
+		var tpb := DawProject.TPB
+		sq.edit(func():
+			var pr := sq.project
+			for tr in pr.tracks:
+				tr.regions.clear()
+			for tr in pr.tracks:
+				if tr.type == "beat" or tr.type == "instrument":
+					for b in [[0, 0], [1, 0], [2, 1], [3, 0], [4, 0], [5, 1]]:
+						pr.add_region(int(tr.id), b[0] * tpb, tpb, b[1])
+			pr.cycle = {"on": false, "start": 0, "end": 4 * tpb}
+			return true)
+		main.game.booked_today.clear()
+		ss.book(Rappers.BIG_EARL)
+		ss.state = Session.State.WAITING
+		ss.takes_left = 6
+		sq.seek(0)
+		for k in 3:
+			ss.record_take()
+			for i in 16 + 64:
+				sq._process(sq.step_length() * 1.001)
+		main.open_loopr()
+		main.loopr._open_editor("vocal")
+		main.loopr.refresh_grid()
+		for i in 4:
+			await process_frame
+		main.loopr.studio.zoom_bars(9)
+		for i in 4:
+			await process_frame
+		await _save(out + "/shot_vocal_takes.png")
+		sq.seek(4 * tpb)
+		ss.record_take()
+		for i in 16 + 26:
+			sq._process(sq.step_length() * 1.001)
+		for i in 4:
+			await process_frame
+		await _save(out + "/shot_vocal_rec.png")
+		sq.stop()
 		main.close_loopr()
 
 	if only.size() == 0 or only.has("loopr"):
@@ -565,6 +626,6 @@ func _run() -> void:
 			await process_frame
 		await _save(out + "/shot_loopr.png")
 		var tabs: TabContainer = main.loopr.find_children("*", "TabContainer", true, false)[0]
-		tabs.current_tab = 1
+		tabs.current_tab = 3
 		await _save(out + "/shot_mixer.png")
 	quit()

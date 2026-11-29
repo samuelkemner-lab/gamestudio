@@ -11,7 +11,7 @@ signal open_editor(type: String)
 
 const HEAD_W := 320.0
 const RULER_H := 34.0
-const ROW_H := 86.0
+const ROW_H := 66.0
 const METER_W := 4.0
 const TITLE_H := 20.0
 const EDGE := 7.0
@@ -23,6 +23,7 @@ const LANE_B := Color("1a1724")
 const TEXT := Color("e9e4ff")
 const DIM := Color("8f86b3")
 const CYCLE := Color("ff3d7f")
+const REC := Color("ef4444")
 var seq: Sequencer
 var selected: Array = []  # region ids
 var open_region := -1  # the region whose clip is open in the dock (Make Unique acts on it)
@@ -139,7 +140,7 @@ func _make_header(t: Dictionary) -> Dictionary:
 	name_l.add_theme_color_override("font_color", TEXT)
 	root.add_child(name_l)
 	var kind := Label.new()
-	kind.text = {"beat": "drum machine", "instrument": "keys · melody", "bass": "808 · bass"}.get(str(t.type), "")
+	kind.text = {"beat": "drum machine", "instrument": "keys · melody", "bass": "808 · bass", "vocal": "rapper · takes"}.get(str(t.type), "")
 	kind.add_theme_font_size_override("font_size", 12)
 	kind.add_theme_color_override("font_color", DIM)
 	root.add_child(kind)
@@ -162,7 +163,14 @@ func _make_header(t: Dictionary) -> Dictionary:
 	lr.add_theme_font_size_override("font_size", 12)
 	lr.add_theme_color_override("font_color", DIM)
 	root.add_child(lr)
-	return {"track_id": id, "root": root, "mute": mute, "solo": solo, "name": name_l, "kind": kind, "vol": vol, "pan": pan, "lr": lr, "color": col}
+	var arm: Button = null
+	if t.type == "vocal":
+		arm = _small_btn("●")
+		arm.toggle_mode = true
+		arm.tooltip_text = "Arm: the rapper records on this track (R)"
+		arm.toggled.connect(func(on): if not _syncing: seq.set_track_mix(id, "arm", on))
+		root.add_child(arm)
+	return {"track_id": id, "root": root, "mute": mute, "solo": solo, "name": name_l, "kind": kind, "vol": vol, "pan": pan, "lr": lr, "color": col, "arm": arm}
 
 
 func _small_btn(txt: String) -> Button:
@@ -183,13 +191,16 @@ func _layout_headers() -> void:
 		(h.mute as Button).size = Vector2(40, ROW_H / 2.0 - 8)
 		(h.solo as Button).position = Vector2(8, ROW_H / 2.0 + 2)
 		(h.solo as Button).size = Vector2(40, ROW_H / 2.0 - 8)
-		(h.name as Label).position = Vector2(66, 6)
-		(h.kind as Label).position = Vector2(66, 28)
-		(h.vol as HSlider).position = Vector2(66, ROW_H - 30)
-		(h.vol as HSlider).size = Vector2(150, 22)
-		(h.pan as HSlider).position = Vector2(232, ROW_H - 30)
-		(h.pan as HSlider).size = Vector2(72, 22)
-		(h.lr as Label).position = Vector2(232, ROW_H - 46)
+		(h.name as Label).position = Vector2(66, 2)
+		(h.kind as Label).position = Vector2(140, 7)
+		(h.vol as HSlider).position = Vector2(66, ROW_H - 26)
+		(h.vol as HSlider).size = Vector2(150, 20)
+		(h.pan as HSlider).position = Vector2(232, ROW_H - 26)
+		(h.pan as HSlider).size = Vector2(72, 20)
+		(h.lr as Label).position = Vector2(232, ROW_H - 42)
+		if h.arm:
+			(h.arm as Button).position = Vector2(276, 2)
+			(h.arm as Button).size = Vector2(36, 22)
 
 
 func _sync_headers() -> void:
@@ -203,6 +214,11 @@ func _sync_headers() -> void:
 		(h.vol as HSlider).value = float(t.volume)
 		(h.pan as HSlider).value = float(t.pan)
 		(h.name as Label).text = str(t.name)
+		if h.arm:
+			var armed := bool(t.get("arm", true))
+			(h.arm as Button).button_pressed = armed
+			(h.arm as Button).add_theme_color_override("font_color", REC if armed else DIM)
+			(h.arm as Button).add_theme_color_override("font_pressed_color", REC)
 	_syncing = false
 
 
@@ -232,6 +248,7 @@ func _draw() -> void:
 		for r in t.regions:
 			_draw_region(i, t, r, 1.0)
 	_draw_drag_ghost()
+	_draw_recording()
 	_draw_ruler()
 	_draw_playhead()
 	var below := row_y(p.tracks.size())
@@ -250,6 +267,8 @@ func _draw_meter(t: Dictionary, y: float) -> void:
 			lv = float(seq.levels.get("808", 0.0))
 		"instrument":
 			lv = float(seq.levels.get("Keys", 0.0))
+		"vocal":
+			lv = float(seq.levels.get("Vocal", 0.0))
 	var h := clampf(lv / 0.6, 0.0, 1.0) * (ROW_H - 8)
 	draw_rect(Rect2(HEAD_W, y + 4, METER_W, ROW_H - 8), Color(0, 0, 0, 0.4))
 	draw_rect(Rect2(HEAD_W, y + ROW_H - 4 - h, METER_W, h), Color("22c55e") if lv < 0.55 else Color("facc15"))
@@ -325,7 +344,7 @@ func _draw_region(i: int, t: Dictionary, r: Dictionary, alpha: float, rect := Re
 	title.corner_radius_top_right = 6
 	draw_style_box(title, Rect2(rect.position, Vector2(rect.size.x, TITLE_H)))
 	var font := get_theme_default_font()
-	var label := "%s %s" % [str(t.name), Sequencer.PATTERN_NAMES[int(r.pattern)]]
+	var label := _region_label(t, r)
 	var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	if rect.size.x > lw + 14:
 		draw_rect(Rect2(rect.position + Vector2(4, 3), Vector2(lw + 10, TITLE_H - 6)), Color(0, 0, 0, 0.35))
@@ -351,8 +370,88 @@ func _draw_region(i: int, t: Dictionary, r: Dictionary, alpha: float, rect := Re
 			x += 12.0
 
 
-## Mini preview: drums as dots, notes as dashes, the 808 as a line at its pitch.
+func _region_label(t: Dictionary, r: Dictionary) -> String:
+	if t.type != "vocal":
+		return "%s %s" % [str(t.name), Sequencer.PATTERN_NAMES[int(r.pattern)]]
+	var c := project().clip(int(r.pattern))
+	if c.is_empty() or (c.takes as Array).is_empty():
+		return "Vocal"
+	var who := str(Rappers.by_id(str(c.takes[0].rapper)).get("name", "Vocal"))
+	var comp := Takes.composite(c)
+	return "%s · %d take%s · %s" % [who, c.takes.size(), "" if c.takes.size() == 1 else "s", "★".repeat(int(comp.stars))]
+
+
+## A take as a waveform: mirrored peaks, in a darker tint of the track colour.
+func _draw_wave(peaks: PackedFloat32Array, t0: int, area: Rect2, col: Color, from_tick := 0, to_tick := -1) -> void:
+	if peaks.is_empty():
+		return
+	var tick_s := 60.0 / seq.bpm / 4.0 / DawProject.TPS  # seconds per tick
+	var mid := area.get_center().y
+	var half := area.size.y * 0.5
+	var x0 := maxf(area.position.x, lane_x0())
+	var x1 := minf(area.end.x, size.x)
+	var stop := float(to_tick) if to_tick >= 0 else INF
+	var x := x0
+	while x < x1:
+		var a := x_to_tick(x) - t0
+		var b := x_to_tick(x + 2.0) - t0
+		if a >= stop:
+			break
+		if b > from_tick:
+			var i0 := int(maxf(a, 0.0) * tick_s * Takes.RATE / Takes.PEAK_HOP)
+			var i1 := maxi(int(b * tick_s * Takes.RATE / Takes.PEAK_HOP), i0 + 1)
+			var m := 0.0
+			for i in range(i0, mini(i1, peaks.size())):
+				m = maxf(m, peaks[i])
+			var hgt := maxf(m * half, 0.5)
+			draw_rect(Rect2(x, mid - hgt, 2.0, hgt * 2.0), col)
+		x += 2.0
+
+
+## While a take is being recorded: a red region that grows with the playhead, with the live waveform.
+func _draw_recording() -> void:
+	if not seq.recording():
+		return
+	var p := project()
+	var vi := p.tracks.find(p.track_of_type("vocal"))
+	var t0 := int(seq.rec.start_bar) * DawProject.TPB
+	var t_end := t0 + int(seq.rec.bars) * DawProject.TPB
+	var y := row_y(vi)
+	var font := get_theme_default_font()
+	var outline := Rect2(tick_to_x(t0) + 1, y + 4, tick_to_x(t_end) - tick_to_x(t0) - 2, ROW_H - 8)
+	draw_rect(outline, Color(REC, 0.7), false, 1.0)
+	if seq.count_in > 0:
+		var beat := 4 - int((seq.count_in - 1) / 4)
+		draw_string(font, outline.position + Vector2(10, 26), "COUNT-IN  %d" % clampi(beat, 1, 4), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, REC)
+		return
+	var now := int(seq.playhead_tick())
+	var grow := Rect2(outline.position, Vector2(maxf(tick_to_x(now) - outline.position.x, 2.0), outline.size.y))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(REC, 0.35)
+	sb.border_color = REC
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	draw_style_box(sb, grow)
+	draw_string(font, grow.position + Vector2(8, 15), "● REC", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+	var area := Rect2(grow.position + Vector2(0, TITLE_H), Vector2(outline.size.x, outline.size.y - TITLE_H - 3))
+	_draw_wave(seq.rec.render.peaks, t0, area, Color(1, 0.85, 0.85, 0.9), 0, now - t0)
+
+
+## Mini preview: drums as dots, notes as dashes, the 808 as a line at its pitch, a take as its waveform.
 func _draw_preview(t: Dictionary, r: Dictionary, area: Rect2, col: Color) -> void:
+	if t.type == "vocal":
+		var c := project().clip(int(r.pattern))
+		if c.is_empty() or (c.takes as Array).is_empty():
+			return
+		var src := int(r.src_len)
+		var k := -int(r.offset)
+		var pk: PackedFloat32Array = Takes.comp_render(c, seq.bpm).peaks
+		while k < int(r.length):  # a looped vocal region repeats the comp
+			var seg := Rect2(Vector2(tick_to_x(int(r.start) + maxi(k, 0)), area.position.y), Vector2(0, area.size.y))
+			seg.end.x = minf(tick_to_x(int(r.start) + mini(k + src, int(r.length))), area.end.x)
+			_draw_wave(pk, int(r.start) + k, seg, col)
+			k += src
+		return
 	var pat: Dictionary = seq.patterns[int(r.pattern)]
 	var step_px := DawProject.TPS * px_per_tick
 	var t0 := int(r.start)
@@ -466,7 +565,9 @@ func _press(pos: Vector2, double: bool, shift: bool, alt: bool) -> void:
 				seq.seek(maxi(p.snap_tick(int(x_to_tick(pos.x)), "step"), 0))
 		"lane":
 			selected.clear()
-			if double:
+			if double and p.tracks[h.track_index].type == "vocal":
+				open_editor.emit("vocal")
+			elif double:
 				var tid := int(p.tracks[h.track_index].id)
 				var start := maxi(_snap_floor(int(h.tick)), 0)
 				var rid = seq.edit(func(): return p.add_region(tid, start, DawProject.TPB, seq.current_pattern))
@@ -575,8 +676,10 @@ func _open(rid: int) -> void:
 	if r.is_empty():
 		return
 	open_region = rid
-	seq.select_pattern(int(r.pattern))
-	open_editor.emit(str(project().track_of_region(rid).type))
+	var type := str(project().track_of_region(rid).type)
+	if type != "vocal":
+		seq.select_pattern(int(r.pattern))
+	open_editor.emit(type)
 
 
 # ---------- context menu and keys ----------
@@ -597,6 +700,8 @@ func _context(pos: Vector2) -> void:
 			_menu.add_item("Make Unique    U", 6)
 		_menu.add_separator()
 		_menu.add_item("Delete    Del", 5)
+	elif h.kind == "lane" and project().tracks[h.track_index].type == "vocal":
+		return
 	elif h.kind == "lane":
 		_menu_track = int(project().tracks[h.track_index].id)
 		_menu_tick = maxi(_snap_floor(int(h.tick)), 0)

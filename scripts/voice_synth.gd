@@ -14,10 +14,13 @@ const VOWELS := {
 
 
 static func syllable(base_hz: float, vowel: String, length := 0.11, glide := 0.0) -> AudioStreamWAV:
+	return to_wav(syllable_samples(base_hz, vowel, length, glide))
+
+
+## One syllable as raw samples (peak 0.8), for offline mixing (vocal takes).
+static func syllable_samples(base_hz: float, vowel: String, length := 0.11, glide := 0.0) -> PackedFloat32Array:
 	var f: Array = VOWELS[vowel]
 	var n := int(RATE * length)
-	var data := PackedByteArray()
-	data.resize(n * 2)
 	var phase := 0.0
 	var peak := 0.0001
 	var buf := PackedFloat32Array()
@@ -35,7 +38,16 @@ static func syllable(base_hz: float, vowel: String, length := 0.11, glide := 0.0
 		buf[i] = s * env
 		peak = maxf(peak, absf(buf[i]))
 	for i in n:
-		data.encode_s16(i * 2, int(buf[i] / peak * 0.8 * 32767.0))
+		buf[i] = buf[i] / peak * 0.8
+	return buf
+
+
+## Float samples (-1..1) → a 16-bit mono stream.
+static func to_wav(buf: PackedFloat32Array) -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(buf.size() * 2)
+	for i in buf.size():
+		data.encode_s16(i * 2, int(clampf(buf[i], -1.0, 1.0) * 32767.0))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = RATE
@@ -55,17 +67,30 @@ static func bank(base_hz: float, length := 0.11) -> Array:
 
 ## Low thump (neighbour banging on the wall / door knock).
 static func thump() -> AudioStreamWAV:
+	return to_wav(thump_samples())
+
+
+static func thump_samples() -> PackedFloat32Array:
 	var n := int(RATE * 0.25)
-	var data := PackedByteArray()
-	data.resize(n * 2)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
 	var phase := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
 	for i in n:
 		var t := float(i) / RATE
 		phase += (60.0 + 40.0 * exp(-t * 30.0)) / RATE
-		var v := sin(TAU * phase) * exp(-t * 16.0) + randf_range(-1, 1) * exp(-t * 60.0) * 0.3
-		data.encode_s16(i * 2, int(clampf(v, -1, 1) * 30000.0))
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = RATE
-	w.data = data
-	return w
+		buf[i] = clampf(sin(TAU * phase) * exp(-t * 16.0) + rng.randf_range(-1, 1) * exp(-t * 60.0) * 0.3, -1.0, 1.0) * 0.92
+	return buf
+
+
+## Metronome click: a short blip, higher on the one.
+static func click(accent: bool) -> AudioStreamWAV:
+	var n := int(RATE * 0.03)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var hz := 1760.0 if accent else 1175.0
+	for i in n:
+		var t := float(i) / RATE
+		buf[i] = sin(TAU * hz * t) * exp(-t * 160.0) * 0.7
+	return to_wav(buf)

@@ -1,6 +1,8 @@
 class_name Session
 extends Node
 ## One studio session: rapper arrives → you cook a beat → record takes → rating → payout.
+## LOOPR 3 F3: a take is recorded in LOOPR on the Vocal track (count-in, then the song plays under it), judged per
+## bar against the beat under it, and kept: retakes over the same bars join that clip and you comp them.
 
 signal state_changed(state: int)
 signal take_judged(result: Dictionary)
@@ -11,21 +13,16 @@ enum State { IDLE, ARRIVING, WAITING, RECORDING, REVIEW, LEAVING }
 const DOOR := Vector3(-1.2, 0, 2.2)
 const PATH_IN: Array[Vector3] = [Vector3(-0.9, 0, 1.4), Vector3(0.25, 0, 0.55), Vector3(0.95, 0, -0.45), Vector3(1.45, 0, -1.12)]
 const MIC := Vector3(1.4, 0, -2.2)
-const TAKE_STEPS := 32
-const FLOWS := {
-	"Boom bap": [0, 2, 3, 4, 6, 8, 10, 11, 12, 14],
-	"Emo / autotune": [0, 3, 6, 8, 11, 14],
-	"Drill": [0, 1, 3, 4, 6, 7, 9, 10, 12, 13, 15],
-	"Rage": [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14],
-}
 
 var state := State.IDLE
 var rapper := {}
 var npc: NPC
 var takes_left := 0
 var takes_done := 0
-var best := {}
-var last := {}
+var best := {}  # the composite of the active take clip (what FINISH releases)
+var last := {}  # the take you just recorded
+var active_clip := -1  # the take clip you just recorded into (Takes tab)
+var clips: Array = []  # every take clip of this session (a verse and a hook = two clips)
 var easy_mode := true
 var hype := 0  # bonus points on the next take (you hyped the rapper up)
 var drink_given := false
@@ -34,7 +31,6 @@ var hot := false  # booked by answering their call: +15% pay
 var _world: Node3D
 var _seq: Sequencer
 var _gs: GameState
-var _take_steps := 0
 var _wait_timer := 0.0
 
 
@@ -42,16 +38,8 @@ func setup(world: Node3D, seq: Sequencer, gs: GameState) -> void:
 	_world = world
 	_seq = seq
 	_gs = gs
-	if AudioServer.get_bus_index("Vocal") == -1:
-		var idx := AudioServer.bus_count
-		AudioServer.add_bus(idx)
-		AudioServer.set_bus_name(idx, "Vocal")
-		AudioServer.set_bus_send(idx, "Master")
-		var rev := AudioEffectReverb.new()
-		rev.room_size = 0.35
-		rev.wet = 0.18
-		AudioServer.add_bus_effect(idx, rev)
-	_seq.step_changed.connect(_on_step)
+	_seq.take_done.connect(_on_take_done)
+	_seq.take_aborted.connect(_on_take_aborted)
 
 
 func is_active() -> bool:
@@ -84,6 +72,8 @@ func book(r: Dictionary) -> void:
 	drink_given = false
 	best = {}
 	last = {}
+	active_clip = -1
+	clips = []
 	npc = NPC.new()
 	npc.name = "Rapper"
 	_world.add_child(npc)
@@ -101,45 +91,65 @@ func brief() -> String:
 	return rapper.brief_easy if easy_mode else rapper.brief_pro
 
 
+## Can a take start now? (rapper in the booth, patience left, Vocal track armed, not already recording)
+func can_record() -> bool:
+	return (state == State.WAITING or state == State.REVIEW) and takes_left > 0 and bool(_seq.project.track_of_type("vocal").get("arm", true))
+
+
 func record_take() -> bool:
-	if not (state == State.WAITING or state == State.REVIEW) or takes_left <= 0:
+	if not can_record():
 		return false
+	var rng := _seq.take_range()
+	_fill_empty_range(int(rng.start_bar), int(rng.bars))
 	takes_left -= 1
 	takes_done += 1
-	_take_steps = 0
+	var seed := hash("%s:%d:%d:%d" % [rapper.id, _gs.day, takes_done, int(rng.start_bar)])
+	var take := Takes.make(_seq, rapper, int(rng.start_bar), int(rng.bars), seed, _gs.upgrades, hype)
+	hype = 0
 	npc.face(MIC)
 	npc.say(rapper.lines.recording, 2.5)
 	npc.set_rapping(true)
 	_set_state(State.RECORDING)
-	_seq.stop()
-	_seq.set_song_mode(false)  # the rapper records over the pattern you're on
-	_seq.play()
+	_seq.start_take(int(rng.start_bar), int(rng.bars), take)
 	return true
 
 
-func _on_step(step: int) -> void:
-	if state != State.RECORDING or step < 0:
-		return
-	_take_steps += 1
-	var flow: Array = FLOWS.get(rapper.style, FLOWS["Boom bap"])
-	if step in flow and _take_steps > 1:
-		npc.rap_syllable()
-	if _take_steps >= TAKE_STEPS:
-		end_take()
+## A first take on an empty stretch of the timeline: put the clip you're working on under it, so what you
+## heard in LOOP is what the rapper hears (and what gets judged). One undo step.
+func _fill_empty_range(start_bar: int, bars: int) -> void:
+	var p := _seq.project
+	var a := start_bar * DawProject.TPB
+	var e := a + bars * DawProject.TPB
+	for t in p.tracks:
+		if t.type == "vocal":
+			continue
+		for r in t.regions:
+			if int(r.start) < e and DawProject.end_of(r) > a:
+				return
+	var cur := _seq.current_pattern
+	_seq.edit(func():
+		for t in p.tracks:
+			if t.type != "vocal" and not DawProject.layer_empty(_seq.patterns[cur], str(t.type)):
+				p.add_region(int(t.id), a, e - a, cur)
+		return true)
 
 
-func end_take() -> void:
+## The neighbour bangs on the wall: if it happens mid-take, it's in the take (−1 star, and you hear it).
+func on_bang() -> void:
+	if state == State.RECORDING and _seq.recording() and int(_seq.rec.pos) >= 0:
+		(_seq.rec.take.thumps as Array).append(int(_seq.rec.pos))
+
+
+func _on_take_done(r: Dictionary) -> void:
 	if state != State.RECORDING:
 		return
-	_seq.stop()
 	npc.set_rapping(false)
-	last = Judge.evaluate(_seq, rapper, _gs.upgrades)
-	if hype > 0:
-		last.score = mini(int(last.score) + hype, 100)
-		last.stars = Judge.stars_for(int(last.score))
-		hype = 0
-	if best.is_empty() or last.score > best.score:
-		best = last
+	active_clip = int(_seq.edit(func(): return Takes.commit(_seq.project, r, easy_mode)))
+	if not active_clip in clips:
+		clips.append(active_clip)
+	var c := _seq.project.clip(active_clip)
+	last = Takes.result(c.takes[-1])
+	refresh_best()
 	var stars: int = last.stars
 	if stars >= 4:
 		npc.say(rapper.lines.great, 4.5)
@@ -150,14 +160,41 @@ func end_take() -> void:
 		npc.say(rapper.lines.bad, 4.5)
 		npc.play("no")
 	take_judged.emit(last)
-	if takes_left <= 0 and int(best.stars) <= 2:
+	if takes_left <= 0 and int(best.get("stars", 0)) <= 2:
 		_storm_out()
 	else:
 		_set_state(State.REVIEW)
 
 
+## Stopped (or the pc crashed) mid-take: nothing is kept, the patience is gone.
+func _on_take_aborted() -> void:
+	if state != State.RECORDING:
+		return
+	npc.set_rapping(false)
+	npc.say("Yo, why'd you stop? I was in the zone.", 3.5)
+	if takes_left <= 0 and int(best.get("stars", 0)) <= 2:
+		_storm_out()
+	else:
+		_set_state(State.REVIEW if not best.is_empty() else State.WAITING)
+
+
+## What FINISH releases: the comps of this session's clips that are still on the Vocal track, judged together
+## (weighted by bars). Called again after you change a comp in the Takes tab or delete a vocal region.
+func refresh_best() -> void:
+	var p := _seq.project
+	var on_track := {}
+	for r in p.track_of_type("vocal").regions:
+		on_track[int(r.pattern)] = true
+	var parts: Array = []
+	for cid in clips:
+		if on_track.has(int(cid)) and not p.clip(int(cid)).is_empty():
+			parts.append(p.clip(int(cid)))
+	best = Takes.combine(parts)
+
+
 ## Accept the best take: get paid, release the track.
 func finish() -> Dictionary:
+	refresh_best()
 	if state != State.REVIEW or best.is_empty():
 		return {}
 	var stars: int = best.stars
@@ -188,7 +225,7 @@ func _storm_out() -> void:
 	_gs.add(0, -2, 0)
 	Bond.add(_gs, rapper.id, -5)
 	var summary := {
-		"rapper": rapper, "stars": int(best.stars), "score": int(best.score), "notes": best.notes,
+		"rapper": rapper, "stars": int(best.get("stars", 1)), "score": int(best.get("score", 0)), "notes": best.get("notes", []),
 		"money": 0, "tip": 0, "rep": -2, "cred": 0, "stormed_out": true, "takes": takes_done,
 	}
 	_leave()

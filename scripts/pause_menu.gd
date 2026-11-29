@@ -119,7 +119,7 @@ func _build() -> void:
 		row.add_child(h)
 	_col.add_child(row)
 	_col.add_child(UIKit.label("CONTROLS", 13, UIKit.DIM))
-	_col.add_child(UIKit.wrap_label("WASD move · SHIFT sprint · CTRL/C crouch · Z lie down · SPACE jump/stand up · E interact · F flashlight · TAB phone · Y/N answer/decline a call · 1–6 hotbar items · U umbrella · on the e-step: W/S/A/D, B bell, E get off · in LOOPR: SPACE play, 1–8 clip, Q W E R T pads, U make unique, CTRL+S save, CTRL+Z undo · F9 graphics", 13, UIKit.TEXT, 520))
+	_col.add_child(UIKit.wrap_label("WASD move · SHIFT sprint · CTRL/C crouch · Z lie down · SPACE jump/stand up · E interact · F flashlight · TAB phone · Y/N answer/decline a call · 1–6 hotbar items · U umbrella · on the e-step: W/S/A/D, B bell, E get off · in LOOPR: SPACE play, R record a take, 1–8 clip, Q W E R T pads, U make unique, CTRL+S save, CTRL+Z undo · F9 graphics", 13, UIKit.TEXT, 520))
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 8)
 	var title := UIKit.button("Save & quit to title", UIKit.PANEL_LIGHT, 14)

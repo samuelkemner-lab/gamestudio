@@ -4,6 +4,8 @@ extends RefCounted
 ## Time is in ticks: 12 per 16th step, 192 per 4/4 bar. Tracks hold regions; a region plays a clip on a loop.
 ## F1: a clip is one of the four patterns (A–D) in the Sequencer, seen through the track type:
 ##   beat = kick/snare/hat/clap, instrument = the melody, bass = the 808 lane. Same pattern = linked regions.
+## F3: the Vocal track. Its regions point at a take clip in `clips` ({bars, start_bar, takes, comp}); a take is a
+##   recipe (rapper, seed, per-bar scores) and the audio is rendered from it (scripts/daw/takes.gd).
 ## Everything is plain dictionaries so the whole project round-trips through JSON (undo, saves).
 
 const VERSION := 3
@@ -20,6 +22,7 @@ const TRACK_DEFS := [
 	{"type": "beat", "name": "Beat", "color": 0, "bus": "Beat", "icon": "drum"},
 	{"type": "instrument", "name": "Keys", "color": 4, "bus": "Keys", "icon": "keys"},
 	{"type": "bass", "name": "808", "color": 3, "bus": "808", "icon": "wave"},
+	{"type": "vocal", "name": "Vocal", "color": 6, "bus": "Vocal", "icon": "mic"},
 ]
 
 var length_bars := 16
@@ -27,14 +30,19 @@ var cycle := {"on": false, "start": 0, "end": 4 * TPB}
 var snap := "beat"
 var tracks: Array = []
 var next_id := 1
+var clips := {}  # vocal take clips by id (String keys, JSON-safe)
 
 
 static func create() -> DawProject:
 	var p := DawProject.new()
 	for d in TRACK_DEFS:
-		p.tracks.append({"id": p._new_id(), "type": d.type, "name": d.name, "color": d.color, "bus": d.bus, "icon": d.icon,
-			"volume": 1.0, "pan": 0.0, "mute": false, "solo": false, "regions": []})
+		p.tracks.append(p._new_track(d))
 	return p
+
+
+func _new_track(d: Dictionary) -> Dictionary:
+	return {"id": _new_id(), "type": d.type, "name": d.name, "color": d.color, "bus": d.bus, "icon": d.icon,
+		"volume": 1.0, "pan": 0.0, "mute": false, "solo": false, "arm": d.type == "vocal", "regions": []}
 
 
 func _new_id() -> int:
@@ -46,7 +54,7 @@ func _new_id() -> int:
 
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "length_bars": length_bars, "cycle": cycle.duplicate(), "snap": snap,
-		"tracks": tracks.duplicate(true), "next_id": next_id}
+		"tracks": tracks.duplicate(true), "next_id": next_id, "clips": clips.duplicate(true)}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -63,6 +71,25 @@ func load_dict(d: Dictionary) -> void:
 		for r in t.regions:
 			for k in ["id", "start", "length", "src_len", "offset", "pattern"]:
 				r[k] = int(r[k])
+	# saves from before F3 have no Vocal track
+	for td in TRACK_DEFS:
+		if track_of_type(str(td.type)).is_empty():
+			tracks.append(_new_track(td))
+	clips = {}
+	var cd: Dictionary = d.get("clips", {})
+	for k in cd.keys():
+		var tc: Dictionary = (cd[k] as Dictionary).duplicate(true)
+		for key in ["id", "bars", "start_bar"]:
+			tc[key] = int(tc.get(key, 0))
+		tc.comp = (tc.get("comp", []) as Array).map(func(x): return int(x))
+		for tk in tc.takes:
+			for key in ["id", "n", "seed", "score", "stars"]:
+				tk[key] = int(tk.get(key, 0))
+			for b in tk.bars:
+				for key in ["score", "beat", "delta"]:
+					b[key] = int(b.get(key, 0))
+			tk.thumps = (tk.get("thumps", []) as Array).map(func(x): return int(x))
+		clips[str(tc.id)] = tc
 
 
 ## v0.6 → v3: patterns + the 8-bar playlist become regions on the Beat, Keys and 808 tracks.
@@ -92,6 +119,21 @@ static func from_v06(patterns: Array, playlist: Array, current: int) -> DawProje
 
 
 ## Is this layer of a pattern silent? (beat = drums 0–3, bass = the 808 row, instrument = the melody)
+## A new, empty take clip (Vocal track) of `bars` bars, recorded from `start_bar`.
+func new_clip(bars: int, start_bar: int) -> int:
+	var id := _new_id()
+	clips[str(id)] = {"id": id, "bars": bars, "start_bar": start_bar, "takes": [], "comp": []}
+	return id
+
+
+func clip(id: int) -> Dictionary:
+	return clips.get(str(id), {})
+
+
+func new_take_id() -> int:
+	return _new_id()
+
+
 static func layer_empty(pat: Dictionary, type: String) -> bool:
 	match type:
 		"beat":
@@ -346,6 +388,8 @@ func arrangement(patterns: Array) -> Dictionary:
 	var bars := {}
 	var used := {}
 	for t in tracks:
+		if t.type == "vocal":
+			continue
 		for r in t.regions:
 			if r.get("muted", false) or int(r.pattern) >= patterns.size() or layer_empty(patterns[int(r.pattern)], str(t.type)):
 				continue

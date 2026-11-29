@@ -5,6 +5,8 @@ extends Control
 ## Beat Pad (paint, velocity, rolls) · Piano Roll (melody + 808 lane) · Mixer.
 ## F2: every clip is edited in the dock: pads + per-row mute/volume/pitch, note lengths, a velocity lane,
 ## a mono 808 with per-note slides, and linked clips (edit once, every copy follows) with Make Unique.
+## F3: the Vocal track. RECORD (R) = one bar count-in, then the rapper raps over the timeline; the take lands
+## on the Vocal track and in the Takes tab, where you comp the best bar of every take.
 
 signal close_requested
 signal record_pressed
@@ -41,6 +43,7 @@ const ROLL_TIPS := {
 	"melody": "Click = note · drag right = longer · click its start = delete · right-click = erase · ↑↓ transpose · lit rows = C minor",
 	"808": "Mono: a new 808 cuts the last · drag right = length · ↗ GLIDE (or Shift+click) = slide in · ↑↓ transpose",
 }
+const TAKES_TIP := "Click a bar of a take to use it in the comp · click a take's name = use all of it · the comp is what FINISH releases"
 const MIXER_TIP := "Meter in the red = clipping. Rappers hear it. REVERB = space, LO-CUT = less mud, PAN = left/right."
 
 var seq: Sequencer
@@ -67,6 +70,13 @@ var undo_btn: Button
 var bpm_box: SpinBox
 var swing_slider: HSlider
 var swing_label: Label
+var click_btn: Button
+var takes_grid: LooprGrid
+var _takes_title: Label
+var _comp_label: Label
+var _takes_notes: VBoxContainer
+var _takes_empty: Label
+var _best_btn: Button
 var glide_btn: Button
 var peak_label: Label
 var song_label: Label
@@ -132,7 +142,7 @@ func setup(sequencer: Sequencer) -> void:
 	root.add_child(_build_pattern_bar())
 
 	studio = StudioView.new()
-	studio.custom_minimum_size = Vector2(0, StudioView.RULER_H + 3 * StudioView.ROW_H + 30)
+	studio.custom_minimum_size = Vector2(0, StudioView.RULER_H + 4 * StudioView.ROW_H + 30)
 	studio.setup(seq)
 	studio.open_editor.connect(_open_editor)
 	root.add_child(studio)
@@ -147,7 +157,7 @@ func setup(sequencer: Sequencer) -> void:
 	root.add_child(tabs)
 
 	# the dock: editors scroll inside it so the timeline always stays visible
-	for page in [["Beat Pad", _build_channel_rack()], ["Piano Roll", _build_piano_roll()], ["Mixer", _build_mixer()]]:
+	for page in [["Beat Pad", _build_channel_rack()], ["Piano Roll", _build_piano_roll()], ["Takes", _build_takes()], ["Mixer", _build_mixer()]]:
 		var sc := ScrollContainer.new()
 		sc.name = page[0]
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -222,6 +232,14 @@ func _build_top_bar() -> Control:
 	swing_label = _dim("0%")
 	swing_label.custom_minimum_size.x = 40
 	bar.add_child(swing_label)
+	click_btn = _button("♩ CLICK", PANEL_LIGHT)
+	click_btn.custom_minimum_size = Vector2(90, 44)
+	click_btn.toggle_mode = true
+	click_btn.tooltip_text = "Metronome while playing (takes always get one bar of count-in)."
+	click_btn.toggled.connect(func(on: bool):
+		seq.metronome = on
+		click_btn.add_theme_stylebox_override("normal", _box(ACCENT if on else PANEL_LIGHT, 8)))
+	bar.add_child(click_btn)
 
 	undo_btn = _button("UNDO", PANEL_LIGHT)
 	undo_btn.custom_minimum_size = Vector2(80, 44)
@@ -329,6 +347,8 @@ func _update_hint() -> void:
 			tool_tip.text = TOOL_TIPS[tool] + "  ·  [Q W E R T] pads"
 		1:
 			tool_tip.text = ROLL_TIPS[lane]
+		2:
+			tool_tip.text = TAKES_TIP
 		_:
 			tool_tip.text = MIXER_TIP
 
@@ -340,6 +360,8 @@ func editing_layer() -> String:
 			return "beat"
 		1:
 			return "instrument" if lane == "melody" else "bass"
+		2:
+			return "vocal"
 	return ""
 
 
@@ -350,7 +372,7 @@ func _unique_target() -> int:
 		return -1
 	for rid in [studio.open_region] + studio.selected:
 		var r := seq.project.region(int(rid))
-		if r.is_empty() or int(r.pattern) != seq.current_pattern:
+		if r.is_empty() or int(r.pattern) != (takes_clip() if layer == "vocal" else seq.current_pattern):
 			continue
 		if str(seq.project.track_of_region(int(rid)).type) == layer:
 			return int(rid)
@@ -364,6 +386,14 @@ func _update_edit_bar() -> void:
 	if layer == "":
 		_edit_label.text = "MIXER  ·  one strip per sound, the Beat track fader moves all drums"
 		_unique_btn.visible = false
+		return
+	if layer == "vocal":
+		var tc := takes_clip()
+		var vn := seq.linked_count("vocal", tc) if tc >= 0 else 0
+		_edit_label.text = "EDITING  Vocal · takes" + ("  ·  linked ×%d" % vn if vn > 1 else "")
+		_edit_label.add_theme_color_override("font_color", TEXT)
+		_unique_btn.visible = vn > 1
+		_unique_btn.disabled = _unique_target() < 0
 		return
 	var names := {"beat": "Beat", "instrument": "Keys", "bass": "808"}
 	var clip: String = Sequencer.PATTERN_NAMES[seq.current_pattern]
@@ -448,17 +478,17 @@ func _build_session_bar() -> Control:
 	_sess_last.add_theme_color_override("font_color", Color("f2c14e"))
 	_sess_last.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_sess_last)
-	_rec_btn = _button("●  RECORD TAKE", Color("ff3d7f"))
+	_rec_btn = _button("●  RECORD  [R]", Color("ef4444"))
 	_rec_btn.custom_minimum_size = Vector2(170, 46)
 	_rec_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_rec_btn.tooltip_text = "The rapper records over the pattern you're on."
+	_rec_btn.tooltip_text = "One bar count-in, then the rapper raps over the cycle range (or 4 bars from the playhead)."
 	_rec_btn.pressed.connect(func(): record_pressed.emit())
 	row.add_child(_rec_btn)
 	_fin_btn = _button("✓  FINISH", Color("1f9e6e"))
 	_fin_btn.custom_minimum_size = Vector2(130, 46)
 	_fin_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_fin_btn.add_theme_stylebox_override("disabled", _box(Color("1f9e6e").darkened(0.6), 8))
-	_fin_btn.tooltip_text = "Release the best take. Lay out a full song in Arrange first for more streams."
+	_fin_btn.tooltip_text = "Release the comp (Takes tab). A full song on the timeline = more streams."
 	_fin_btn.pressed.connect(func(): finish_pressed.emit())
 	row.add_child(_fin_btn)
 	_sess_bar.visible = false
@@ -468,7 +498,12 @@ func _build_session_bar() -> Control:
 func bind_session(s: Session) -> void:
 	session = s
 	s.state_changed.connect(func(_st): update_session())
-	s.take_judged.connect(func(_r): update_session())
+	s.take_judged.connect(func(_r):
+		for r in seq.project.track_of_type("vocal").regions:
+			if int(r.pattern) == session.active_clip:
+				studio.open_region = int(r.id)  # the Takes tab follows the take you just recorded
+		update_session()
+		refresh_grid())
 	update_session()
 
 
@@ -483,11 +518,19 @@ func update_session() -> void:
 	_sess_name.text = "%s  ·  %s" % [r.name, r.style]
 	_sess_takes.text = "patience  " + "♥".repeat(session.takes_left) + "♡".repeat(maxi(int(r.patience) - session.takes_left, 0))
 	_sess_brief.text = session.brief()
-	_sess_last.text = UIKit.stars(int(session.best.stars)) if not session.best.is_empty() else ""
+	_sess_last.text = ("COMP " + UIKit.stars(int(session.best.stars))) if not session.best.is_empty() else ""
 	var st := session.state
-	_rec_btn.disabled = not (st == Session.State.WAITING or st == Session.State.REVIEW) or session.takes_left <= 0
-	_rec_btn.text = "●  RECORDING..." if st == Session.State.RECORDING else ("●  RECORD TAKE" if session.takes_done == 0 else "●  RETAKE")
-	_fin_btn.disabled = st != Session.State.REVIEW
+	_rec_btn.disabled = not session.can_record()
+	var rng := seq.take_range()
+	var where := "bars %d–%d" % [int(rng.start_bar) + 1, int(rng.start_bar) + int(rng.bars)]
+	if st == Session.State.RECORDING:
+		_rec_btn.text = "●  COUNT-IN…" if seq.count_in > 0 else "●  RECORDING…"
+	else:
+		_rec_btn.text = ("●  RECORD  [R]" if session.takes_done == 0 else "●  RETAKE  [R]")
+	_rec_btn.tooltip_text = "Records %s (cycle on = the cycle range). One bar count-in first." % where
+	if not bool(seq.project.track_of_type("vocal").get("arm", true)):
+		_rec_btn.tooltip_text = "Arm the Vocal track first (● in its header)."
+	_fin_btn.disabled = st != Session.State.REVIEW or session.best.is_empty()
 
 
 # ---------- Channel rack ----------
@@ -1059,6 +1102,9 @@ func _clear_lane() -> void:
 func handle_key(ev: InputEventKey) -> bool:
 	if ev.ctrl_pressed or ev.alt_pressed or ev.meta_pressed:
 		return false
+	if ev.physical_keycode == KEY_R and session != null and session.can_record():
+		record_pressed.emit()  # with a rapper in the booth, R records (otherwise it's the clap pad)
+		return true
 	var pad := PAD_KEYS.find(ev.physical_keycode)
 	if pad >= 0:
 		play_pad(pad)
@@ -1082,8 +1128,158 @@ func _open_editor(type: String) -> void:
 		"bass":
 			tabs.current_tab = 1
 			set_lane("808")
+		"vocal":
+			tabs.current_tab = 2
 	_scroll_to_notes.call_deferred()
 	refresh_grid()
+
+
+# ---------- Takes (comping) ----------
+
+func _build_takes() -> Control:
+	var wrap := _page_margin(16)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	wrap.add_child(col)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	_takes_title = Label.new()
+	_takes_title.add_theme_font_size_override("font_size", 16)
+	_takes_title.add_theme_color_override("font_color", TEXT)
+	_takes_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(_takes_title)
+	_best_btn = _button("★ BEST OF EACH BAR", PANEL_LIGHT)
+	_best_btn.custom_minimum_size = Vector2(190, 36)
+	_best_btn.tooltip_text = "Comp automatically: every bar from the take that scored highest there."
+	_best_btn.pressed.connect(func(): _set_comp(-1, -1))
+	head.add_child(_best_btn)
+	head.add_child(_spacer())
+	_comp_label = Label.new()
+	_comp_label.add_theme_font_size_override("font_size", 18)
+	_comp_label.add_theme_color_override("font_color", Color("f2c14e"))
+	_comp_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(_comp_label)
+	col.add_child(head)
+	_takes_empty = _dim("No takes yet. Book a rapper (TAB → phone), set the cycle over the bars to rap on (or put the playhead there) and hit ● RECORD  [R].")
+	_takes_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_takes_empty)
+	takes_grid = LooprGrid.new()
+	takes_grid.label_w = 230
+	takes_grid.header_h = 18
+	takes_grid.group = 0
+	takes_grid.configure(1, 4, Vector2(150, 34))
+	takes_grid.row_info = _take_row
+	takes_grid.cell_info = _take_cell
+	takes_grid.header_text = func(c: int) -> String:
+		var tc := seq.project.clip(takes_clip())
+		return "Bar %d" % (int(tc.get("start_bar", 0)) + c + 1)
+	takes_grid.cell_pressed.connect(func(r: int, c: int, button: int, _f: Vector2):
+		if button == MOUSE_BUTTON_LEFT:
+			_set_comp(r, c))
+	takes_grid.label_pressed.connect(func(r: int): _set_comp(r, -1))
+	col.add_child(takes_grid)
+	_takes_notes = VBoxContainer.new()
+	_takes_notes.add_theme_constant_override("separation", 2)
+	col.add_child(_takes_notes)
+	return wrap
+
+
+## The take clip the Takes tab shows: the vocal region you opened (or just recorded), else the session's, else the last one.
+func takes_clip() -> int:
+	var p := seq.project
+	var r := p.region(studio.open_region)
+	if not r.is_empty() and str(p.track_of_region(studio.open_region).type) == "vocal" and not p.clip(int(r.pattern)).is_empty():
+		return int(r.pattern)
+	if session != null and session.active_clip >= 0 and not p.clip(session.active_clip).is_empty():
+		return session.active_clip
+	var regs: Array = p.track_of_type("vocal").get("regions", [])
+	return int(regs[-1].pattern) if not regs.is_empty() else -1
+
+
+func _take_row(r: int) -> Dictionary:
+	var c := seq.project.clip(takes_clip())
+	if c.is_empty() or r >= c.takes.size():
+		return {"name": "", "color": TEXT_DIM, "base": PANEL_LIGHT}
+	var tk: Dictionary = c.takes[r]
+	return {"name": "Take %d  %s  · %s" % [int(tk.n), "★".repeat(int(tk.stars)), str(tk.label)], "color": TEXT, "base": PANEL_LIGHT}
+
+
+func _take_cell(r: int, col: int) -> Dictionary:
+	var c := seq.project.clip(takes_clip())
+	if c.is_empty() or r >= c.takes.size():
+		return {"on": false, "base": STEP_OFF_A}
+	var tk: Dictionary = c.takes[r]
+	var sc := Takes.bar_score(tk, col)
+	var hue := Color("ef4444").lerp(Color("facc15"), clampf((sc - 30) / 35.0, 0.0, 1.0))
+	if sc >= 65:
+		hue = Color("facc15").lerp(Color("22c55e"), clampf((sc - 65) / 25.0, 0.0, 1.0))
+	var chosen: bool = col < c.comp.size() and int(c.comp[col]) == r
+	var bang := false
+	for th in tk.thumps:
+		bang = bang or int(th) / Sequencer.STEPS == col
+	return {
+		"on": true, "base": STEP_OFF_A, "color": hue if chosen else hue.darkened(0.7),
+		"text": "%d%s%s" % [sc, "  ✓" if chosen else "", "  BANG" if bang else ""],
+		"text_color": Color(0.05, 0.03, 0.1) if chosen else Color(1, 1, 1, 0.6),
+	}
+
+
+## Comp: take `r` for bar `col` (col -1 = the whole take, r -1 = best of each bar). One undo step.
+func _set_comp(r: int, col: int) -> void:
+	var c := seq.project.clip(takes_clip())
+	if c.is_empty() or (c.takes as Array).is_empty() or seq.recording():
+		return
+	seq.edit(func():
+		if r < 0:
+			c.comp = Takes.best_comp(c)
+		elif col < 0:
+			var all: Array = []
+			for b in int(c.bars):
+				all.append(r)
+			c.comp = all
+		else:
+			c.comp[col] = r
+		return true)
+	if session != null:
+		session.refresh_best()
+		update_session()
+	refresh_grid()
+
+
+func _refresh_takes() -> void:
+	if takes_grid == null:
+		return
+	var c := seq.project.clip(takes_clip())
+	var has := not c.is_empty() and not (c.takes as Array).is_empty()
+	_takes_empty.visible = not has
+	takes_grid.visible = has
+	_best_btn.visible = has
+	for n in _takes_notes.get_children():
+		n.queue_free()
+	if not has:
+		_takes_title.text = "TAKES"
+		_comp_label.text = ""
+		return
+	if takes_grid.rows != c.takes.size() or takes_grid.cols != int(c.bars):
+		takes_grid.configure(c.takes.size(), int(c.bars), Vector2(150, 34))
+	takes_grid.queue_redraw()
+	var who := str(Rappers.by_id(str(c.takes[0].rapper)).get("name", "Vocal"))
+	_takes_title.text = "TAKES  ·  %s  ·  bars %d–%d" % [who, int(c.start_bar) + 1, int(c.start_bar) + int(c.bars)]
+	var comp := Takes.composite(c)
+	_comp_label.text = "COMP  %s  %d pts" % ["★".repeat(int(comp.stars)) + "☆".repeat(5 - int(comp.stars)), int(comp.score)]
+	for note in comp.notes:
+		var b := Button.new()
+		b.flat = true
+		b.text = "▸ " + str(note)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_color_override("font_color", TEXT_DIM)
+		b.add_theme_color_override("font_hover_color", TEXT)
+		b.tooltip_text = "Click: playhead to that bar"
+		var bar_n := str(note).get_slice(":", 0).get_slice(" ", 1).get_slice("–", 0).get_slice(",", 0)
+		b.pressed.connect(func(): seq.seek(maxi(int(bar_n) - 1, 0) * DawProject.TPB))
+		_takes_notes.add_child(b)
 
 
 # ---------- Mixer ----------
@@ -1258,6 +1454,8 @@ func _process(delta: float) -> void:
 	if _sync_t <= 0.0:
 		_sync_t = 0.2
 		_sync_mixer()
+		if session != null and session.state == Session.State.RECORDING:
+			update_session()  # COUNT-IN… → RECORDING…
 
 
 # ---------- Refresh ----------
@@ -1293,7 +1491,11 @@ func refresh_grid() -> void:
 	_drive.set_value_no_signal(float(seq.project.track_of_type("bass").get("drive", 0.0)))
 	_syncing = false
 	_sync_rows()
+	_refresh_takes()
 	_update_edit_bar()
+	if session != null and not session.clips.is_empty() and session.state == Session.State.REVIEW:
+		session.refresh_best()  # a vocal region deleted or a comp changed: the release changes too
+		update_session()
 	undo_btn.disabled = not seq.can_undo()
 	redo_btn.disabled = not seq.can_redo()
 	var a := seq.arrangement()

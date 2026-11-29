@@ -5,6 +5,7 @@ extends Node
 signal toast(text: String)
 signal police_visit(fine: int)
 signal pc_crash
+signal banged  # the neighbour bangs on the wall (lands in a take that's being recorded)
 
 const WARN_AT := 60.0
 const POLICE_AT := 100.0
@@ -80,6 +81,7 @@ func _process(delta: float) -> void:
 
 
 func bang() -> void:
+	banged.emit()
 	_thump.play()
 	get_tree().create_timer(0.28).timeout.connect(_thump.play)
 	get_tree().create_timer(0.56).timeout.connect(_thump.play)

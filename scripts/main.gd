@@ -3,7 +3,7 @@ extends Node3D
 ## Title screen → bedroom studio → phone DMs → rapper session in the booth → rating & payout.
 
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
-const VERSION := "v0.17 prototype"
+const VERSION := "v0.18 prototype"
 const DAWN := 30 * 60  # 06:00 the next morning
 const BOOTH_LOOK := Vector3(1.45, 1.2, -1.6)
 const CITY_ORIGIN := Vector3(0, 0, 700)  # the street lives far away from the flat interior
@@ -151,6 +151,7 @@ func _ready() -> void:
 	chaos.setup(self, sequencer, game)
 	chaos.toast.connect(show_toast)
 	chaos.pc_crash.connect(_on_pc_crash)
+	chaos.banged.connect(session.on_bang)
 	room.apply_upgrades(game.upgrades)
 
 	_build_monitor_screen()
@@ -1905,17 +1906,17 @@ func _on_session_state(st: int) -> void:
 
 func _on_record_pressed() -> void:
 	if session.record_take():
-		close_loopr()
-		player.look_at_point(BOOTH_LOOK)
+		show_toast("Count-in… %s is on the mic. Watch the Vocal track." % session.rapper.name)
 
 
 func _on_take_judged(r: Dictionary) -> void:
 	if session.state == Session.State.REVIEW:
-		show_toast("Take %d: %s   —  open LOOPR to FINISH or try a retake" % [session.takes_done, UIKit.stars(int(r.stars))])
+		show_toast("Take %d: %s (%s)  —  comp it in TAKES, retake or FINISH" % [int(r.n), UIKit.stars(int(r.stars)), str(r.label)])
 
 
 func _on_finish_pressed() -> void:
 	close_loopr()
+	player.look_at_point(BOOTH_LOOK)  # watch the rapper take the money and go
 	session.finish()
 
 

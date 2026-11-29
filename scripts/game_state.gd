@@ -57,6 +57,9 @@ var night := {}
 var clothes: Array = []
 var outfit := {}
 var records := {}
+# Bonds with rappers {rapper_id: points} and the morning city chart (MAAS TOP 20)
+var bonds := {}
+var charts := {}
 
 const MAMA := ["Are you eating well, jongen? x Mama", "Your aunt says she saw you on the internet. Is that good?",
 	"Sunday dinner at 5. Bring that rapper friend, he looks hungry.", "Did you sleep at all this week? Answer me.",
@@ -92,7 +95,9 @@ func record_track(rapper_id: String, stars: int, score: int, song: bool = false)
 	if day != last_release_day:
 		streak = streak + 1 if day - last_release_day <= 2 else 1
 		last_release_day = day
-	tracks.append({"rapper": rapper_id, "stars": stars, "score": score, "day": day, "streams": 0, "song": song})
+	var n_by := tracks.filter(func(t): return str(t.rapper) == rapper_id).size()
+	tracks.append({"rapper": rapper_id, "stars": stars, "score": score, "day": day, "streams": 0, "song": song,
+		"title": Charts.title_for(rapper_id, n_by)})
 	save()
 	track("release")
 	if stars >= 3:
@@ -386,7 +391,8 @@ func sleep() -> Dictionary:
 		var euros := int(round(s * pay_rate))
 		earned += euros
 		streams_night += s
-		lines.append({"rapper": t.rapper, "stars": t.stars, "streams": s, "euros": euros, "leaked": i == leak})
+		lines.append({"rapper": t.rapper, "stars": t.stars, "streams": s, "euros": euros, "leaked": i == leak, "index": i,
+			"title": str(t.get("title", "Untitled"))})
 	money += earned
 	total_streams += streams_night
 	if day - last_release_day >= 2:
@@ -410,11 +416,17 @@ func sleep() -> Dictionary:
 	buffs.gift = false
 	roll_weather()
 	nightly_messages()
+	var chart := Charts.update(self, lines)
+	if not chart.entries.is_empty():
+		var top_e: Dictionary = chart.entries[0]
+		if int(top_e.prev) == 0 or int(top_e.pos) < int(top_e.prev):
+			message(str(Rappers.by_id(str(top_e.rapper)).get("name", "WAVR")), Charts.reaction(top_e))
 	changed.emit()
 	save()
 	if rent > 0:
 		message("Huisbaas De Vries", "Rent for this week: €%d. %s" % [rent, "Thanks, received." if money >= 0 else "You're short. Pay up before it gets awkward."])
-	return {"day": day, "earned": earned, "streams": streams_night, "lines": lines, "leak": leak, "rent": rent, "streak": streak, "mult": streak_mult()}
+	return {"day": day, "earned": earned, "streams": streams_night, "lines": lines, "leak": leak, "rent": rent, "streak": streak, "mult": streak_mult(),
+		"chart": chart}
 
 
 func reset() -> void:
@@ -453,6 +465,8 @@ func reset() -> void:
 	clothes = []
 	outfit = {}
 	records = {}
+	bonds = {}
+	charts = {}
 	changed.emit()
 
 
@@ -470,7 +484,7 @@ func save() -> void:
 			"estep": estep, "deliveries": deliveries,
 			"xp": xp, "streak": streak, "last_release_day": last_release_day, "goals_done": goals_done, "stats": stats,
 			"energy": energy, "effects": effects, "items": items, "night": night,
-			"clothes": clothes, "outfit": outfit, "records": records,
+			"clothes": clothes, "outfit": outfit, "records": records, "bonds": bonds, "charts": charts,
 		}))
 
 
@@ -512,7 +526,7 @@ func load_game() -> void:
 			stats.merge(stt, true)
 		energy = float(d.get("energy", 100.0))
 		clothes = d.get("clothes", [])
-		for key in ["effects", "items", "night", "outfit", "records"]:
+		for key in ["effects", "items", "night", "outfit", "records", "bonds", "charts"]:
 			var v = d.get(key, {})
 			if v is Dictionary:
 				set(key, v)

@@ -78,6 +78,7 @@ func book(r: Dictionary) -> void:
 		_gs.buffs.chill = 0
 	if int(_gs.room_stats().vibe) >= 12:
 		takes_left += 1  # the room feels like a real studio: they're more patient
+	takes_left += Bond.extra_takes(_gs, r.id)  # they trust you: more patience
 	takes_done = 0
 	hype = 0
 	drink_given = false
@@ -161,10 +162,11 @@ func finish() -> Dictionary:
 		return {}
 	var stars: int = best.stars
 	var rw := Judge.reward(rapper, stars, _gs.upgrades)
-	var bonus := Furniture.pay_mult(_gs.room_stats()) + (Style.pay_mult(_gs) - 1.0) + (0.15 if hot else 0.0)
+	var bonus := Furniture.pay_mult(_gs.room_stats()) + (Style.pay_mult(_gs) - 1.0) + (0.15 if hot else 0.0) + Bond.pay_bonus(_gs, rapper.id)
 	rw.money = int(round(rw.money * bonus))
 	if hot:
 		_gs.stats.hot_sessions = int(_gs.stats.get("hot_sessions", 0)) + 1
+	Bond.on_release(_gs, rapper.id, stars, hot)
 	hot = false
 	_gs.add_xp(stars * 20)
 	_gs.add(rw.money, rw.rep, rw.cred)
@@ -184,6 +186,7 @@ func finish() -> Dictionary:
 func _storm_out() -> void:
 	npc.say(rapper.lines.angry, 4.0)
 	_gs.add(0, -2, 0)
+	Bond.add(_gs, rapper.id, -5)
 	var summary := {
 		"rapper": rapper, "stars": int(best.stars), "score": int(best.score), "notes": best.notes,
 		"money": 0, "tip": 0, "rep": -2, "cred": 0, "stormed_out": true, "takes": takes_done,

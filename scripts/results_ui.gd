@@ -28,18 +28,32 @@ func show_night(n: Dictionary) -> void:
 	var lines: Array = n.lines
 	if lines.is_empty():
 		col.add_child(UIKit.wrap_label("No tracks out yet, so no streams. Release something tonight.", 16, UIKit.DIM, 540))
-	for l in lines:
+	# the five biggest tracks tonight (the rest in one line, so a long career still fits the screen)
+	var sorted := lines.duplicate()
+	sorted.sort_custom(func(a, b): return int(a.streams) > int(b.streams))
+	for l in sorted.slice(0, 5):
 		var r := Rappers.by_id(str(l.rapper))
-		var txt := "%s %s   %d streams   +€%d" % [r.get("name", "?"), UIKit.stars(int(l.stars)), l.streams, l.euros]
+		var txt := "%s – %s %s   %d streams   +€%d" % [r.get("name", "?"), str(l.get("title", "")), UIKit.stars(int(l.stars)), l.streams, l.euros]
 		var lb := UIKit.label(txt, 16, UIKit.POP if l.leaked else UIKit.TEXT)
 		col.add_child(lb)
 		if l.leaked:
 			col.add_child(UIKit.label("   LEAKED! Everyone's listening, nobody's paying.", 14, UIKit.POP))
+	if sorted.size() > 5:
+		var rest := 0
+		for l in sorted.slice(5):
+			rest += int(l.streams)
+		col.add_child(UIKit.label("+ %d older tracks: %d streams" % [sorted.size() - 5, rest], 14, UIKit.DIM))
 	col.add_child(UIKit.label("+%d streams  ·  +€%d" % [n.streams, n.earned], 26, UIKit.GOLD))
 	if int(n.get("streak", 0)) >= 2:
 		col.add_child(UIKit.label("Release streak: %d nights  ·  streams ×%.1f" % [int(n.streak), float(n.get("mult", 1.0))], 16, UIKit.CYAN))
 	if int(n.get("rent", 0)) > 0:
 		col.add_child(UIKit.label("Rent  −€%d" % int(n.rent), 18, UIKit.POP))
+	var chart: Dictionary = n.get("chart", {})
+	for e in (chart.get("entries", []) as Array).slice(0, 3):
+		var mv := "NEW ENTRY" if int(e.prev) == 0 else ("up from #%d" % int(e.prev) if int(e.prev) > int(e.pos) else ("down from #%d" % int(e.prev) if int(e.prev) < int(e.pos) else "holding"))
+		col.add_child(UIKit.label("MAAS TOP 20  #%d  ·  %s  ·  %s" % [int(e.pos), str(e.title), mv], 16, UIKit.GOLD))
+	for t in chart.get("new_tiers", []):
+		col.add_child(UIKit.label("First time %s!  +%d REP%s" % ["at #1" if int(t.pos) == 1 else "in the top %d" % int(t.pos), int(t.rep), "  +€%d" % int(t.money) if int(t.money) > 0 else ""], 16, UIKit.CYAN))
 	var btn := UIKit.button("NEXT NIGHT", UIKit.ACCENT, 18)
 	btn.pressed.connect(func():
 		visible = false

@@ -15,6 +15,7 @@ const APPS := [
 	{"id": "messages", "name": "Messages", "color": Color("2fbf71"), "glyph": "bubble"},
 	{"id": "phone", "name": "Phone", "color": Color("35c759"), "glyph": "handset"},
 	{"id": "wavr", "name": "WAVR", "color": Color("ff6a2b"), "glyph": "wave"},
+	{"id": "charts", "name": "Top 20", "color": Color("e23b5a"), "glyph": "bars"},
 	{"id": "gear", "name": "Gear", "color": Color("7a5cff"), "glyph": "cog"},
 	{"id": "huisraad", "name": "Huisraad", "color": Color("e0a43a"), "glyph": "sofa"},
 	{"id": "ruilmarkt", "name": "Ruilmarkt", "color": Color("2a8bd8"), "glyph": "tag"},
@@ -125,6 +126,8 @@ func _render() -> void:
 			_calls()
 		"wavr":
 			_wavr()
+		"charts":
+			_charts()
 		"gear":
 			_gear()
 		"huisraad":
@@ -311,7 +314,16 @@ func _rapper_named(n: String) -> Dictionary:
 
 
 func _chat(from: String) -> void:
-	_header(from)
+	var rr := _rapper_named(from)
+	if rr.is_empty():
+		_header(from)
+	else:
+		var perks := []
+		if Bond.extra_takes(_gs, rr.id) > 0:
+			perks.append("+%d take" % Bond.extra_takes(_gs, rr.id))
+		if Bond.pay_bonus(_gs, rr.id) > 0.0:
+			perks.append("+%d%% pay" % int(round(Bond.pay_bonus(_gs, rr.id) * 100.0)))
+		_header(from, Bond.label(_gs, rr.id) + ("  ·  " + ", ".join(perks) if not perks.is_empty() else ""))
 	_gs.mark_read(from)
 	for m in _gs.inbox:
 		if m.from != from:
@@ -416,7 +428,7 @@ func _wavr() -> void:
 		var r := Rappers.by_id(str(t.rapper))
 		var body := VBoxContainer.new()
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.add_child(UIKit.label("%s  –  track #%d" % [r.get("name", "?"), i + 1], 16, UIKit.TEXT))
+		body.add_child(UIKit.label("%s  –  %s" % [r.get("name", "?"), str(t.get("title", "track #%d" % (i + 1)))], 16, UIKit.TEXT))
 		body.add_child(UIKit.label("released night %d%s" % [int(t.get("day", 1)), "  ·  full song" if t.get("song", false) else ""], 12, UIKit.DIM))
 		row.add_child(body)
 		var right := VBoxContainer.new()
@@ -424,6 +436,42 @@ func _wavr() -> void:
 		right.add_child(UIKit.label("%d streams" % int(t.get("streams", 0)), 12, UIKit.CYAN))
 		row.add_child(right)
 		_screen.add_child(card)
+
+
+# ---------- Charts ----------
+
+func _charts() -> void:
+	var peak := int(_gs.charts.get("peak", 0))
+	_header("MAAS TOP 20", "updated every morning  ·  your peak: %s" % ("#%d" % peak if peak > 0 else "--"))
+	var list: Array = _gs.charts.get("list", [])
+	if list.is_empty():
+		_screen.add_child(UIKit.wrap_label("The chart updates while you sleep. Release a track tonight and see where it lands.", 15, UIKit.DIM, 330))
+	for e in list:
+		var you: bool = e.get("you", false)
+		var card := _card(Color("3a2a12") if you else UIKit.PANEL)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		card.add_child(row)
+		var pos := UIKit.label("#%d" % int(e.pos), 18, UIKit.GOLD if you else UIKit.TEXT)
+		pos.custom_minimum_size.x = 40
+		row.add_child(pos)
+		var prev := int(e.get("prev", 0))
+		var mv := "NEW" if prev == 0 else ("▲%d" % (prev - int(e.pos)) if prev > int(e.pos) else ("▼%d" % (int(e.pos) - prev) if prev < int(e.pos) else "–"))
+		var mv_l := UIKit.label(mv, 12, UIKit.CYAN if prev == 0 or prev > int(e.pos) else UIKit.DIM)
+		mv_l.custom_minimum_size.x = 34
+		row.add_child(mv_l)
+		var body := VBoxContainer.new()
+		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(UIKit.label(str(e.title), 14, UIKit.TEXT))
+		body.add_child(UIKit.label(str(e.artist), 12, UIKit.GOLD if you else UIKit.DIM))
+		row.add_child(body)
+		row.add_child(UIKit.label("%d" % int(e.streams), 12, UIKit.CYAN))
+		_screen.add_child(card)
+	var done: Array = _gs.records.get("chart_tiers", [])
+	var tiers := []
+	for t in Charts.TIERS:
+		tiers.append("%s %s (+%d REP%s)" % ["✓" if int(t.pos) in done else "·", "#1" if int(t.pos) == 1 else "top %d" % int(t.pos), int(t.rep), ", €%d" % int(t.money) if int(t.money) > 0 else ""])
+	_screen.add_child(UIKit.wrap_label("First time in:  " + "   ".join(tiers), 12, UIKit.DIM, 330))
 
 
 # ---------- Gear ----------
@@ -698,6 +746,10 @@ class AppIcon extends Control:
 				draw_rect(Rect2(c + Vector2(-11, 14), Vector2(22, 5)), w)
 				draw_arc(c + Vector2(-13, -10), 6, PI * 0.5, PI * 1.5, 10, w, 3.0)
 				draw_arc(c + Vector2(13, -10), 6, -PI * 0.5, PI * 0.5, 10, w, 3.0)
+			"bars":
+				for i in 3:
+					var hgt := 12.0 + i * 10.0
+					draw_rect(Rect2(c + Vector2(-17 + i * 13, 16 - hgt), Vector2(9, hgt)), w)
 			"sliders":
 				for i in 3:
 					var y := -12 + i * 12

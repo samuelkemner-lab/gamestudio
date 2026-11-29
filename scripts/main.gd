@@ -914,12 +914,18 @@ func _maybe_call(force := false) -> void:
 	var pool: Array = Rappers.all().filter(func(r): return session.can_book(r))
 	if pool.is_empty():
 		return
-	call_ui.ring(pool[randi() % pool.size()])
+	# the closer you are, the more often they call
+	var weighted: Array = []
+	for r in pool:
+		for k in Bond.level(game, r.id) + 1:
+			weighted.append(r)
+	call_ui.ring(weighted[randi() % weighted.size()])
 
 
 func _on_call_answered(r: Dictionary) -> void:
 	game.calls_tonight += 1
 	game.track("call_answered")
+	Bond.add(game, str(r.id), 3)
 	game.log_call(str(r.name), "answered")
 	if not session.can_book(r):
 		return
@@ -933,12 +939,14 @@ func _on_call_answered(r: Dictionary) -> void:
 
 func _on_call_declined(r: Dictionary) -> void:
 	game.calls_tonight += 1
+	Bond.add(game, str(r.id), -1)
 	game.log_call(str(r.name), "declined")
 	game.message(str(r.name), "ok. ur loss")
 
 
 func _on_call_missed(r: Dictionary) -> void:
 	game.calls_tonight += 1
+	Bond.add(game, str(r.id), -2)
 	game.log_call(str(r.name), "missed")
 	game.message(str(r.name), "called u. u dont pick up?? hit me if ur free")
 

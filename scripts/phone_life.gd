@@ -315,6 +315,7 @@ static func _pay(gs: GameState, o: Dictionary) -> Dictionary:
 	if o.id == "henk_quiet":
 		gs.buffs.gift = true
 	gs.add_xp(15)
+	Bond.add(gs, rapper_id(str(o.from)), 5)
 	gs.track("offer_done")
 	return {"kind": "msg", "from": contact(str(o.from)), "text": str(o.done)}
 
@@ -365,6 +366,8 @@ static func reply(gs: GameState, from: String, text: String, rng: RandomNumberGe
 	gs.message(from, text, true)
 	gs.track("reply")
 	var rid := rapper_id(from)
+	if rid != "":
+		Bond.on_reply(gs, rid)
 	var answers: Array = []
 	if rid != "":
 		answers = ANSWERS.rapper.get(rid, [])

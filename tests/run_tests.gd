@@ -301,7 +301,10 @@ func _run() -> void:
 	gs.booked_today.append("big_earl")
 	var cash0 := gs.money
 	var night := gs.sleep()
-	check(gs.day == 2 and night.streams > 0 and gs.money == cash0 + int(night.earned), "sleeping pays streaming royalties (+€%d, %d streams)" % [night.earned, night.streams])
+	var chart_cash := 0
+	for t in night.chart.new_tiers:
+		chart_cash += int(t.money)
+	check(gs.day == 2 and night.streams > 0 and gs.money == cash0 + int(night.earned) + chart_cash, "sleeping pays streaming royalties (+€%d, %d streams)" % [night.earned, night.streams])
 	check(gs.booked_today.is_empty(), "rappers available again the next day")
 
 	# --- PC crash ---
@@ -1217,6 +1220,70 @@ func _run() -> void:
 	check(last_tape.set_done and last_tape.kit and "kit_dusty" in gs.upgrades, "all 12 tapes: the Dusty drum kit for free")
 	main._set_ui_mode(false)
 	main._talk_mode = ""
+
+	# ---------- bonds with rappers ----------
+	gs.bonds = {}
+	check(Bond.level(gs, "lil_tear") == 0 and Bond.label(gs, "lil_tear") == "Stranger · 0/20", "everyone starts as a stranger")
+	Bond.on_release(gs, "lil_tear", 4, true)
+	check(Bond.points(gs, "lil_tear") == 14, "4-star hot session: +14")
+	gs.inbox = []
+	var lv_up := Bond.on_release(gs, "lil_tear", 3, false)
+	check(lv_up == 1 and gs.inbox[-1].text.contains("REGULAR"), "level up to Regular: Lil Tear texts you")
+	check(Bond.extra_takes(gs, "lil_tear") == 1, "Regular: one extra take")
+	gs.bonds.lil_tear = 60
+	check(is_equal_approx(Bond.pay_bonus(gs, "lil_tear"), 0.10), "Homie: +10% pay")
+	gs.bonds.lil_tear = 0
+	Bond.add(gs, "lil_tear", -5)
+	check(Bond.points(gs, "lil_tear") == 0, "never below zero")
+	gs.night = {}
+	for k in 4:
+		Bond.on_reply(gs, "ghost")
+	check(Bond.points(gs, "ghost") == 2, "replying counts twice a night at most")
+	var calls_b := gs.calls_tonight
+	main._on_call_missed(Rappers.by_id("ghost"))
+	check(Bond.points(gs, "ghost") == 0 and gs.calls_tonight == calls_b + 1, "missed call costs bond points")
+	gs.bonds.big_earl = 120
+	sess.state = Session.State.IDLE
+	gs.booked_today.clear()
+	gs.buffs.chill = 0
+	sess.book(Rappers.by_id("big_earl"))
+	check(sess.takes_left >= int(Rappers.by_id("big_earl").patience) + 2, "Day One: two extra takes (%d)" % sess.takes_left)
+	sess.state = Session.State.IDLE
+	gs.booked_today.clear()
+	if sess.npc:
+		sess.npc.queue_free()
+		sess.npc = null
+
+	# ---------- MAAS TOP 20 ----------
+	gs.tracks = []
+	gs.charts = {}
+	gs.records = {}
+	gs.record_track("big_earl", 4, 80)
+	gs.record_track("big_earl", 3, 60)
+	check(gs.tracks[0].title == "Dusty Fingers" and gs.tracks[1].title == "Back in '94", "every release gets a title")
+	var chart := Charts.update(gs, [{"rapper": "big_earl", "stars": 4, "streams": 5000, "index": 0}, {"rapper": "big_earl", "stars": 3, "streams": 400, "index": 1}])
+	check(chart.list.size() <= Charts.SIZE and chart.list.size() >= 10, "a top 20 with %d songs" % chart.list.size())
+	check(chart.best > 0 and chart.entries[0].title == "Dusty Fingers", "your track charts at #%d" % chart.best)
+	var sorted_ok := true
+	for k in range(1, chart.list.size()):
+		if int(chart.list[k].streams) > int(chart.list[k - 1].streams):
+			sorted_ok = false
+	check(sorted_ok, "sorted by streams")
+	check(not chart.new_tiers.is_empty() and 20 in gs.records.chart_tiers, "first time in the top 20 pays")
+	var again_c := Charts.update(gs, [{"rapper": "big_earl", "stars": 4, "streams": 5100, "index": 0}])
+	check(again_c.entries[0].prev == chart.best, "next morning: the chart remembers last position")
+	var big := Charts.update(gs, [{"rapper": "big_earl", "stars": 5, "streams": 99999, "index": 0}])
+	check(big.best == 1 and 1 in gs.records.chart_tiers and int(gs.charts.peak) == 1, "#1 on the city chart")
+	main.phone.visible = true
+	main.phone.open_app("charts")
+	check(main.phone._screen.get_child_count() >= 10, "Top 20 app on the phone")
+	main.phone.open_thread("Big Earl")
+	var head_ok := false
+	for l in main.phone._screen.find_children("*", "Label", true, false):
+		if (l as Label).text.begins_with("Day One"):
+			head_ok = true
+	check(head_ok, "the chat shows how tight you are")
+	main.phone.visible = false
 
 	# ---------- pause menu, settings, clock, new game ----------
 	main._set_ui_mode(false)

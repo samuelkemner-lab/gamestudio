@@ -502,8 +502,24 @@ func _run() -> void:
 		sq.set_roll(2, 4, 3)
 		sq.set_step(3, 8, true)
 		sq.select_pattern(0)
-		for b in [[0, 0], [1, 0], [2, 1], [3, 1], [4, 0], [5, 1]]:
-			sq.set_bar(b[0], b[1])
+		# timeline: A A B B A B on Beat and 808, keys from bar 3, a cycle over bars 3-4, one muted region
+		var tpb := DawProject.TPB
+		sq.edit(func():
+			var pr := sq.project
+			for t in pr.tracks:
+				t.regions.clear()
+			for t in pr.tracks:
+				var start_bar := 2 if t.type == "instrument" else 0
+				for b in [[0, 0, 2], [2, 1, 2], [4, 0, 1], [5, 1, 1]]:
+					if b[0] >= start_bar:
+						pr.add_region(int(t.id), b[0] * tpb, b[2] * tpb, b[1])
+			var lp := pr.add_region(int(pr.track_of_type("instrument").id), 6 * tpb, tpb, 0)
+			pr.loop_to(lp, 9 * tpb)
+			var muted := pr.add_region(int(pr.track_of_type("bass").id), 6 * tpb, tpb, 1)
+			pr.set_region_muted(muted, true)
+			pr.cycle = {"on": true, "start": 2 * tpb, "end": 4 * tpb}
+			return true)
+		main.loopr.studio.selected = [int(sq.project.track_of_type("beat").regions[1].id)]
 		sq.set_reverb(AudioServer.get_bus_index("Keys"), 0.35)
 		sq.set_volume(sq.bus_index(0), 0.7)
 		sq.set_pan(sq.bus_index(2), 0.3)
@@ -523,12 +539,6 @@ func _run() -> void:
 		await _save(out + "/shot_daw_808.png")
 		main.loopr.set_lane("melody")
 		tabs3.current_tab = 2
-		sq.set_song_mode(true)
-		for i in 10:
-			await process_frame
-		await _save(out + "/shot_daw_playlist.png")
-		sq.set_song_mode(false)
-		tabs3.current_tab = 3
 		for i in 6:
 			await process_frame
 		await _save(out + "/shot_daw_mixer.png")

@@ -91,9 +91,12 @@ Lees **docs/LOOPR_DAW_MASTERPROMPT.md** vóór elke taak aan LOOPR. Richting: Ba
 - Buffs in `game_state.buffs`: `chill` (+1 take bij volgende rapper), `awake` (minuten langer op, `dawn_minutes()`), `gift` (buren: noise reset, 30% trager)
 - `scripts/shop.gd`: shop-items (upgrades, kits, instrumenten); `room_builder.apply_upgrades()` maakt ze zichtbaar in de kamer
 - Dagcyclus: 1 echte seconde = 1 game-minuut, om 06:00 val je in slaap; `game_state.sleep()` berekent streams, inkomsten en leaks
-- `scripts/sequencer.gd`: audiokern. 4 patterns (A–D) met drums + velocity + rolls + melodie + 808-toonhoogte, playlist van 8 maten (PAT/SONG), swing, glide, undo, scheduler voor rolls/swing. Per bus: lo-cut, reverb, pan; mute/solo. Deterministisch levelmodel (`step_peak`, `peak_db`) voor meters, clip-waarschuwing en judge
-- `scripts/loopr_ui.gd`: LOOPR-interface (Beat Pad met tools, Piano Roll met Melody/808-lane, Arrange, Mixer, SAVE, crash-scherm; modus LOOP/SONG)
-- `scripts/loopr_grid.gd`: zelfgetekend grid met sleep-tekenen (Beat Pad, piano roll, Arrange); `scripts/loopr_meter.gd`: level meter
+- `scripts/sequencer.gd`: audiokern. 4 patterns (A–D) met drums + velocity + rolls + melodie + 808-toonhoogte, swing, glide, scheduler voor rolls/swing. SONG speelt de tijdlijn (`project`, `play_step`, `seek()`, cycle), LOOP het pattern dat je bewerkt. Eén undo/redo-geschiedenis voor patterns én tijdlijn (`edit(fn)`, `checkpoint()`, `undo()`, `redo()`; snapshots met `project`, versie 3). Bussen: Kick/Snare/Hi-hat/Clap sturen naar "Beat"; per bus lo-cut, reverb, pan; mute/solo (mixer + track headers, `apply_mix()`). Deterministisch levelmodel (`step_peak`, `layer_peak`, `peak_db`) voor meters, clip-waarschuwing en judge
+- LOOPR 3 (docs/LOOPR_DAW_MASTERPROMPT.md), F1 ✅:
+  - `scripts/daw/project.gd` (DawProject): ticks (`TPS` 12, `TPB` 192), tracks Beat/Keys/808 (`TRACK_DEFS`), regions {start, length, src_len, offset, pattern, muted}; bewerkingen `add_region`, `move_region`, `copy_region`, `trim_left/right`, `loop_to`, `split_region`, `duplicate_region`, `delete_region`, `set_region_muted`; overlap = onderliggende region inkorten/splitsen (`_resolve`); `source_at()`, `arrangement()`; `from_v06()` = migratie van patterns + oude playlist. Clip = pattern-index (zelfde pattern = gelinkt).
+  - `scripts/daw/studio_view.gd` (StudioView): track headers (M/S/volume/pan + meter), liniaal met cycle-balk en playhead, regions met titel, mini-preview, loopnaden, selectie, mute-strepen; slepen/trimmen/loopen met schaduw (één gebaar = één undo), dubbelklik/Enter opent de editor in het dock, contextmenu, `handle_key()` (Del, Ctrl+D, S, M, Shift+M, Enter, C, Z) vanuit `main._input`.
+- `scripts/loopr_ui.gd`: LOOPR-interface: Studio View bovenin, dock eronder (Beat Pad met tools, Piano Roll met Melody/808-lane, Mixer; pagina's in ScrollContainers), UNDO/REDO, SAVE, crash-scherm; modus SONG/LOOP
+- `scripts/loopr_grid.gd`: zelfgetekend grid met sleep-tekenen (Beat Pad, piano roll); `scripts/loopr_meter.gd`: level meter
 - `tests/run_tests.gd`: headless smoke tests
 - `tests/screenshot.gd`: screenshots voor visuele checks
 

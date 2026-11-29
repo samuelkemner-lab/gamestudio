@@ -118,9 +118,18 @@ func _run() -> void:
 	main.loopr.roll.cell_pressed.emit(Sequencer.NOTE_RANGE - 1 - 3, 6, MOUSE_BUTTON_LEFT, Vector2.ZERO)
 	check(seq.has_bass(6, 3) and seq.pattern[Sequencer.BASS][6], "808 lane places a pitched 808")
 	main.loopr.set_lane("melody")
-	main.loopr.playlist.cell_pressed.emit(1, 2, MOUSE_BUTTON_LEFT, Vector2.ZERO)
-	check(seq.playlist[2] == 1, "playlist click puts pattern B in bar 3")
-	seq.set_bar(2, -1)
+	var sv: StudioView = main.loopr.studio
+	sv.size = Vector2(1500, 330)
+	sv.zoom_bars(16)
+	seq.select_pattern(1)
+	var lane_pos := Vector2(sv.tick_to_x(DawProject.TPB * 6 + 20), sv.row_y(0) + 40)
+	sv._press(lane_pos, true, false, false)
+	var new_r := seq.project.region(int(sv.selected[0])) if not sv.selected.is_empty() else {}
+	check(not new_r.is_empty() and int(new_r.start) == DawProject.TPB * 6 and int(new_r.pattern) == 1, "double-click an empty lane: a 1-bar region of pattern B at bar 7")
+	check(main.loopr.tabs.current_tab == 0, "…and it opens in the Beat Pad")
+	seq.undo()
+	check(seq.project.region(int(new_r.get("id", -1))).is_empty(), "undo removes it again")
+	seq.select_pattern(0)
 
 	# Undo
 	seq.clear()
@@ -137,25 +146,23 @@ func _run() -> void:
 	seq.set_step(1, 4, true)
 	seq.select_pattern(0)
 	check(not seq.pattern[1][4], "patterns are independent")
-	for b in 4:
-		seq.set_bar(b, b % 2)
-	check(seq.arrangement().song, "4 bars with A/B = a full song")
-	seq.set_bar(2, -1)
-	seq.set_bar(3, -1)
+	_arrange(seq, [0, 1, 0, 1])
+	check(seq.arrangement().song, "4 bars with A/B on the timeline = a full song")
+	_arrange(seq, [0, 1])
 	check(not seq.arrangement().song, "2 bars is still a loop")
-	for b in 4:
-		seq.set_bar(b, b % 2)
+	_arrange(seq, [0, 1, 0, 1])
 	seq.bpm = 200
 	seq.set_song_mode(true)
-	var bars_seen := []
-	seq.bar_changed.connect(func(b): bars_seen.append(b))
+	seq.seek(0)
+	var pats_seen := []
+	var on_step := func(_s): pats_seen.append(seq.playing_pattern())
+	seq.step_changed.connect(on_step)
 	seq.play()
-	await _wait_until(func(): return 1 in bars_seen, 4.0)
+	await _wait_until(func(): return 1 in pats_seen, 4.0)
 	seq.stop()
-	seq.set_song_mode(false)
-	check(1 in bars_seen, "song mode moves through the playlist")
-	for b in Sequencer.BARS:
-		seq.set_bar(b, -1)
+	seq.step_changed.disconnect(on_step)
+	check(1 in pats_seen and 0 in pats_seen, "SONG mode plays the timeline: bar 1 = A, bar 2 = B")
+	_arrange(seq, [])
 	seq.select_pattern(1)
 	seq.clear()
 	seq.select_pattern(0)
@@ -1320,6 +1327,9 @@ func _run() -> void:
 	main.new_game()
 	check(gs.day == 1 and gs.money == 50 and gs.tracks.is_empty() and gs.records.is_empty(), "new game: back to night 1 with €50")
 
+	# ---------- LOOPR 3 · F1: timeline model, migration, edits, undo/redo ----------
+	_test_daw_f1(main.sequencer)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -1334,12 +1344,13 @@ func _lint_unused() -> void:
 	const TEST_HOOKS := ["skip_ride", "max_score"]  # deliberate helpers for tests
 	var src := {}
 	var all := ""
-	var dir := DirAccess.open("res://scripts")
-	for f in dir.get_files():
-		if f.ends_with(".gd"):
-			var text := FileAccess.get_file_as_string("res://scripts/" + f)
-			src[f] = text
-			all += text + "\n"
+	for folder in ["res://scripts", "res://scripts/daw"]:
+		var dir := DirAccess.open(folder)
+		for f in dir.get_files():
+			if f.ends_with(".gd"):
+				var text := FileAccess.get_file_as_string(folder + "/" + f)
+				src[f] = text
+				all += text + "\n"
 	var re := RegEx.new()
 	re.compile("(?m)^(?:static )?func (\\w+)\\(")
 	var unused: Array = []
@@ -1353,3 +1364,118 @@ func _lint_unused() -> void:
 			if word.search_all(all).size() <= 1:
 				unused.append("%s:%s" % [f, n])
 	check(unused.is_empty(), "every function is called by the game (unused: %s)" % ", ".join(unused))
+
+
+## Put patterns on the Beat track, one per bar (-1 = empty bar); other tracks cleared.
+func _arrange(seq: Sequencer, bars: Array) -> void:
+	seq.edit(func():
+		for t in seq.project.tracks:
+			t.regions.clear()
+		var beat := seq.project.track_of_type("beat")
+		for b in bars.size():
+			if int(bars[b]) >= 0:
+				seq.project.add_region(int(beat.id), b * DawProject.TPB, DawProject.TPB, int(bars[b]))
+		return true)
+
+
+func _test_daw_f1(seq: Sequencer) -> void:
+	const TPB := DawProject.TPB
+	# v0.6 demo song: A = drums + 808 + melody, B = a variation; playlist A A B A
+	var pats: Array = []
+	for i in 4:
+		pats.append(seq._empty_pattern())
+	for st in [0, 8]:
+		pats[0].pattern[0][st] = true
+		pats[1].pattern[0][st] = true
+	pats[0].pattern[4][0] = true
+	pats[0].melody[0] = [3]
+	pats[1].pattern[1][4] = true
+	var old_snap := {"patterns": pats, "current": 0, "playlist": [0, 0, 1, 0, -1, -1, -1, -1], "bpm": 140.0, "swing": 0.0, "glide": false}
+	seq.restore(old_snap)
+	var p := seq.project
+	var beat := p.track_of_type("beat")
+	var keys := p.track_of_type("instrument")
+	var bass := p.track_of_type("bass")
+	check(p.tracks.size() == 3 and beat.regions.size() == 3 and keys.regions.size() == 2 and bass.regions.size() == 2,
+		"v0.6 song migrated: regions on Beat (3), Keys (2) and 808 (2)")
+	check(int(beat.regions[0].start) == 0 and int(beat.regions[0].length) == 2 * TPB and int(beat.regions[1].pattern) == 1, "A A B A → A (2 bars), B, A")
+	check(seq.snapshot().version == 3 and seq.snapshot().project.tracks.size() == 3, "saves are version 3")
+	var json := JSON.stringify(p.to_dict())
+	var back := DawProject.create()
+	back.load_dict(JSON.parse_string(json))
+	check(back.to_dict() == p.to_dict(), "project survives a JSON round trip")
+	# what plays where
+	check(int(p.source_at(beat, TPB * 2 + 5 * DawProject.TPS).pattern) == 1 and int(p.source_at(beat, TPB * 2 + 5 * DawProject.TPS).step) == 5, "bar 3 step 6 plays pattern B step 6")
+	check(p.source_at(beat, TPB * 5).is_empty(), "after the song: silence")
+	# every edit + undo + redo
+	var rid := int(beat.regions[1].id)
+	var steps := [
+		["move", func(): return p.move_region(rid, 6 * TPB), func(): return int(p.region(rid).start) == 6 * TPB],
+		["copy (Alt+drag)", func(): return p.copy_region(rid, 8 * TPB), func(): return p.track_of_type("beat").regions.any(func(r): return int(r.start) == 8 * TPB and int(r.pattern) == 1)],
+		["trim left", func(): return p.trim_left(rid, 6 * TPB + 48), func(): return int(p.region(rid).start) == 6 * TPB + 48 and int(p.region(rid).offset) == 48],
+		["trim right", func(): return p.trim_right(rid, 6 * TPB + 120), func(): return int(p.region(rid).length) == 72],
+		["loop", func(): return p.loop_to(rid, 10 * TPB), func(): return DawProject.end_of(p.region(rid)) == 10 * TPB],
+		["split", func(): return p.split_region(rid, 8 * TPB), func(): return p.track_of_type("beat").regions.any(func(r): return int(r.start) == 8 * TPB and int(r.id) != rid)],
+		["duplicate", func(): return p.duplicate_region(rid), func(): return p.track_of_type("beat").regions.size() >= 5],
+		["mute", func(): return p.set_region_muted(rid, true), func(): return p.region(rid).muted],
+		["delete", func(): return p.delete_region(rid), func(): return p.region(rid).is_empty()],
+	]
+	for st in steps:
+		var before: Dictionary = seq.project.to_dict()
+		seq.edit(st[1])
+		p = seq.project
+		beat = p.track_of_type("beat")
+		var did: bool = st[2].call()
+		var after: Dictionary = p.to_dict()
+		seq.undo()
+		var undone: bool = seq.project.to_dict() == before
+		seq.redo()
+		var redone: bool = seq.project.to_dict() == after
+		p = seq.project
+		beat = p.track_of_type("beat")
+		check(did and undone and redone, "region %s works, undo and redo take it back and forth%s" % [st[0], "" if did and undone and redone else " (did %s undo %s redo %s)" % [did, undone, redone]])
+	# overlap: the dropped region cuts what's underneath (BandLab style)
+	seq.restore(old_snap)
+	p = seq.project
+	beat = p.track_of_type("beat")
+	var first := int(beat.regions[0].id)  # A, bars 1-2
+	var third := int(beat.regions[2].id)  # A, bar 4
+	seq.edit(func(): return p.move_region(third, TPB))
+	check(int(p.region(first).length) == TPB and p.region(int(beat.regions[1].id)).pattern == 0, "dropping on top cuts the region underneath")
+	var lone := p.add_region(int(beat.id), 12 * TPB, 4 * TPB, 0)
+	var inner := p.add_region(int(beat.id), 13 * TPB, TPB, 1)
+	check(int(p.region(lone).length) == TPB and beat.regions.any(func(r): return int(r.start) == 14 * TPB and int(r.offset) == 0),
+		"a region dropped in the middle splits the one underneath (%d)" % inner)
+	# cycle: playback loops inside the cycle bar
+	p.cycle = {"on": true, "start": TPB, "end": 2 * TPB}
+	seq.set_song_mode(true)
+	seq.seek(0)
+	seq.play()
+	var outside := 0
+	for k in 40:
+		seq._advance()
+		if seq.play_step * DawProject.TPS < TPB or seq.play_step * DawProject.TPS >= 2 * TPB:
+			outside += 1
+	seq.stop()
+	check(outside == 0, "with cycle on, playback stays inside the cycle bar")
+	p.cycle.on = false
+	# track header: mute goes to the Beat bus, solo keeps the drums of a soloed Beat track audible
+	seq.set_track_mix(int(beat.id), "volume", 0.5)
+	check(absf(seq.get_volume(AudioServer.get_bus_index("Beat")) - 0.5) < 0.01, "Beat track fader drives the Beat bus")
+	seq.set_track_mix(int(beat.id), "solo", true)
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Kick")) and AudioServer.is_bus_mute(AudioServer.get_bus_index("Keys")), "solo Beat: drums play, Keys muted")
+	seq.set_track_mix(int(beat.id), "solo", false)
+	seq.set_track_mix(int(beat.id), "volume", 1.0)
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Keys")), "solo off: everything plays")
+	# keys in the Studio View
+	var sv: StudioView = seq.get_parent().loopr.studio if seq.get_parent().get("loopr") else null
+	if sv:
+		var last_r: Dictionary = beat.regions[beat.regions.size() - 1]
+		sv.selected = [int(last_r.id)]
+		var n0: int = beat.regions.size()
+		var kd := InputEventKey.new()
+		kd.physical_keycode = KEY_D
+		kd.ctrl_pressed = true
+		kd.pressed = true
+		check(sv.handle_key(kd) and seq.project.track_of_type("beat").regions.size() == n0 + 1, "Ctrl+D duplicates the selected region")
+	seq.restore(seq._saved)

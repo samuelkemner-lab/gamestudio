@@ -1,4 +1,4 @@
-# Studio Grind (prototype v0.15)
+# Studio Grind (prototype v0.16)
 
 Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapkamer en bouwt beats in **LOOPR**.
 
@@ -42,6 +42,24 @@ Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van n
 4. Klik **RECORD TAKE**. De rapper rapt twee maten en geeft een oordeel (1–5 sterren). Elke retake kost geduld.
 5. Klik **FINISH** om de beste take uit te brengen. Je krijgt geld, reputatie en Street Cred.
 6. Pas op met het volume: de geluidsmeter loopt op. Bij 100% belt de buurman de politie (€40 boete).
+
+## In v0.16: LOOPR 3, fase 1 (de tijdlijn)
+- **Studio View:** bovenin LOOPR staan nu drie sporen onder elkaar: **Beat**, **Keys** en **808**. Op elk spoor liggen gekleurde blokken (regions) op een tijdlijn met maatnummers. In elk blok zie je wat erin zit: drums als stipjes, noten als streepjes.
+- **De editors staan in een dock eronder:** Beat Pad, Piano Roll en Mixer. Dubbelklik op een blok (of Enter) en het juiste pattern opent in de juiste editor.
+- **Blokken bewerken:**
+  - Klikken = selecteren (Shift = erbij).
+  - Slepen = verplaatsen; met Alt maak je een gekoppelde kopie.
+  - De randen slepen = inkorten.
+  - De rechterbovenhoek slepen = herhalen (loop).
+  - **S** = splitsen op de playhead, **Ctrl+D** = dupliceren, **M** = muten, **Delete** = weg.
+  - Dubbelklik op een lege plek = nieuw blok van 1 maat.
+  - Rechtsklik geeft een menu: blokken, snap en cycle.
+  - Leg je een blok op een ander, dan wordt het onderste ingekort, net als in moderne DAW's.
+- **Liniaal:** klik = playhead verplaatsen. Sleep in de bovenste helft = cycle-bereik (de muziek herhaalt dat stuk). Klik op de cycle-balk of **C** = cycle aan/uit. **Z** = inzoomen op het hele nummer; Ctrl+muiswiel = zoomen, muiswiel = scrollen.
+- **Track headers:** M (mute), S (solo), volume en pan per spoor, met een meter.
+- **Undo en Redo** werken voor alles (blokken én patterns): **Ctrl+Z**, **Ctrl+Shift+Z** / **Ctrl+Y** of de knoppen.
+- **SONG** speelt de tijdlijn vanaf de playhead. **LOOP** herhaalt het pattern dat je bewerkt. Bij een opname rapt de rapper nog steeds over je huidige pattern; de rest van de tijdlijn komt in fase 3.
+- **Je oude arrangement** (de 8 maten van de oude Arrange-pagina) wordt automatisch omgezet naar blokken op de drie sporen.
 
 ## In v0.15: analyse en verbeteringen
 - **Fixes (dit werkte in het echte spel nooit, alleen in de tests):**

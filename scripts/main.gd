@@ -3,7 +3,7 @@ extends Node3D
 ## Title screen → bedroom studio → phone DMs → rapper session in the booth → rating & payout.
 
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
-const VERSION := "v0.15 prototype"
+const VERSION := "v0.16 prototype"
 const DAWN := 30 * 60  # 06:00 the next morning
 const BOOTH_LOOK := Vector3(1.45, 1.2, -1.6)
 const CITY_ORIGIN := Vector3(0, 0, 700)  # the street lives far away from the flat interior
@@ -429,6 +429,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
+	# LOOPR Studio View keys (split, duplicate, delete, mute, cycle, zoom...), unless you're typing in a field
+	if loopr.visible and not (get_viewport().gui_get_focus_owner() is LineEdit) and loopr.studio.handle_key(event):
+		loopr.refresh_grid()
+		get_viewport().set_input_as_handled()
+		return
 	match event.physical_keycode:
 		KEY_ESCAPE:
 			if loopr.visible:
@@ -455,8 +460,19 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 		KEY_Z:
 			if loopr.visible and event.ctrl_pressed:
-				if sequencer.undo():
+				if event.shift_pressed:
+					if sequencer.redo():
+						show_toast("Redo.")
+				elif sequencer.undo():
 					show_toast("Undo.")
+				get_viewport().set_input_as_handled()
+		KEY_Y:
+			if loopr.visible and event.ctrl_pressed:
+				if sequencer.redo():
+					show_toast("Redo.")
+				get_viewport().set_input_as_handled()
+			elif call_ui.ringing:
+				call_ui.answer()
 				get_viewport().set_input_as_handled()
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
 			var idx: int = event.physical_keycode - KEY_1
@@ -470,12 +486,9 @@ func _input(event: InputEvent) -> void:
 			elif not _ui_open() and not transit.is_riding():
 				use_item(Vitals.HOTBAR[idx])
 				get_viewport().set_input_as_handled()
-		KEY_Y, KEY_N:
+		KEY_N:
 			if call_ui.ringing:
-				if event.physical_keycode == KEY_Y:
-					call_ui.answer()
-				else:
-					call_ui.decline()
+				call_ui.decline()
 				get_viewport().set_input_as_handled()
 		KEY_U:
 			if not _ui_open():

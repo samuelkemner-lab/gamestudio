@@ -1,13 +1,14 @@
 class_name LooprUI
 extends Control
 ## LOOPR: the in-game DAW.
-## Beat Pad (paint, velocity, rolls) · Piano Roll (melody + 808 lane) · Arrange · Mixer.
+## LOOPR 3: the Studio View (tracks + regions on a timeline) on top, editors in a dock below:
+## Beat Pad (paint, velocity, rolls) · Piano Roll (melody + 808 lane) · Mixer.
 
 signal close_requested
 signal record_pressed
 signal finish_pressed
 
-const VERSION := "v0.6"
+const VERSION := "3"
 const BG := Color("120f1c")
 const PANEL := Color("1c1730")
 const PANEL_LIGHT := Color("2a2347")
@@ -37,7 +38,8 @@ var session: Session
 
 var rack: LooprGrid
 var roll: LooprGrid
-var playlist: LooprGrid
+var studio: StudioView
+var redo_btn: Button
 var tool := "draw"
 var lane := "melody"  # piano roll lane: "melody" | "808"
 
@@ -98,6 +100,12 @@ func setup(sequencer: Sequencer) -> void:
 	root.add_child(_build_session_bar())
 	root.add_child(_build_pattern_bar())
 
+	studio = StudioView.new()
+	studio.custom_minimum_size = Vector2(0, StudioView.RULER_H + 3 * StudioView.ROW_H + 30)
+	studio.setup(seq)
+	studio.open_editor.connect(_open_editor)
+	root.add_child(studio)
+
 	tabs = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.add_theme_stylebox_override("panel", _box(PANEL, 10))
@@ -106,18 +114,14 @@ func setup(sequencer: Sequencer) -> void:
 	tabs.add_theme_font_size_override("font_size", 18)
 	root.add_child(tabs)
 
-	var rack_page := _build_channel_rack()
-	rack_page.name = "Beat Pad"
-	tabs.add_child(rack_page)
-	var roll_page := _build_piano_roll()
-	roll_page.name = "Piano Roll"
-	tabs.add_child(roll_page)
-	var pl_page := _build_playlist()
-	pl_page.name = "Arrange"
-	tabs.add_child(pl_page)
-	var mixer := _build_mixer()
-	mixer.name = "Mixer"
-	tabs.add_child(mixer)
+	# the dock: editors scroll inside it so the timeline always stays visible
+	for page in [["Beat Pad", _build_channel_rack()], ["Piano Roll", _build_piano_roll()], ["Mixer", _build_mixer()]]:
+		var sc := ScrollContainer.new()
+		sc.name = page[0]
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		(page[1] as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.add_child(page[1])
+		tabs.add_child(sc)
 	_build_crash_overlay()
 
 	seq.step_changed.connect(_on_step_changed)
@@ -184,8 +188,14 @@ func _build_top_bar() -> Control:
 
 	undo_btn = _button("UNDO", PANEL_LIGHT)
 	undo_btn.custom_minimum_size = Vector2(80, 44)
+	undo_btn.tooltip_text = "Ctrl+Z"
 	undo_btn.pressed.connect(func(): seq.undo())
 	bar.add_child(undo_btn)
+	redo_btn = _button("REDO", PANEL_LIGHT)
+	redo_btn.custom_minimum_size = Vector2(80, 44)
+	redo_btn.tooltip_text = "Ctrl+Shift+Z / Ctrl+Y"
+	redo_btn.pressed.connect(func(): seq.redo())
+	bar.add_child(redo_btn)
 
 	save_btn = _button("SAVE", Color("1f9e6e"))
 	save_btn.custom_minimum_size = Vector2(100, 44)
@@ -195,7 +205,7 @@ func _build_top_bar() -> Control:
 	bar.add_child(save_btn)
 
 	bar.add_child(_spacer())
-	var hint := _dim("[SPACE] play  [1-4] pattern  [CTRL+Z] undo  [CTRL+S] save  [ESC] leave  ·  the clock runs 4× slower in here")
+	var hint := _dim("[SPACE] play · [S] split · [CTRL+D] duplicate · [CTRL+Z/Y] undo/redo · [CTRL+S] save · [ESC] leave · clock ×¼")
 	hint.add_theme_font_size_override("font_size", 13)
 	bar.add_child(hint)
 	return bar
@@ -228,6 +238,11 @@ func _build_pattern_bar() -> Control:
 	demo.custom_minimum_size = Vector2(80, 38)
 	demo.pressed.connect(func(): seq.load_default_pattern())
 	bar.add_child(demo)
+	bar.add_child(_gap(10))
+	song_label = Label.new()
+	song_label.add_theme_font_size_override("font_size", 14)
+	song_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_child(song_label)
 	bar.add_child(_spacer())
 	peak_label = Label.new()
 	peak_label.add_theme_font_size_override("font_size", 16)
@@ -372,7 +387,7 @@ func _build_channel_rack() -> Control:
 
 	rack = LooprGrid.new()
 	rack.label_w = 150
-	rack.configure(Sequencer.TRACKS.size(), Sequencer.STEPS, Vector2(72, 74))
+	rack.configure(Sequencer.TRACKS.size(), Sequencer.STEPS, Vector2(72, 46))
 	rack.row_info = func(r: int) -> Dictionary:
 		return {"name": Sequencer.TRACKS[r], "color": TRACK_COLORS[r], "base": PANEL_LIGHT}
 	rack.cell_info = _rack_cell
@@ -498,7 +513,7 @@ func _build_piano_roll() -> Control:
 	roll.header_h = 16
 	roll.radius = 4
 	roll.gap = 2
-	roll.configure(Sequencer.NOTE_RANGE, Sequencer.STEPS, Vector2(76, 38))
+	roll.configure(Sequencer.NOTE_RANGE, Sequencer.STEPS, Vector2(76, 26))
 	roll.row_info = _roll_row
 	roll.cell_info = _roll_cell
 	roll.header_text = func(c: int) -> String: return str(c + 1) if c % 4 == 0 else ""
@@ -597,91 +612,18 @@ func _clear_lane() -> void:
 			seq.set_bass(st, seq.bass[st], false)
 
 
-# ---------- Arrange ----------
-
-func _build_playlist() -> Control:
-	var wrap := _page_margin(20)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
-	wrap.add_child(col)
-
-	var tools := HBoxContainer.new()
-	tools.add_theme_constant_override("separation", 10)
-	var song_btn := _button("▶ PLAY SONG", ACCENT)
-	song_btn.custom_minimum_size = Vector2(140, 38)
-	song_btn.pressed.connect(func():
-		seq.set_song_mode(true)
-		if not seq.playing:
-			seq.play()
-		refresh_grid())
-	tools.add_child(song_btn)
-	var clr := _button("CLEAR SONG", PANEL_LIGHT)
-	clr.custom_minimum_size = Vector2(130, 38)
-	clr.pressed.connect(func():
-		seq.checkpoint()
-		for b in Sequencer.BARS:
-			seq.set_bar(b, -1))
-	tools.add_child(clr)
-	tools.add_child(_gap(10))
-	song_label = Label.new()
-	song_label.add_theme_font_size_override("font_size", 16)
-	song_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tools.add_child(song_label)
-	col.add_child(tools)
-
-	playlist = LooprGrid.new()
-	playlist.label_w = 150
-	playlist.header_h = 24
-	playlist.radius = 8
-	playlist.gap = 6
-	playlist.configure(Sequencer.PATTERNS, Sequencer.BARS, Vector2(160, 104))
-	playlist.row_info = func(r: int) -> Dictionary:
-		var empty := seq.pattern_is_empty(r)
-		var nm: String = ("%s  · empty" if empty else "Pattern %s") % Sequencer.PATTERN_NAMES[r]
-		return {"name": nm, "color": PAT_COLORS[r], "base": PANEL_LIGHT if r != seq.current_pattern else PANEL_LIGHT.lightened(0.12)}
-	playlist.cell_info = func(r: int, c: int) -> Dictionary:
-		return {"on": seq.playlist[c] == r, "color": PAT_COLORS[r].darkened(0.25), "base": STEP_OFF_A if (c / 4) % 2 == 0 else STEP_OFF_B}
-	playlist.header_text = func(c: int) -> String: return "BAR %d" % (c + 1)
-	playlist.extra_draw = _draw_mini_pattern
-	playlist.stroke_started.connect(func(_r, _c, _b): seq.checkpoint())
-	playlist.cell_pressed.connect(_on_playlist_pressed)
-	playlist.cell_dragged.connect(_on_playlist_dragged)
-	playlist.label_pressed.connect(func(r: int): seq.select_pattern(r))
-	col.add_child(playlist)
-
-	var tip := _dim("Paint patterns into bars. Click a pattern name to edit it. Takes are always recorded over the pattern you're on; Arrange decides what you release.")
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip.custom_minimum_size.x = 1200
-	col.add_child(tip)
-	return wrap
-
-
-func _draw_mini_pattern(g: LooprGrid, rect: Rect2, r: int, c: int) -> void:
-	var on: bool = seq.playlist[c] == r
-	var d: Dictionary = seq.patterns[r]
-	var inner := rect.grow(-8)
-	var dw := inner.size.x / Sequencer.STEPS
-	var dh := inner.size.y / Sequencer.TRACKS.size()
-	for t in Sequencer.TRACKS.size():
-		for s in Sequencer.STEPS:
-			if d.pattern[t][s]:
-				var dot := Rect2(inner.position + Vector2(s * dw, t * dh), Vector2(dw - 1, dh - 2))
-				var colr := TRACK_COLORS[t] if on else Color(TRACK_COLORS[t], 0.18)
-				g.draw_rect(dot, colr)
-
-
-func _on_playlist_pressed(r: int, c: int, button: int, _frac: Vector2) -> void:
-	_paint_on = button == MOUSE_BUTTON_LEFT and seq.playlist[c] != r
-	seq.set_bar(c, r if _paint_on else -1)
-
-
-func _on_playlist_dragged(r: int, c: int, _button: int, _frac: Vector2) -> void:
-	if not playlist.is_new_cell(r, c):
-		return
-	if _paint_on and seq.playlist[c] != r:
-		seq.set_bar(c, r)
-	elif not _paint_on and seq.playlist[c] == r:
-		seq.set_bar(c, -1)
+## Double-click on a region (or Enter): its pattern opens in the right dock editor.
+func _open_editor(type: String) -> void:
+	match type:
+		"beat":
+			tabs.current_tab = 0
+		"instrument":
+			tabs.current_tab = 1
+			set_lane("melody")
+		"bass":
+			tabs.current_tab = 1
+			set_lane("808")
+	refresh_grid()
 
 
 # ---------- Mixer ----------
@@ -868,7 +810,7 @@ func refresh_grid() -> void:
 		return
 	rack.queue_redraw()
 	roll.queue_redraw()
-	playlist.queue_redraw()
+	studio.queue_redraw()
 	for i in _pat_btns.size():
 		var b := _pat_btns[i]
 		var sel := i == seq.current_pattern
@@ -879,12 +821,13 @@ func refresh_grid() -> void:
 	glide_btn.text = "808 GLIDE: ON" if seq.glide else "808 GLIDE: OFF"
 	glide_btn.add_theme_stylebox_override("normal", _box(TRACK_COLORS[Sequencer.BASS].darkened(0.3) if seq.glide else PANEL_LIGHT, 8))
 	undo_btn.disabled = not seq.can_undo()
+	redo_btn.disabled = not seq.can_redo()
 	var a := seq.arrangement()
 	if a.song:
 		song_label.text = "%d bars · %d patterns  →  FULL SONG (×1.5 streams)" % [a.bars, a.patterns]
 		song_label.add_theme_color_override("font_color", OK)
 	else:
-		song_label.text = "%d bars · %d patterns  →  needs 4+ bars and 2+ patterns for a full song" % [a.bars, a.patterns]
+		song_label.text = "%d bars · %d patterns  ·  full song = 4+ bars, 2+ patterns" % [a.bars, a.patterns]
 		song_label.add_theme_color_override("font_color", TEXT_DIM)
 	if save_btn:
 		save_btn.text = "SAVE  ●" if seq.dirty else "SAVED"
@@ -895,7 +838,6 @@ func _on_step_changed(step: int) -> void:
 	var here := step >= 0 and seq.playing_pattern() == seq.current_pattern
 	rack.set_playhead(step if here else -1)
 	roll.set_playhead(step if here else -1)
-	playlist.set_playhead(seq.play_bar if seq.playing and seq.song_mode and seq.song_length() > 0 else -1)
 
 
 func _on_play_state_changed(is_playing: bool) -> void:

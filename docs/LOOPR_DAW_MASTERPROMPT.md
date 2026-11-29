@@ -339,7 +339,7 @@ Regels:
 
 ## 13. Bouwfases (kleine stappen: na elke fase testen, screenshots maken, committen)
 
-**F1. Tijdlijn-fundament**
+**F1. Tijdlijn-fundament** ✅ (v0.16: `scripts/daw/project.gd`, `scripts/daw/studio_view.gd`; undo/redo via Sequencer-snapshots; clips zijn in F1 nog de patterns A–D)
 - Project/Track/Region-model, migratie van v0.6, TimelineView met liniaal, playhead, cycle en snap.
 - Track headers (M/S/vol/pan/meter). Regions verplaatsen, trimmen, loopen, splitsen, dupliceren en verwijderen. UndoRedo.
 - *Klaar wanneer:* het v0.6-demonummer als regions op 3 sporen staat, alle acties in tests werken en Undo/Redo elke actie terugdraait.

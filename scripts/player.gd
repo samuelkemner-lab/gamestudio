@@ -16,6 +16,8 @@ const SPRINT := 5.6
 const CROUCH_SPEED := 1.5
 const PRONE_SPEED := 0.7
 const SENSITIVITY := 0.0025
+var sens_mult := 1.0  # settings: mouse sensitivity
+var base_fov := 75.0  # settings: field of view
 const GRAVITY := 9.8
 const JUMP := 4.2
 const CAM_H := [1.6, 1.05, 0.38]
@@ -138,8 +140,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * SENSITIVITY)
-		camera.rotate_x(-event.relative.y * SENSITIVITY)
+		rotate_y(-event.relative.x * SENSITIVITY * sens_mult)
+		camera.rotate_x(-event.relative.y * SENSITIVITY * sens_mult)
 		camera.rotation.x = clampf(camera.rotation.x, -1.4, 1.45)
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -360,7 +362,7 @@ func _physics_process(delta: float) -> void:
 	var target_x := cos(_bob_t * 0.5) * 0.02 if moving else 0.0
 	camera.position.y = lerpf(camera.position.y, target_y, 10.0 * delta)
 	camera.position.x = lerpf(camera.position.x, target_x, 12.0 * delta)
-	camera.fov = lerpf(camera.fov, 82.0 if sprinting and moving else 75.0, 6.0 * delta)
+	camera.fov = lerpf(camera.fov, base_fov + 7.0 if sprinting and moving else base_fov, 6.0 * delta)
 	var vig := 0.0 if posture == Posture.STAND else (0.75 if posture == Posture.CROUCH else 1.0)
 	_vignette.modulate.a = lerpf(_vignette.modulate.a, vig, 6.0 * delta)
 
@@ -432,7 +434,7 @@ func _ride(delta: float) -> void:
 	# camera: standing on the deck, lean into turns, FOV opens with speed
 	camera.position = camera.position.lerp(Vector3(0, 1.74 + sin(Time.get_ticks_msec() * 0.03) * 0.004 * k, 0), 10.0 * delta)
 	camera.rotation.z = lerpf(camera.rotation.z, steer * 0.07 * k, 5.0 * delta)
-	camera.fov = lerpf(camera.fov, 75.0 + sp * 1.4, 4.0 * delta)
+	camera.fov = lerpf(camera.fov, base_fov + sp * 1.4, 4.0 * delta)
 	_vignette.modulate.a = lerpf(_vignette.modulate.a, 0.0, 6.0 * delta)
 
 

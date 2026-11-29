@@ -1213,6 +1213,41 @@ func _run() -> void:
 	main._set_ui_mode(false)
 	main._talk_mode = ""
 
+	# ---------- pause menu, settings, clock, new game ----------
+	main._set_ui_mode(false)
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	main._input(esc)
+	check(main.pause.visible and main.get_tree().paused, "ESC in the world: pause menu, game paused")
+	var slider_vals := {}
+	for sl in main.pause.find_children("*", "HSlider", true, false):
+		slider_vals[sl] = (sl as HSlider).value
+	check(slider_vals.size() == 3, "settings: volume, mouse sensitivity, field of view")
+	var sliders: Array = slider_vals.keys()
+	(sliders[0] as HSlider).value = 0.5
+	check(absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.5)) < 0.01, "volume slider sets the master bus")
+	(sliders[1] as HSlider).value = 1.6
+	(sliders[2] as HSlider).value = 85.0
+	check(is_equal_approx(pl.sens_mult, 1.6) and is_equal_approx(pl.base_fov, 85.0), "mouse sensitivity and FOV reach the player")
+	main.pause._input(esc)
+	check(not main.pause.visible and not main.get_tree().paused and pl.enabled, "ESC again: back in the game")
+	check(PauseMenu.load_settings().sensitivity == 1.6, "settings saved to user://settings.cfg")
+	main.pause.settings = PauseMenu.DEFAULTS.duplicate()
+	main.pause.apply(pl)
+	main.pause.save_settings()
+	main.open_loopr()
+	main._clock_acc = 0.0
+	var min_loopr := gs.minutes
+	main._tick_clock(3.9)
+	check(main.clock_rate() == 0.25 and gs.minutes == min_loopr, "in LOOPR the clock runs 4× slower")
+	main._tick_clock(0.2)
+	check(gs.minutes == min_loopr + 1, "…four real seconds = one game minute")
+	main.close_loopr()
+	check(main.clock_rate() == 1.0, "outside LOOPR: normal speed")
+	main.new_game()
+	check(gs.day == 1 and gs.money == 50 and gs.tracks.is_empty() and gs.records.is_empty(), "new game: back to night 1 with €50")
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 

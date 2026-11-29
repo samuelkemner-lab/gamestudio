@@ -195,7 +195,7 @@ func _build_top_bar() -> Control:
 	bar.add_child(save_btn)
 
 	bar.add_child(_spacer())
-	var hint := _dim("[SPACE] play  [1-4] pattern  [CTRL+Z] undo  [CTRL+S] save  [ESC] leave")
+	var hint := _dim("[SPACE] play  [1-4] pattern  [CTRL+Z] undo  [CTRL+S] save  [ESC] leave  ·  the clock runs 4× slower in here")
 	hint.add_theme_font_size_override("font_size", 13)
 	bar.add_child(hint)
 	return bar

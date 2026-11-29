@@ -54,6 +54,8 @@ var _lpf: AudioEffectLowPassFilter
 var fishing: Fishing
 var trial: TimeTrial
 var arcade: ArcadeUI
+var pause: PauseMenu
+var _confirm_new := false
 var _jobs_label: Label
 var _fish_line: MeshInstance3D  # chosen destination, waiting for "check in or not"
 const DISTRICT_ORIGINS := {"centraal": Vector3(0, 0, 1500), "markt": Vector3(0, 0, 2200), "haven": Vector3(0, 0, 2900)}
@@ -245,6 +247,30 @@ func _ready() -> void:
 	arcade_layer.add_child(arcade)
 	arcade.finished.connect(_on_arcade_finished)
 	arcade.closed.connect(func(): _set_ui_mode(false))
+	var pause_layer := CanvasLayer.new()
+	pause_layer.layer = 40
+	pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(pause_layer)
+	pause = PauseMenu.new()
+	pause.name = "Pause"
+	pause_layer.add_child(pause)
+	pause.settings = PauseMenu.load_settings()
+	pause.game = game
+	pause.session = session
+	pause.player_ref = player
+	pause.apply(player)
+	if bool(pause.settings.quality_high) != city.quality_high:
+		_toggle_quality()
+	pause.resumed.connect(func(): _set_ui_mode(false))
+	pause.quality_toggled.connect(func():
+		_toggle_quality()
+		pause.settings.quality_high = city.quality_high)
+	pause.quit_to_title.connect(func():
+		game.save()
+		get_tree().reload_current_scene())
+	pause.quit_game.connect(func():
+		game.save()
+		get_tree().quit())
 
 	results = ResultsUI.new()
 	layer.add_child(results)
@@ -326,8 +352,13 @@ func _process(delta: float) -> void:
 		toast_label.position = Vector2((vp.x - toast_label.size.x) / 2.0, vp.y - 140)
 
 
+## Game minutes per real second: the clock runs 4× slower while you build a beat in LOOPR.
+func clock_rate() -> float:
+	return 0.25 if loopr.visible else 1.0
+
+
 func _tick_clock(delta: float) -> void:
-	_clock_acc += delta
+	_clock_acc += delta * clock_rate()
 	while _clock_acc >= 1.0:
 		_clock_acc -= 1.0
 		game.minutes += 1
@@ -379,11 +410,19 @@ func _prompt_for(target: Object) -> String:
 
 
 func _ui_open() -> bool:
-	return loopr.visible or phone.visible or results.visible or city_ui.visible or talk_ui.visible or (arcade != null and arcade.visible)
+	return loopr.visible or phone.visible or results.visible or city_ui.visible or talk_ui.visible or (arcade != null and arcade.visible) or (pause != null and pause.visible)
 
 
 func _input(event: InputEvent) -> void:
 	if in_menu:
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_N and _has_save():
+			if _confirm_new:
+				new_game()
+			else:
+				_confirm_new = true
+				_menu_press.text = "PRESS N AGAIN TO WIPE YOUR SAVE  ·  ANY OTHER KEY: CONTINUE"
+			get_viewport().set_input_as_handled()
+			return
 		if (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed):
 			start_game()
 			get_viewport().set_input_as_handled()
@@ -400,8 +439,9 @@ func _input(event: InputEvent) -> void:
 				city_ui.close()
 			elif phone.visible:
 				toggle_phone()
-			elif not results.visible:
-				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			elif not results.visible and not (arcade.visible or call_ui.ringing):
+				_set_ui_mode(true)
+				pause.open()
 			get_viewport().set_input_as_handled()
 		KEY_SPACE:
 			if loopr.visible and session.state != Session.State.RECORDING:
@@ -1938,8 +1978,8 @@ func show_menu() -> void:
 	box.add_child(spacer)
 	_menu_press = UIKit.label("PRESS ANY KEY", 22, Color.WHITE)
 	box.add_child(_menu_press)
-	if game.sessions > 0:
-		box.add_child(UIKit.label("continue  ·  €%d  ·  %d tracks" % [game.money, game.sessions], 15, UIKit.DIM))
+	if _has_save():
+		box.add_child(UIKit.label("continue: night %d  ·  €%d  ·  %d tracks      [N] new game" % [game.day, game.money, game.sessions], 15, UIKit.DIM))
 
 	var ver := UIKit.label(VERSION, 14, Color(1, 1, 1, 0.4))
 	ver.position = Vector2(90, 850)
@@ -1951,6 +1991,18 @@ func _update_menu(_delta: float) -> void:
 	menu_cam.position = Vector3(0.95 + sin(a) * 0.45, 1.55 + sin(a * 0.7) * 0.08, 1.75 + cos(a) * 0.2)
 	menu_cam.look_at(Vector3(-0.75, 1.05, -2.1), Vector3.UP)
 	_menu_press.modulate.a = 0.45 + 0.55 * (0.5 + 0.5 * sin(_t * 3.0))
+
+
+func _has_save() -> bool:
+	return game.sessions > 0 or game.day > 1 or game.money != 50
+
+
+## Title screen: N twice wipes the save and starts at night 1 (settings stay).
+func new_game() -> void:
+	game.reset()
+	game.save()
+	if is_inside_tree() and get_tree().current_scene == self:
+		get_tree().reload_current_scene()
 
 
 func start_game() -> void:

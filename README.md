@@ -21,7 +21,11 @@ Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapka
 | Y / N | Inkomende oproep opnemen / weigeren |
 | E | Interactie: monitor = LOOPR, stoel = zitten, bed = liggen (nog een keer E = slapen), lichtknop, deur, winkels, mensen aanspreken, kat aaien, bankjes. Losse spullen (blikjes, fles, bal, doos) oppakken / neerleggen |
 | Linkermuis / rechtermuis | Opgepakt voorwerp gooien / neerleggen |
-| 1–4 | Keuze in een gesprek (of pattern A–D in LOOPR) |
+| 1–4 | Keuze in een gesprek |
+| 1–8 (in LOOPR) | Clip A–H kiezen |
+| Q W E R T (in LOOPR) | Pads van de Beat Pad spelen (tijdens afspelen = opnemen) |
+| U (in LOOPR) | Make Unique: het gekozen blok krijgt een eigen kopie |
+| ↑ / ↓ (in LOOPR) | Piano roll transponeren (Shift = octaaf) |
 | 1–6 | Item uit je hotbar gebruiken (joint, RAKET, pils, water, brood, kraslot), als er geen menu open is |
 | U | Paraplu open/dicht |
 | E (bij het vissen) | Binnenhalen als de dobber zakt |
@@ -34,6 +38,8 @@ Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapka
 | ESC | LOOPR, menu of arcade sluiten; in de wereld: pauzemenu (instellingen, besturing, opslaan en stoppen) |
 
 Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van na 2016.
+
+**Spelen zonder Godot:** maak een build met `godot --headless --path . --export-release "Windows Desktop" build/windows/StudioGrind.exe` (vereist de export-templates van 4.4.1). Dat geeft één .exe met alles erin.
 
 ## Zo speel je een sessie
 1. Druk **TAB** en boek een rapper (Big Earl en Lil Tear zijn open; Ghost unlock je met 8 Street Cred, Spike met 12 reputatie. Elke rapper kan één keer per nacht).

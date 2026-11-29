@@ -1087,6 +1087,11 @@ func _run() -> void:
 	check(jobs.size() == 3 and Dailies.item(jobs[0]).cat == "studio" and Dailies.item(jobs[1]).cat == "street" and Dailies.item(jobs[2]).cat == "hustle",
 		"three jobs tonight: studio, street, hustle (%s)" % ", ".join(jobs))
 	var jobs_again: Array = gs.night.jobs.duplicate()
+	var day_jobs := gs.day
+	gs.day = 1
+	gs.night = {}
+	check(Dailies.tonight(gs) == Dailies.CURATED[1], "night 1 teaches the game: release a track, talk to people, reply to DMs")
+	gs.day = day_jobs
 	gs.night = {}
 	check(Dailies.tonight(gs) == jobs_again, "same night = same jobs (seeded by the day)")
 	gs.night = {"jobs": ["busk", "pigeons", "scratch"], "jobs_done": []}
@@ -1157,7 +1162,7 @@ func _run() -> void:
 	var m_off := gs.money
 	gs.track("delivery")
 	gs.track("delivery")
-	check(PhoneLife.offers(gs).zoef_peak.state == "done" and gs.money >= m_off + 20, "two deliveries: peak bonus paid (+€20)")
+	check(PhoneLife.offers(gs).zoef_peak.state == "done" and gs.money >= m_off + int(PhoneLife.offer("zoef_peak").money), "two deliveries: peak bonus paid (+€%d)" % int(PhoneLife.offer("zoef_peak").money))
 	check(int(gs.night.get("offer_done", 0)) == 1, "counts as a finished side job")
 	# lapsed and failed
 	gs.night = {}

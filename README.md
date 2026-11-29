@@ -1,4 +1,4 @@
-# Studio Grind (prototype v0.16)
+# Studio Grind (prototype v0.17)
 
 Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapkamer en bouwt beats in **LOOPR**.
 
@@ -42,6 +42,13 @@ Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van n
 4. Klik **RECORD TAKE**. De rapper rapt twee maten en geeft een oordeel (1–5 sterren). Elke retake kost geduld.
 5. Klik **FINISH** om de beste take uit te brengen. Je krijgt geld, reputatie en Street Cred.
 6. Pas op met het volume: de geluidsmeter loopt op. Bij 100% belt de buurman de politie (€40 boete).
+
+## In v0.17: LOOPR 3, fase 2 (de editors in het dock)
+- **Gekoppelde en losse clips:** staat dezelfde clip vaker op de tijdlijn (⟲ in het blok), dan zie je een wijziging in alle kopieën. Boven het dock staat welke clip je bewerkt en hoeveel kopieën eraan hangen ("linked ×3"). **MAKE UNIQUE** (of **U**, of rechtsklik op het blok) geeft dat ene blok een eigen kopie die je los aanpast. Er zijn nu 8 clipslots (A–H, toetsen 1–8).
+- **Beat Pad:** per rij een pad, **M** (mute), volume en pitch ±12, allemaal per clip. Met **Q W E R T** speel je de pads; tijdens het afspelen komt je slag op de dichtstbijzijnde stap. Swing geldt nu per clip. Op Easy is er **RANDOM HATS** voor een eerste hi-hatlijn.
+- **Piano Roll:** twee octaven. Klik = noot, naar rechts slepen = langere noot, nog een keer klikken op het begin = weg, rechtsklik = gum. Onder het raster zit een **velocity-lane** (staafjes omlaag slepen = zachter). **CHORD** zet in één klik een akkoord in C mineur neer. **SCALE LOCK** (alleen Easy) laat geen noten buiten de toonsoort toe. **↑/↓** transponeert (Shift = octaaf).
+- **808:** monofoon (een nieuwe 808 kapt de vorige af), met een lengte per noot. Met de **↗ GLIDE**-tool (of Shift+klik) glijdt één noot naar binnen; GLIDE ALL laat alles glijden. **DRIVE** zet distortion op het 808-spoor. De drill-rapper telt slides per noot ook mee.
+- **Eén kleur per spoor:** Keys is overal cyaan en 808 overal amber, ook in de editors en de mixer. De hi-hat in de Beat Pad is nu roze. De tips staan in de balk boven het dock, en LOOPR is niet meer breder dan het scherm (de PEAK-meter rechtsboven is weer zichtbaar).
 
 ## In v0.16: gebouwen buiten
 - **Echte daklijnen:** trapgevels en klokgevels op smalle vooroorlogse panden, mansardedaken van lei met dakkapellen, en wederopbouwblokken met een teruggezette bovenverdieping achter een reling.

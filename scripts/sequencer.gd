@@ -18,8 +18,9 @@ signal pattern_selected(index: int)
 const TRACKS: Array[String] = ["Kick", "Snare", "Hi-hat", "Clap", "808"]
 const BASS := 4  # index of the 808 track
 const STEPS := 16
-const PATTERNS := 4
-const PATTERN_NAMES := ["A", "B", "C", "D"]
+const PATTERNS := 8  # clip slots: each region plays one layer of a slot (linked = same slot)
+const PATTERN_NAMES := ["A", "B", "C", "D", "E", "F", "G", "H"]
+const ROLL_ROWS := 25  # piano roll: two octaves, C to C
 const LAYER_BUS := {"beat": "Beat", "instrument": "Keys", "bass": "808"}
 const DRUM_BUSES := ["Kick", "Snare", "Hi-hat", "Clap"]
 const NOTE_RANGE := 13  # one octave + top note
@@ -39,9 +40,10 @@ const KEYS_AMP := 0.15
 const FX_LOCUT := 0
 const FX_REVERB := 1
 const FX_PAN := 2
+const FX_DRIVE := 3  # distortion, used on the 808 track ("drive" in the track header data)
 
 var bpm := 140.0
-var swing := 0.0  # 0..0.6, delays every second 16th
+var swing := 0.0  # 0..0.6, delays every second 16th (of the clip you edit; every clip has its own)
 var glide := false  # 808 slides between notes
 var playing := false
 var song_mode := true  # SONG = play the timeline, LOOP = repeat the pattern you edit
@@ -77,6 +79,8 @@ var _players: Array[AudioStreamPlayer] = []
 var _keys: Array[AudioStreamPlayer] = []
 var _key_rr := 0
 var _last_bass := -1
+var _bass_token := 0
+var _key_tokens: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
 var _muted := {}
 var _solo := {}  # mixer strips
 var _solo_tracks := {}  # track headers
@@ -128,12 +132,42 @@ func _empty_pattern() -> Dictionary:
 	for s in STEPS:
 		d.melody.append([])
 		d.bass.append(BASS_DEFAULT)
+	_upgrade_clip(d)
 	return d
+
+
+## LOOPR 3 F2 clip fields (older patterns get them with defaults): per-clip swing, per-row mute/volume/pitch
+## (Beat Editor), note length + velocity ("step:semi" -> value) and 808 length + per-note glide.
+static func _upgrade_clip(d: Dictionary) -> void:
+	if not d.has("swing"):
+		d.swing = 0.0
+	for k in ["row_mute", "row_vol", "row_pitch"]:
+		if not d.has(k):
+			var a: Array = []
+			for t in 5:
+				a.append(false if k == "row_mute" else (1.0 if k == "row_vol" else 0))
+			d[k] = a
+	if not d.has("note_len"):
+		d.note_len = {}
+	if not d.has("note_vel"):
+		d.note_vel = {}
+	if not d.has("bass_len"):
+		var bl: Array = []
+		bl.resize(16)
+		bl.fill(0)  # 0 = let it ring until the next 808
+		d.bass_len = bl
+	if not d.has("bass_glide"):
+		var bg: Array = []
+		bg.resize(16)
+		bg.fill(false)
+		d.bass_glide = bg
 
 
 func _bind(i: int) -> void:
 	current_pattern = i
 	var d: Dictionary = patterns[i]
+	_upgrade_clip(d)
+	swing = float(d.swing)
 	pattern = d.pattern
 	velocity = d.velocity
 	rolls = d.rolls
@@ -163,6 +197,12 @@ func _setup_buses() -> void:
 			AudioServer.add_bus_effect(idx, rev, FX_REVERB)
 			AudioServer.set_bus_effect_enabled(idx, FX_REVERB, false)
 			AudioServer.add_bus_effect(idx, AudioEffectPanner.new(), FX_PAN)
+		if AudioServer.get_bus_effect_count(idx) == 3:
+			var dist := AudioEffectDistortion.new()
+			dist.mode = AudioEffectDistortion.MODE_OVERDRIVE
+			dist.drive = 0.0
+			AudioServer.add_bus_effect(idx, dist, FX_DRIVE)
+			AudioServer.set_bus_effect_enabled(idx, FX_DRIVE, false)
 	# Protect ears and speakers: the meters still show when you'd clip.
 	if AudioServer.get_bus_effect_count(0) == 0 and ClassDB.class_exists("AudioEffectHardLimiter"):
 		var lim: AudioEffect = ClassDB.instantiate("AudioEffectHardLimiter")
@@ -221,6 +261,11 @@ func _clear_current() -> void:
 	for s in STEPS:
 		melody[s].clear()
 		bass[s] = BASS_DEFAULT
+	var d: Dictionary = patterns[current_pattern]
+	for k in ["swing", "row_mute", "row_vol", "row_pitch", "note_len", "note_vel", "bass_len", "bass_glide"]:
+		d.erase(k)
+	_upgrade_clip(d)
+	swing = 0.0
 
 
 func toggle(track: int, step: int) -> bool:
@@ -264,6 +309,7 @@ func set_roll(track: int, step: int, r: int) -> void:
 
 func set_swing(v: float) -> void:
 	swing = clampf(v, 0.0, 0.6)
+	patterns[current_pattern].swing = swing
 	dirty = true
 
 
@@ -277,12 +323,91 @@ func set_glide(on: bool) -> void:
 
 func set_note(step: int, semitone: int, on: bool) -> void:
 	var notes: Array = melody[step]
+	var key := "%d:%d" % [step, semitone]
 	if on and not semitone in notes:
 		notes.append(semitone)
 	elif not on:
 		notes.erase(semitone)
+		patterns[current_pattern].note_len.erase(key)
+		patterns[current_pattern].note_vel.erase(key)
 	dirty = true
 	pattern_changed.emit()
+
+
+## Piano roll: how many steps a note lasts (1..16) and how hard it plays (0.1..1).
+func set_note_len(step: int, semitone: int, steps: int) -> void:
+	if has_note(step, semitone):
+		var room := STEPS - step
+		for s1 in range(step + 1, STEPS):
+			if has_note(s1, semitone):
+				room = s1 - step  # same pitch again later: stop before it
+				break
+		patterns[current_pattern].note_len["%d:%d" % [step, semitone]] = clampi(steps, 1, room)
+		dirty = true
+		pattern_changed.emit()
+
+
+func note_len(step: int, semitone: int) -> int:
+	return int(patterns[current_pattern].note_len.get("%d:%d" % [step, semitone], 1))
+
+
+func set_note_vel(step: int, semitone: int, v: float) -> void:
+	if has_note(step, semitone):
+		patterns[current_pattern].note_vel["%d:%d" % [step, semitone]] = clampf(v, 0.1, 1.0)
+		dirty = true
+		pattern_changed.emit()
+
+
+func note_vel(step: int, semitone: int) -> float:
+	return float(patterns[current_pattern].note_vel.get("%d:%d" % [step, semitone], DEFAULT_VEL))
+
+
+## The note (head step) that covers `step` at this pitch, or -1.
+func note_at(step: int, semitone: int) -> int:
+	for s0 in range(step, -1, -1):
+		if has_note(s0, semitone):
+			return s0 if s0 + note_len(s0, semitone) > step else -1
+	return -1
+
+
+## 808 note length in steps (0 = ring until the next 808) and slide into this note.
+func set_bass_len(step: int, steps: int) -> void:
+	var room := STEPS - step
+	for s1 in range(step + 1, STEPS):
+		if pattern[BASS][s1]:
+			room = s1 - step  # mono: the next 808 cuts it anyway
+			break
+	patterns[current_pattern].bass_len[step] = clampi(steps, 0, room)
+	dirty = true
+	pattern_changed.emit()
+
+
+func set_bass_glide(step: int, on: bool) -> void:
+	patterns[current_pattern].bass_glide[step] = on
+	dirty = true
+	pattern_changed.emit()
+
+
+## The 808 note (head step) that covers `step` at this pitch, or -1 (mono: the next note cuts it).
+func bass_at(step: int, semitone: int) -> int:
+	for s0 in range(step, -1, -1):
+		if pattern[BASS][s0]:
+			if bass[s0] != semitone:
+				return -1
+			var l := int(patterns[current_pattern].bass_len[s0])
+			return s0 if l > 0 and s0 + l > step or s0 == step else -1
+	return -1
+
+
+## Beat Editor row settings (per clip): mute, volume (0..1.5), pitch (-12..12 semitones).
+func set_row(track: int, key: String, value: Variant) -> void:
+	patterns[current_pattern][key][track] = value
+	dirty = true
+	pattern_changed.emit()
+
+
+func row(track: int, key: String) -> Variant:
+	return patterns[current_pattern][key][track]
 
 
 func has_note(step: int, semitone: int) -> bool:
@@ -300,7 +425,7 @@ func off_scale_notes(scale: Array) -> int:
 	var n := 0
 	for st in melody:
 		for semi in st:
-			if not semi in scale:
+			if not posmod(int(semi), 12) in scale:
 				n += 1
 	return n
 
@@ -313,12 +438,19 @@ func set_bass(step: int, semitone: int, on: bool) -> void:
 	else:
 		pattern[BASS][step] = false
 		bass[step] = BASS_DEFAULT
+		patterns[current_pattern].bass_len[step] = 0
+		patterns[current_pattern].bass_glide[step] = false
 	dirty = true
 	pattern_changed.emit()
 
 
-func has_bass(step: int, semitone: int) -> bool:
-	return pattern[BASS][step] and bass[step] == semitone
+## 808 notes that slide in (per-note glide).
+func slide_count() -> int:
+	var n := 0
+	for s0 in STEPS:
+		if pattern[BASS][s0] and patterns[current_pattern].bass_glide[s0]:
+			n += 1
+	return n
 
 
 func bass_pitches() -> int:
@@ -345,12 +477,18 @@ func roll_count(track: int) -> int:
 	return n
 
 
-func preview_note(semitone: int) -> void:
-	var k := _keys[_key_rr]
+func preview_note(semitone: int, vel := DEFAULT_VEL, dur := 0.0) -> void:
+	var i := _key_rr
+	var k := _keys[i]
 	_key_rr = (_key_rr + 1) % _keys.size()
 	k.pitch_scale = pow(2.0, semitone / 12.0)
+	k.volume_db = linear_to_db(maxf(vel, 0.001) / DEFAULT_VEL)
 	k.play()
-	_meter("Keys", KEYS_AMP)
+	_key_tokens[i] += 1
+	if dur > 0.0:
+		var tok: int = _key_tokens[i]
+		_schedule(dur, func(): if _key_tokens[i] == tok: k.stop())  # note length: cut it at the end
+	_meter("Keys", KEYS_AMP * vel / DEFAULT_VEL)
 
 
 func preview_bass(semitone: int) -> void:
@@ -442,10 +580,172 @@ func apply_mix() -> void:
 			continue
 		set_volume(idx, float(t.volume))
 		set_pan(idx, float(t.pan))
+		_set_drive(idx, float(t.get("drive", 0.0)))
 		_muted[idx] = bool(t.mute)
 		if t.solo:
 			_solo_tracks[idx] = true
 	_apply_mutes()
+
+
+func _set_drive(idx: int, amount: float) -> void:
+	if AudioServer.get_bus_effect_count(idx) <= FX_DRIVE:
+		return
+	var dist := AudioServer.get_bus_effect(idx, FX_DRIVE) as AudioEffectDistortion
+	if dist:
+		dist.drive = clampf(amount, 0.0, 0.95)
+		dist.post_gain = -9.0 * amount  # louder, not much hotter
+	AudioServer.set_bus_effect_enabled(idx, FX_DRIVE, amount > 0.01)
+
+
+# ---------- Clips: linked vs unique (LOOPR 3 F2) ----------
+
+const LAYER_TYPES := ["beat", "instrument", "bass"]
+
+
+## How many regions on that layer's track play this clip slot (2+ = linked: an edit shows in all of them).
+func linked_count(layer: String, p: int) -> int:
+	var t := project.track_of_type(layer)
+	var n := 0
+	for r in t.get("regions", []):
+		if int(r.pattern) == p:
+			n += 1
+	return n
+
+
+## A clip slot with nothing in `layer` and no region on that track, or -1. Fully unused slots come first.
+func free_slot(layer: String) -> int:
+	var fallback := -1
+	for i in PATTERNS:
+		if linked_count(layer, i) > 0 or not DawProject.layer_empty(patterns[i], layer):
+			continue
+		var unused := true
+		for other in LAYER_TYPES:
+			if linked_count(other, i) > 0 or not DawProject.layer_empty(patterns[i], other):
+				unused = false
+		if unused:
+			return i
+		if fallback < 0:
+			fallback = i
+	return fallback
+
+
+## Studio View "Make Unique": the region gets its own copy of its clip, so edits stop showing in the copies.
+## Returns the new clip slot (or -1: not linked / no free slot). One undo step.
+func make_unique(rid: int) -> int:
+	var t := project.track_of_region(rid)
+	var r := project.region(rid)
+	if t.is_empty() or r.is_empty():
+		return -1
+	var layer := str(t.type)
+	var src := int(r.pattern)
+	if linked_count(layer, src) < 2:
+		return -1
+	var dst := free_slot(layer)
+	if dst < 0:
+		return -1
+	edit(func():
+		_copy_layer(src, dst, layer)
+		r.pattern = dst)
+	select_pattern(dst)
+	return dst
+
+
+func _copy_layer(src: int, dst: int, layer: String) -> void:
+	var a: Dictionary = patterns[src]
+	var b: Dictionary = patterns[dst]
+	var fresh := true
+	for other in LAYER_TYPES:
+		if other != layer and not DawProject.layer_empty(b, other):
+			fresh = false
+	if fresh:
+		b.swing = a.swing  # an unused slot takes the feel along; a shared one keeps its own
+	if layer == "instrument":
+		b.melody = a.melody.duplicate(true)
+		b.note_len = a.note_len.duplicate()
+		b.note_vel = a.note_vel.duplicate()
+	else:
+		for t in ([BASS] if layer == "bass" else [0, 1, 2, 3]):
+			b.pattern[t] = a.pattern[t].duplicate()
+			b.velocity[t] = a.velocity[t].duplicate()
+			b.rolls[t] = a.rolls[t].duplicate()
+			for k in ["row_mute", "row_vol", "row_pitch"]:
+				b[k][t] = a[k][t]
+		if layer == "bass":
+			b.bass = a.bass.duplicate()
+			b.bass_len = a.bass_len.duplicate()
+			b.bass_glide = a.bass_glide.duplicate()
+	if dst == current_pattern:
+		_bind(dst)
+
+
+# ---------- Editor helpers (LOOPR 3 F2) ----------
+
+## Move every note of a lane up/down. Refuses (false) when a note would leave the range.
+func transpose(lane: String, semis: int) -> bool:
+	if semis == 0:
+		return false
+	if lane == "melody":
+		for st in melody:
+			for n in st:
+				if int(n) + semis < 0 or int(n) + semis >= ROLL_ROWS:
+					return false
+		checkpoint()
+		var d: Dictionary = patterns[current_pattern]
+		var nl := {}
+		var nv := {}
+		for s0 in STEPS:
+			var moved: Array = []
+			for n in melody[s0]:
+				var key := "%d:%d" % [s0, int(n)]
+				var nk := "%d:%d" % [s0, int(n) + semis]
+				moved.append(int(n) + semis)
+				if d.note_len.has(key):
+					nl[nk] = d.note_len[key]
+				if d.note_vel.has(key):
+					nv[nk] = d.note_vel[key]
+			melody[s0].assign(moved)
+		d.note_len = nl
+		d.note_vel = nv
+	else:
+		for s0 in STEPS:
+			if pattern[BASS][s0] and (bass[s0] + semis < 0 or bass[s0] + semis >= NOTE_RANGE):
+				return false
+		checkpoint()
+		for s0 in STEPS:
+			if pattern[BASS][s0]:
+				bass[s0] += semis
+	dirty = true
+	pattern_changed.emit()
+	return true
+
+
+## Easy-mode helper: a fresh hi-hat line (8ths, a few 16ths, ghost hits and one roll).
+func random_hats(rng: RandomNumberGenerator) -> void:
+	checkpoint()
+	var hat := 2
+	for s0 in STEPS:
+		var on := s0 % 2 == 0 or rng.randf() < 0.3
+		pattern[hat][s0] = on
+		velocity[hat][s0] = DEFAULT_VEL if s0 % 4 == 0 else (GHOST_VEL * 0.8 if rng.randf() < 0.4 else 0.65)
+		rolls[hat][s0] = 1
+	var roll_at: int = [6, 7, 14, 15][rng.randi() % 4]
+	pattern[hat][roll_at] = true
+	rolls[hat][roll_at] = 2 + rng.randi() % 2
+	dirty = true
+	pattern_changed.emit()
+
+
+## Live pad playing: the step of the clip you edit that is closest to the playhead, or -1 when that clip
+## isn't playing right now.
+func live_step() -> int:
+	if not playing or current_step < 0 or playing_pattern() != current_pattern:
+		return -1
+	var late := _acc > step_length() * 0.5
+	if song_mode:
+		var tick := (play_step + (1 if late else 0)) * DawProject.TPS
+		var src := project.source_at(project.track_of_type("beat"), tick)
+		return int(src.step) if int(src.get("pattern", -1)) == current_pattern else -1
+	return (current_step + (1 if late else 0)) % STEPS
 
 
 func set_song_mode(on: bool) -> void:
@@ -469,7 +769,12 @@ func snapshot() -> Dictionary:
 func restore(snap: Dictionary) -> void:
 	if snap.has("patterns"):
 		patterns = snap.patterns.duplicate(true)
-		swing = snap.get("swing", 0.0)
+		while patterns.size() < PATTERNS:
+			patterns.append(_empty_pattern())
+		for d in patterns:
+			if not d.has("swing"):
+				d.swing = float(snap.get("swing", 0.0))  # v0.6 had one global swing
+			_upgrade_clip(d)
 		glide = snap.get("glide", false)
 		_bind(int(snap.get("current", 0)))
 		if snap.has("project") and not (snap.project as Dictionary).is_empty():
@@ -580,11 +885,12 @@ func toggle_play() -> void:
 		play()
 
 
-func preview(track: int) -> void:
+func preview(track: int, pitch := 0) -> void:
 	if track == BASS:
-		preview_bass(BASS_DEFAULT)
+		preview_bass(BASS_DEFAULT + pitch)
 		return
 	_players[track].volume_db = 0.0
+	_players[track].pitch_scale = pow(2.0, pitch / 12.0)
 	_players[track].play()
 	_meter(TRACKS[track], AMP[TRACKS[track]])
 
@@ -638,15 +944,15 @@ func _advance() -> void:
 			play_step = 0
 	current_step = play_step % STEPS
 	var peak := 0.0
-	var swing_off := swing * step_length() * 0.66 if play_step % 2 == 1 else 0.0
+	var odd := play_step % 2 == 1
 	for t in project.tracks:
 		var src := project.source_at(t, play_step * tps)
 		if src.is_empty():
 			continue
-		_trigger_layer(str(t.type), int(src.pattern), int(src.step), swing_off)
+		_trigger_layer(str(t.type), int(src.pattern), int(src.step), odd)
 		peak += layer_peak(str(t.type), int(src.pattern), int(src.step))
 	peak *= 0.0 if AudioServer.is_bus_mute(0) else get_volume(0)
-	_schedule(swing_off, func():
+	_schedule(0.0, func():
 		master_level = maxf(master_level, peak)
 		if peak > 1.0:
 			clip_timer = 1.2)
@@ -654,37 +960,40 @@ func _advance() -> void:
 
 
 func _trigger_step(p: int, s: int) -> void:
-	var offset := swing * step_length() * 0.66 if s % 2 == 1 else 0.0
 	for layer in ["beat", "bass", "instrument"]:
-		_trigger_layer(layer, p, s, offset)
+		_trigger_layer(layer, p, s, s % 2 == 1)
 	var peak := step_peak(p, s)
-	_schedule(offset, func():
+	_schedule(0.0, func():
 		master_level = maxf(master_level, peak)
 		if peak > 1.0:
 			clip_timer = 1.2)
 
 
 ## One layer of a pattern step: beat = kick/snare/hat/clap, bass = the 808 row, instrument = the melody.
-func _trigger_layer(layer: String, p: int, s: int, offset: float) -> void:
+func _trigger_layer(layer: String, p: int, s: int, odd: bool) -> void:
 	var d: Dictionary = patterns[p]
 	var len := step_length()
+	var offset := float(d.get("swing", 0.0)) * len * 0.66 if odd else 0.0
 	if layer == "instrument":
 		for semi in d.melody[s]:
-			_schedule(offset, preview_note.bind(int(semi)))
+			var key := "%d:%d" % [s, int(semi)]
+			var dur := float(d.note_len.get(key, 1)) * len
+			_schedule(offset, preview_note.bind(int(semi), float(d.note_vel.get(key, DEFAULT_VEL)), dur))
 		return
 	var rows := [BASS] if layer == "bass" else [0, 1, 2, 3]
 	for t in rows:
-		if not d.pattern[t][s]:
+		if not d.pattern[t][s] or d.row_mute[t]:
 			continue
 		var vel: float = d.velocity[t][s]
 		var n: int = d.rolls[t][s]
 		for k in n:
 			var at: float = offset + k * len / n
-			var v := vel * (1.0 if k == 0 else 0.85)
+			var v := vel * (1.0 if k == 0 else 0.85) * float(d.row_vol[t])
 			if t == BASS:
-				_schedule(at, _hit_bass.bind(int(d.bass[s]), v))
+				var bl := int(d.bass_len[s])
+				_schedule(at, _hit_bass.bind(int(d.bass[s]) + int(d.row_pitch[t]), v, bool(d.bass_glide[s]), bl * len if bl > 0 else 0.0))
 			else:
-				_schedule(at, _hit.bind(t, v))
+				_schedule(at, _hit.bind(t, v, int(d.row_pitch[t])))
 
 
 func _schedule(at: float, cb: Callable) -> void:
@@ -694,19 +1003,24 @@ func _schedule(at: float, cb: Callable) -> void:
 		_pending.append([at, cb])
 
 
-func _hit(t: int, vel: float) -> void:
+func _hit(t: int, vel: float, pitch := 0) -> void:
 	var p := _players[t]
-	p.volume_db = linear_to_db(vel / DEFAULT_VEL)
+	p.volume_db = linear_to_db(maxf(vel, 0.001) / DEFAULT_VEL)
+	p.pitch_scale = pow(2.0, pitch / 12.0)
 	p.play()
 	_meter(TRACKS[t], AMP[TRACKS[t]] * vel / DEFAULT_VEL)
 
 
-func _hit_bass(semi: int, vel: float) -> void:
+func _hit_bass(semi: int, vel: float, slide := false, dur := 0.0) -> void:
 	var p := _players[BASS]
-	p.stop()  # 808 choke: a new note cuts the tail
-	p.volume_db = linear_to_db(vel / DEFAULT_VEL)
+	p.stop()  # 808 choke (mono): a new note cuts the tail
+	p.volume_db = linear_to_db(maxf(vel, 0.001) / DEFAULT_VEL)
+	_bass_token += 1
+	if dur > 0.0:
+		var tok := _bass_token
+		_schedule(dur, func(): if _bass_token == tok: p.stop())
 	var target := _bass_scale(semi)
-	if glide and _last_bass >= 0 and _last_bass != semi:
+	if (glide or slide) and _last_bass >= 0 and _last_bass != semi:
 		p.pitch_scale = _bass_scale(_last_bass)
 		var tw := create_tween()
 		tw.tween_property(p, "pitch_scale", target, minf(step_length() * 0.9, 0.12))
@@ -744,13 +1058,14 @@ func step_peak(p: int, s: int) -> float:
 ## Peak of one layer of a pattern step (before the master fader).
 func layer_peak(layer: String, p: int, s: int) -> float:
 	var d: Dictionary = patterns[p]
+	_upgrade_clip(d)
 	if layer == "instrument":
 		var n: int = d.melody[s].size()
 		return KEYS_AMP * (1.0 + 0.5 * (n - 1)) * _gain("Keys") if n > 0 else 0.0
 	var sum := 0.0
 	for t in ([BASS] if layer == "bass" else [0, 1, 2, 3]):
-		if d.pattern[t][s]:
-			sum += AMP[TRACKS[t]] * float(d.velocity[t][s]) / DEFAULT_VEL * _gain(TRACKS[t])
+		if d.pattern[t][s] and not d.row_mute[t]:
+			sum += AMP[TRACKS[t]] * float(d.velocity[t][s]) / DEFAULT_VEL * float(d.row_vol[t]) * _gain(TRACKS[t])
 	return sum
 
 

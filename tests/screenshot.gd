@@ -497,9 +497,15 @@ func _run() -> void:
 		sq.set_velocity(1, 13, 0.3)
 		for b in [[0, 0], [3, 3], [6, 7], [10, 5], [13, 3]]:
 			sq.set_bass(b[0], b[1], true)
-		sq.set_glide(true)
-		for n in [[0, 7], [0, 3], [4, 8], [8, 10], [8, 3], [12, 7]]:
+		sq.set_bass_len(0, 3)
+		sq.set_bass_glide(6, true)
+		sq.set_bass_glide(10, true)
+		for n in [[0, 7, 3, 0.9], [0, 3, 3, 0.7], [4, 8, 2, 0.6], [8, 10, 4, 1.0], [8, 15, 4, 0.8], [12, 7, 4, 0.5], [14, 12, 2, 0.4]]:
 			sq.set_note(n[0], n[1], true)
+			sq.set_note_len(n[0], n[1], n[2])
+			sq.set_note_vel(n[0], n[1], n[3])
+		sq.set_row(3, "row_vol", 0.7)
+		sq.set_row(0, "row_pitch", -2)
 		sq.set_swing(0.12)
 		sq.clone_to_next()
 		sq.set_roll(2, 4, 3)
@@ -522,7 +528,8 @@ func _run() -> void:
 			pr.set_region_muted(muted, true)
 			pr.cycle = {"on": true, "start": 2 * tpb, "end": 4 * tpb}
 			return true)
-		main.loopr.studio.selected = [int(sq.project.track_of_type("beat").regions[1].id)]
+		main.loopr.studio._open(int(sq.project.track_of_type("beat").regions[0].id))
+		main.loopr.studio.selected = [int(sq.project.track_of_type("beat").regions[0].id)]
 		sq.set_reverb(AudioServer.get_bus_index("Keys"), 0.35)
 		sq.set_volume(sq.bus_index(0), 0.7)
 		sq.set_pan(sq.bus_index(2), 0.3)
@@ -541,6 +548,9 @@ func _run() -> void:
 			await process_frame
 		await _save(out + "/shot_daw_808.png")
 		main.loopr.set_lane("melody")
+		for i in 4:
+			await process_frame
+		await _save(out + "/shot_daw_keys.png")
 		tabs3.current_tab = 2
 		for i in 6:
 			await process_frame

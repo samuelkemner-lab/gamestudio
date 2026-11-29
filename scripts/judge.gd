@@ -113,10 +113,10 @@ static func evaluate(seq: Sequencer, rapper: Dictionary, upgrades: Array = []) -
 				notes.append("The 808 should move: %d+ different notes (Piano Roll → 808)." % need_b)
 		if feel.get("glide", false):
 			parts += 1
-			if seq.glide:
+			if seq.glide or seq.slide_count() > 0:
 				got += 1.0
 			else:
-				notes.append("Turn on 808 GLIDE for those slides.")
+				notes.append("Slide that 808: GLIDE on, or the ↗ GLIDE tool on single notes.")
 		score += 10.0 * got / maxf(parts, 1)
 
 	# --- Mix (15) ---

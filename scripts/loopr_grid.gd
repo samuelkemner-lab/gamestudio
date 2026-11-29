@@ -8,6 +8,7 @@ signal stroke_started(row: int, col: int, button: int)
 signal cell_pressed(row: int, col: int, button: int, frac: Vector2)
 signal cell_dragged(row: int, col: int, button: int, frac: Vector2)
 signal label_pressed(row: int)
+signal stroke_ended(row: int, col: int, button: int)
 
 var rows := 1
 var cols := 16
@@ -21,7 +22,8 @@ var radius := 6.0
 
 ## row_info.call(row) -> {name: String, color: Color, base: Color}
 var row_info: Callable
-## cell_info.call(row, col) -> {on: bool, color: Color, base: Color, fill: float (0..1), text: String}
+## cell_info.call(row, col) -> {on: bool, color: Color, base: Color, fill: float (0..1), text: String,
+##   join: bool (draw a bridge to the next cell: one long note over several steps)}
 var cell_info: Callable
 ## header_text.call(col) -> String
 var header_text: Callable
@@ -119,6 +121,9 @@ func _draw() -> void:
 					var h := maxf(rect.size.y * fill, 4.0)
 					var fr := Rect2(rect.position.x, rect.end.y - h, rect.size.x, h)
 					draw_style_box(_sb(col), fr)
+				if ci.get("join", false) and c < cols - 1:
+					var nx := label_w + _col_x(c + 1)
+					draw_rect(Rect2(rect.end.x - radius, rect.position.y, nx - rect.end.x + radius * 2, rect.size.y), ci.get("join_color", col))
 				if c == playhead:
 					draw_style_box(_sb(Color(1, 1, 1, 0.25)), rect)
 			var txt: String = ci.get("text", "")
@@ -153,6 +158,7 @@ func _gui_input(event: InputEvent) -> void:
 			cell_pressed.emit(at.x, at.y, mb.button_index, _frac(at, mb.position))
 			accept_event()
 		elif not mb.pressed and mb.button_index == _drag_button:
+			stroke_ended.emit(_last_cell.x, _last_cell.y, _drag_button)
 			_drag_button = 0
 			_last_cell = Vector2i(-1, -1)
 	elif event is InputEventMouseMotion and _drag_button != 0:

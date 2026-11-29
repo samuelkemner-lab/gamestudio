@@ -3,6 +3,8 @@ extends Control
 ## LOOPR: the in-game DAW.
 ## LOOPR 3: the Studio View (tracks + regions on a timeline) on top, editors in a dock below:
 ## Beat Pad (paint, velocity, rolls) · Piano Roll (melody + 808 lane) · Mixer.
+## F2: every clip is edited in the dock: pads + per-row mute/volume/pitch, note lengths, a velocity lane,
+## a mono 808 with per-note slides, and linked clips (edit once, every copy follows) with Make Unique.
 
 signal close_requested
 signal record_pressed
@@ -20,17 +22,26 @@ const TEXT_DIM := Color("8f86b3")
 const OK := Color("22c55e")
 const WARN := Color("facc15")
 const BAD := Color("ef4444")
+## Beat Pad sounds; the 808 row uses the 808 track colour of the Studio View (one colour per track, §15)
 const TRACK_COLORS: Array[Color] = [
-	Color("f43f5e"), Color("f59e0b"), Color("22d3ee"), Color("a3e635"), Color("a855f7"),
+	Color("f43f5e"), Color("fb923c"), Color("e879f9"), Color("a3e635"), Color("f5b52e"),
 ]
-const KEYS_COLOR := Color("e879f9")
-const NOTE_COLOR := Color("b05cff")
-const PAT_COLORS: Array[Color] = [Color("a855f7"), Color("22d3ee"), Color("f59e0b"), Color("f43f5e")]
+const KEYS_COLOR := Color("22d3ee")  # = the Keys track
+const NOTE_COLOR := KEYS_COLOR
+const PAT_COLORS: Array[Color] = [Color("a855f7"), Color("22d3ee"), Color("f59e0b"), Color("f43f5e"),
+	Color("a3e635"), Color("e879f9"), Color("38bdf8"), Color("fb923c")]
+const PAD_KEYS := [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T]  # play the Beat Pad rows live
+const SCALE := [0, 2, 3, 5, 7, 8, 10]  # C minor, for chords
 const TOOL_TIPS := {
 	"draw": "Click or drag to paint hits. Right-click (or drag) erases. Click a track name to hear it.",
 	"vel": "VELOCITY: click or drag inside a step to set how hard it hits. Low = ghost note.",
 	"roll": "ROLL: click a step to cycle 1–4 hits inside it (hi-hat rolls). Right-click resets.",
 }
+const ROLL_TIPS := {
+	"melody": "Click = note · drag right = longer · click its start = delete · right-click = erase · ↑↓ transpose · lit rows = C minor",
+	"808": "Mono: a new 808 cuts the last · drag right = length · ↗ GLIDE (or Shift+click) = slide in · ↑↓ transpose",
+}
+const MIXER_TIP := "Meter in the red = clipping. Rappers hear it. REVERB = space, LO-CUT = less mud, PAN = left/right."
 
 var seq: Sequencer
 var game: GameState
@@ -40,8 +51,12 @@ var rack: LooprGrid
 var roll: LooprGrid
 var studio: StudioView
 var redo_btn: Button
+var vel_lane: LooprGrid
 var tool := "draw"
 var lane := "melody"  # piano roll lane: "melody" | "808"
+var roll_tool := "note"  # 808 lane: "note" | "glide"
+var chord := false
+var scale_lock := false
 
 var kit_opt: OptionButton
 var inst_opt: OptionButton
@@ -62,6 +77,22 @@ var _tool_btns := {}
 var _lane_btns := {}
 var _strips: Array = []  # [{bus, meter, key, fader, pan, verb, locut, mute, solo, db}]
 var _crash: Control
+var _edit_label: Label
+var _unique_btn: Button
+var _row_ui: Array = []  # [{mute, vol, pitch_label}] per Beat Pad row
+var _pads: Array[Button] = []
+var _hats_btn: Button
+var _chord_btn: Button
+var _lock_btn: Button
+var _roll_tool_btns := {}
+var _drive_box: HBoxContainer
+var _drive: HSlider
+var _roll_tip: Label  # the hint in the dock header (same label as tool_tip)
+var _roll_scroll: ScrollContainer
+var _drag_head := -1  # piano roll: the note being lengthened
+var _drag_semis: Array[int] = []
+var _del_on_release := false
+var _rng := RandomNumberGenerator.new()
 var _syncing := false
 var _paint_on := true
 var _paint_roll := 2
@@ -105,6 +136,7 @@ func setup(sequencer: Sequencer) -> void:
 	studio.setup(seq)
 	studio.open_editor.connect(_open_editor)
 	root.add_child(studio)
+	root.add_child(_build_edit_bar())
 
 	tabs = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -123,11 +155,16 @@ func setup(sequencer: Sequencer) -> void:
 		sc.add_child(page[1])
 		tabs.add_child(sc)
 	_build_crash_overlay()
+	tabs.tab_changed.connect(func(_t):
+		_update_edit_bar()
+		_update_hint())
 
 	seq.step_changed.connect(_on_step_changed)
 	seq.play_state_changed.connect(_on_play_state_changed)
 	seq.pattern_changed.connect(refresh_grid)
-	seq.pattern_selected.connect(func(_i): refresh_grid())
+	seq.pattern_selected.connect(func(_i):
+		refresh_grid()
+		_scroll_to_notes.call_deferred())
 	refresh_grid()
 
 
@@ -204,9 +241,11 @@ func _build_top_bar() -> Control:
 		refresh_grid())
 	bar.add_child(save_btn)
 
-	bar.add_child(_spacer())
-	var hint := _dim("[SPACE] play · [S] split · [CTRL+D] duplicate · [CTRL+Z/Y] undo/redo · [CTRL+S] save · [ESC] leave · clock ×¼")
+	var hint := _dim("[SPACE] play · [CTRL+S] save · [ESC] leave · clock ×¼")
 	hint.add_theme_font_size_override("font_size", 13)
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hint.clip_text = true
 	bar.add_child(hint)
 	return bar
 
@@ -249,6 +288,98 @@ func _build_pattern_bar() -> Control:
 	peak_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_child(peak_label)
 	return bar
+
+
+# ---------- Dock header: which clip you edit, linked copies, Make Unique ----------
+
+func _build_edit_bar() -> Control:
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 10)
+	_edit_label = Label.new()
+	_edit_label.add_theme_font_size_override("font_size", 15)
+	_edit_label.add_theme_color_override("font_color", TEXT)
+	_edit_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_child(_edit_label)
+	_unique_btn = _button("MAKE UNIQUE  [U]", PANEL_LIGHT)
+	_unique_btn.custom_minimum_size = Vector2(170, 32)
+	_unique_btn.tooltip_text = "Give this region its own copy of the clip: edits stop showing in the other copies."
+	_unique_btn.pressed.connect(func():
+		var rid := _unique_target()
+		if rid >= 0:
+			seq.make_unique(rid)
+			studio.open_region = rid
+		refresh_grid())
+	bar.add_child(_unique_btn)
+	tool_tip = _dim("")
+	tool_tip.add_theme_font_size_override("font_size", 13)
+	tool_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tool_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tool_tip.clip_text = true
+	tool_tip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_roll_tip = tool_tip
+	bar.add_child(tool_tip)
+	return bar
+
+
+func _update_hint() -> void:
+	if tool_tip == null or tabs == null:
+		return
+	match tabs.current_tab:
+		0:
+			tool_tip.text = TOOL_TIPS[tool] + "  ·  [Q W E R T] pads"
+		1:
+			tool_tip.text = ROLL_TIPS[lane]
+		_:
+			tool_tip.text = MIXER_TIP
+
+
+## The layer the dock edits right now: "beat" | "instrument" | "bass" ("" = mixer).
+func editing_layer() -> String:
+	match tabs.current_tab:
+		0:
+			return "beat"
+		1:
+			return "instrument" if lane == "melody" else "bass"
+	return ""
+
+
+## The region Make Unique acts on: the one you opened, else the selected one (same clip + layer), else -1.
+func _unique_target() -> int:
+	var layer := editing_layer()
+	if layer == "":
+		return -1
+	for rid in [studio.open_region] + studio.selected:
+		var r := seq.project.region(int(rid))
+		if r.is_empty() or int(r.pattern) != seq.current_pattern:
+			continue
+		if str(seq.project.track_of_region(int(rid)).type) == layer:
+			return int(rid)
+	return -1
+
+
+func _update_edit_bar() -> void:
+	if _edit_label == null:
+		return
+	var layer := editing_layer()
+	if layer == "":
+		_edit_label.text = "MIXER  ·  one strip per sound, the Beat track fader moves all drums"
+		_unique_btn.visible = false
+		return
+	var names := {"beat": "Beat", "instrument": "Keys", "bass": "808"}
+	var clip: String = Sequencer.PATTERN_NAMES[seq.current_pattern]
+	var n := seq.linked_count(layer, seq.current_pattern)
+	var where := "not on the timeline yet"
+	if n == 1:
+		where = "1 region"
+	elif n > 1:
+		where = "linked ×%d" % n
+	_edit_label.text = "EDITING  %s · clip %s  ·  %s" % [names[layer], clip, where]
+	_edit_label.tooltip_text = "Linked: this clip is on the timeline %d times, an edit shows in every copy." % n if n > 1 else ""
+	_edit_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_edit_label.add_theme_color_override("font_color", PAT_COLORS[seq.current_pattern].lightened(0.3) if n > 1 else TEXT)
+	_unique_btn.visible = n > 1
+	_unique_btn.disabled = _unique_target() < 0
+	_unique_btn.tooltip_text = "Give this region its own copy of the clip." if not _unique_btn.disabled else "Double-click the region you want to change on its own first."
 
 
 # ---------- Options (kits / instruments from the shop) ----------
@@ -383,11 +514,24 @@ func _build_channel_rack() -> Control:
 		if not _syncing:
 			seq.set_kit(kit_opt.get_item_metadata(i)))
 	tools.add_child(kit_opt)
+	tools.add_child(_gap(16))
+	_hats_btn = _button("🎲 RANDOM HATS", PANEL_LIGHT)
+	_hats_btn.custom_minimum_size = Vector2(160, 38)
+	_hats_btn.tooltip_text = "Easy only: a fresh hi-hat line to start from."
+	_hats_btn.pressed.connect(func():
+		_rng.randomize()
+		seq.random_hats(_rng))
+	tools.add_child(_hats_btn)
 	col.add_child(tools)
 
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	col.add_child(body)
+	body.add_child(_build_row_controls())
+
 	rack = LooprGrid.new()
-	rack.label_w = 150
-	rack.configure(Sequencer.TRACKS.size(), Sequencer.STEPS, Vector2(72, 46))
+	rack.label_w = 120
+	rack.configure(Sequencer.TRACKS.size(), Sequencer.STEPS, Vector2(62, 46))
 	rack.row_info = func(r: int) -> Dictionary:
 		return {"name": Sequencer.TRACKS[r], "color": TRACK_COLORS[r], "base": PANEL_LIGHT}
 	rack.cell_info = _rack_cell
@@ -396,12 +540,105 @@ func _build_channel_rack() -> Control:
 	rack.cell_pressed.connect(_on_rack_pressed)
 	rack.cell_dragged.connect(_on_rack_dragged)
 	rack.label_pressed.connect(func(r: int): seq.preview(r))
-	col.add_child(rack)
+	body.add_child(rack)
 
-	tool_tip = _dim(TOOL_TIPS.draw)
-	col.add_child(tool_tip)
 	set_tool("draw")
 	return wrap
+
+
+## Per row (in this clip): a pad you can hit (Q W E R T), mute, volume and pitch ±12.
+func _build_row_controls() -> Control:
+	var colw := VBoxContainer.new()
+	colw.add_theme_constant_override("separation", 3)
+	var head := Label.new()
+	head.text = "PAD   M      VOL         PITCH"
+	head.add_theme_font_size_override("font_size", 12)
+	head.add_theme_color_override("font_color", TEXT_DIM)
+	head.custom_minimum_size.y = 17
+	colw.add_child(head)
+	for r in Sequencer.TRACKS.size():
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row.custom_minimum_size.y = 46
+		var pad := _button(OS.get_keycode_string(PAD_KEYS[r]), TRACK_COLORS[r].darkened(0.45))
+		pad.custom_minimum_size = Vector2(46, 46)
+		pad.tooltip_text = "Hit %s (key %s). While playing it records on the nearest step." % [Sequencer.TRACKS[r], OS.get_keycode_string(PAD_KEYS[r])]
+		pad.pressed.connect(play_pad.bind(r))
+		row.add_child(pad)
+		_pads.append(pad)
+		var m := _button("M", PANEL_LIGHT)
+		m.toggle_mode = true
+		m.custom_minimum_size = Vector2(40, 46)
+		m.tooltip_text = "Mute %s in this clip" % Sequencer.TRACKS[r]
+		m.toggled.connect(func(on: bool):
+			if not _syncing:
+				seq.checkpoint()
+				seq.set_row(r, "row_mute", on))
+		row.add_child(m)
+		var v := HSlider.new()
+		v.min_value = 0.0
+		v.max_value = 1.5
+		v.step = 0.05
+		v.custom_minimum_size = Vector2(80, 46)
+		v.focus_mode = Control.FOCUS_NONE
+		v.tooltip_text = "%s volume in this clip" % Sequencer.TRACKS[r]
+		v.drag_started.connect(func(): seq.checkpoint())
+		v.value_changed.connect(func(x: float):
+			if not _syncing:
+				seq.set_row(r, "row_vol", x))
+		row.add_child(v)
+		var minus := _button("−", PANEL_LIGHT)
+		minus.custom_minimum_size = Vector2(28, 46)
+		minus.pressed.connect(_nudge_pitch.bind(r, -1))
+		row.add_child(minus)
+		var pl := Label.new()
+		pl.custom_minimum_size = Vector2(38, 46)
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		pl.add_theme_font_size_override("font_size", 14)
+		pl.add_theme_color_override("font_color", TEXT)
+		row.add_child(pl)
+		var plus := _button("+", PANEL_LIGHT)
+		plus.custom_minimum_size = Vector2(28, 46)
+		plus.pressed.connect(_nudge_pitch.bind(r, 1))
+		row.add_child(plus)
+		colw.add_child(row)
+		_row_ui.append({"mute": m, "vol": v, "pitch": pl})
+	return colw
+
+
+func _nudge_pitch(r: int, d: int) -> void:
+	var p := clampi(int(seq.row(r, "row_pitch")) + d, -12, 12)
+	if p == int(seq.row(r, "row_pitch")):
+		return
+	seq.checkpoint()
+	seq.set_row(r, "row_pitch", p)
+	seq.preview(r, p)
+
+
+## A pad hit (button or Q W E R T): you hear it, and while the clip plays it lands on the nearest step.
+func play_pad(r: int) -> void:
+	seq.preview(r, int(seq.row(r, "row_pitch")))
+	var st := seq.live_step()
+	if st >= 0 and not seq.pattern[r][st]:
+		seq.checkpoint()
+		seq.set_step(r, st, true)
+	if r < _pads.size():
+		var pad := _pads[r]
+		pad.modulate = Color(2.0, 2.0, 2.0)
+		create_tween().tween_property(pad, "modulate", Color.WHITE, 0.18)
+
+
+func _sync_rows() -> void:
+	_syncing = true
+	for r in _row_ui.size():
+		var u: Dictionary = _row_ui[r]
+		(u.mute as Button).set_pressed_no_signal(bool(seq.row(r, "row_mute")))
+		(u.mute as Button).add_theme_stylebox_override("normal", _box(BAD.darkened(0.3) if seq.row(r, "row_mute") else PANEL_LIGHT, 8))
+		(u.vol as HSlider).set_value_no_signal(float(seq.row(r, "row_vol")))
+		var p := int(seq.row(r, "row_pitch"))
+		(u.pitch as Label).text = ("+%d" % p) if p > 0 else str(p)
+	_syncing = false
 
 
 func set_tool(t: String) -> void:
@@ -409,8 +646,7 @@ func set_tool(t: String) -> void:
 	for k in _tool_btns.keys():
 		var b: Button = _tool_btns[k]
 		b.add_theme_stylebox_override("normal", _box(ACCENT if k == t else PANEL_LIGHT, 8))
-	if tool_tip:
-		tool_tip.text = TOOL_TIPS[t]
+	_update_hint()
 	if rack:
 		rack.queue_redraw()
 
@@ -420,9 +656,10 @@ func _rack_cell(r: int, c: int) -> Dictionary:
 	var vel: float = seq.velocity[r][c]
 	var rl: int = seq.rolls[r][c]
 	var show_vel := tool == "vel" or absf(vel - Sequencer.DEFAULT_VEL) > 0.01
+	var col := TRACK_COLORS[r] if not seq.row(r, "row_mute") else TRACK_COLORS[r].darkened(0.6)
 	return {
 		"on": on,
-		"color": TRACK_COLORS[r],
+		"color": col,
 		"base": STEP_OFF_A if (c / 4) % 2 == 0 else STEP_OFF_B,
 		"fill": vel if show_vel else 1.0,
 		"text": ("×%d" % rl) if on and rl > 1 else "",
@@ -484,28 +721,64 @@ func _build_piano_roll() -> Control:
 		tools.add_child(b)
 		_lane_btns[l[0]] = b
 	tools.add_child(_gap(12))
-	tools.add_child(_dim("INSTRUMENT"))
+	# melody tools
 	inst_opt = _option()
+	inst_opt.tooltip_text = "Instrument"
 	inst_opt.item_selected.connect(func(i: int):
 		if not _syncing:
 			seq.set_instrument(inst_opt.get_item_metadata(i))
-			seq.preview_note(0))
+			seq.preview_note(12))
 	tools.add_child(inst_opt)
-	glide_btn = _button("808 GLIDE: OFF", PANEL_LIGHT)
-	glide_btn.custom_minimum_size = Vector2(160, 38)
-	glide_btn.tooltip_text = "Slide the 808 from one note to the next (drill / rage)."
+	_chord_btn = _button("CHORD: OFF", PANEL_LIGHT)
+	_chord_btn.custom_minimum_size = Vector2(130, 38)
+	_chord_btn.tooltip_text = "Click a root note: a full C minor chord (root, third, fifth) lands at once."
+	_chord_btn.pressed.connect(func():
+		chord = not chord
+		refresh_grid())
+	tools.add_child(_chord_btn)
+	_lock_btn = _button("SCALE LOCK: OFF", PANEL_LIGHT)
+	_lock_btn.custom_minimum_size = Vector2(170, 38)
+	_lock_btn.tooltip_text = "Easy only: notes outside C minor can't be placed."
+	_lock_btn.pressed.connect(func():
+		scale_lock = not scale_lock
+		refresh_grid())
+	tools.add_child(_lock_btn)
+	# 808 tools
+	for t in [["note", "✎ NOTE"], ["glide", "↗ GLIDE"]]:
+		var b := _button(t[1], PANEL_LIGHT)
+		b.custom_minimum_size = Vector2(110, 38)
+		b.pressed.connect(func():
+			roll_tool = t[0]
+			refresh_grid())
+		tools.add_child(b)
+		_roll_tool_btns[t[0]] = b
+	glide_btn = _button("GLIDE ALL: OFF", PANEL_LIGHT)
+	glide_btn.custom_minimum_size = Vector2(150, 38)
+	glide_btn.tooltip_text = "Slide every 808 into the next note (drill / rage)."
 	glide_btn.pressed.connect(func():
 		seq.checkpoint()
 		seq.set_glide(not seq.glide))
 	tools.add_child(glide_btn)
+	_drive_box = HBoxContainer.new()
+	_drive_box.add_theme_constant_override("separation", 6)
+	_drive_box.add_child(_dim("DRIVE"))
+	_drive = HSlider.new()
+	_drive.min_value = 0.0
+	_drive.max_value = 0.9
+	_drive.step = 0.05
+	_drive.custom_minimum_size = Vector2(120, 38)
+	_drive.focus_mode = Control.FOCUS_NONE
+	_drive.tooltip_text = "808 distortion (on the 808 track): grit that cuts through on phone speakers."
+	_drive.drag_started.connect(func(): seq.checkpoint())
+	_drive.value_changed.connect(func(v: float):
+		if not _syncing:
+			seq.set_track_mix(int(seq.project.track_of_type("bass").id), "drive", v))
+	_drive_box.add_child(_drive)
+	tools.add_child(_drive_box)
 	var clr := _button("CLEAR LANE", PANEL_LIGHT)
 	clr.custom_minimum_size = Vector2(120, 38)
 	clr.pressed.connect(_clear_lane)
 	tools.add_child(clr)
-	tools.add_child(_gap(8))
-	var tip := _dim("Highlighted rows = C minor (sad / dark). Drag to paint, right-click erases.")
-	tip.add_theme_font_size_override("font_size", 13)
-	tools.add_child(tip)
 	col.add_child(tools)
 
 	roll = LooprGrid.new()
@@ -513,15 +786,34 @@ func _build_piano_roll() -> Control:
 	roll.header_h = 16
 	roll.radius = 4
 	roll.gap = 2
-	roll.configure(Sequencer.NOTE_RANGE, Sequencer.STEPS, Vector2(76, 26))
 	roll.row_info = _roll_row
 	roll.cell_info = _roll_cell
 	roll.header_text = func(c: int) -> String: return str(c + 1) if c % 4 == 0 else ""
 	roll.stroke_started.connect(func(_r, _c, _b): seq.checkpoint())
 	roll.cell_pressed.connect(_on_roll_pressed)
 	roll.cell_dragged.connect(_on_roll_dragged)
-	roll.label_pressed.connect(func(r: int): _preview_lane(Sequencer.NOTE_RANGE - 1 - r))
-	col.add_child(roll)
+	roll.stroke_ended.connect(_on_roll_released)
+	roll.label_pressed.connect(func(r: int): _preview_lane(_row_note(r)))
+	_roll_scroll = ScrollContainer.new()
+	_roll_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_roll_scroll.custom_minimum_size.y = 196
+	_roll_scroll.add_child(roll)
+	col.add_child(_roll_scroll)
+
+	# velocity lane: bars per step, drag them up/down
+	vel_lane = LooprGrid.new()
+	vel_lane.label_w = 80
+	vel_lane.header_h = 0
+	vel_lane.radius = 3
+	vel_lane.gap = 2
+	vel_lane.configure(1, Sequencer.STEPS, Vector2(76, 42))
+	vel_lane.row_info = func(_r: int) -> Dictionary: return {"name": "VEL", "color": TEXT_DIM, "base": PANEL_LIGHT}
+	vel_lane.cell_info = _vel_cell
+	vel_lane.stroke_started.connect(func(_r, _c, _b): seq.checkpoint())
+	vel_lane.cell_pressed.connect(_on_vel)
+	vel_lane.cell_dragged.connect(_on_vel)
+	col.add_child(vel_lane)
+
 	set_lane("melody")
 	return wrap
 
@@ -531,38 +823,116 @@ func set_lane(l: String) -> void:
 	for k in _lane_btns.keys():
 		var b: Button = _lane_btns[k]
 		b.add_theme_stylebox_override("normal", _box(ACCENT if k == l else PANEL_LIGHT, 8))
-	inst_opt.disabled = l != "melody"
-	glide_btn.disabled = l != "808"
-	if roll:
-		roll.queue_redraw()
+	var mel := l == "melody"
+	inst_opt.visible = mel
+	_chord_btn.visible = mel
+	_lock_btn.visible = mel
+	for k in _roll_tool_btns.keys():
+		(_roll_tool_btns[k] as Button).visible = not mel
+	glide_btn.visible = not mel
+	_drive_box.visible = not mel
+	_update_hint()
+	roll.configure(Sequencer.ROLL_ROWS if mel else Sequencer.NOTE_RANGE, Sequencer.STEPS, Vector2(76, 22))
+	_scroll_to_notes.call_deferred()
+	_update_edit_bar()
+	roll.queue_redraw()
+	vel_lane.queue_redraw()
+
+
+## Scroll the roll so the clip's notes are in view (middle of the range when it's empty).
+func _scroll_to_notes() -> void:
+	if _roll_scroll == null:
+		return
+	await get_tree().process_frame  # the scroll range follows the new row count one frame later
+	var lo := 99
+	var hi := -1
+	for st in Sequencer.STEPS:
+		if lane == "melody":
+			for n in seq.melody[st]:
+				lo = mini(lo, int(n))
+				hi = maxi(hi, int(n))
+		elif seq.pattern[Sequencer.BASS][st]:
+			lo = mini(lo, int(seq.bass[st]))
+			hi = maxi(hi, int(seq.bass[st]))
+	var mid := (lo + hi) * 0.5 if hi >= 0 else (12.0 if lane == "melody" else 6.0)
+	var rows := Sequencer.ROLL_ROWS if lane == "melody" else Sequencer.NOTE_RANGE
+	var y := roll.header_h + (rows - 1 - mid + 0.5) * (roll.cell.y + roll.gap)
+	_roll_scroll.scroll_vertical = int(maxf(y - _roll_scroll.size.y * 0.5, 0.0))
+
+
+## Pitch of a piano roll row: melody = two octaves (0..24), 808 = one octave (0..12).
+func _row_note(r: int) -> int:
+	return (Sequencer.ROLL_ROWS if lane == "melody" else Sequencer.NOTE_RANGE) - 1 - r
+
+
+func _in_scale(n: int) -> bool:
+	return posmod(n, 12) in Sequencer.MINOR
 
 
 func _roll_row(r: int) -> Dictionary:
-	var n := Sequencer.NOTE_RANGE - 1 - r
-	var in_scale: bool = n in Sequencer.MINOR
-	var black: bool = str(Sequencer.NOTE_NAMES[n]).ends_with("#")
-	var octave := (5 if n == 12 else 4) if lane == "melody" else (2 if n == 12 else 1)
+	var n := _row_note(r)
+	var black: bool = str(Sequencer.NOTE_NAMES[n % 12]).ends_with("#")
+	var octave := (4 + n / 12) if lane == "melody" else (2 if n == 12 else 1)
 	return {
-		"name": "%s%d" % [Sequencer.NOTE_NAMES[n], octave],
-		"color": TEXT,
-		"base": Color("3a2f5c") if in_scale else (Color("14111f") if black else PANEL_LIGHT),
+		"name": "%s%d" % [Sequencer.NOTE_NAMES[n % 12], octave],
+		"color": TEXT if _in_scale(n) or not scale_lock else TEXT_DIM,
+		"base": Color("3a2f5c") if _in_scale(n) else (Color("14111f") if black else PANEL_LIGHT),
 	}
 
 
 func _roll_cell(r: int, c: int) -> Dictionary:
-	var n := Sequencer.NOTE_RANGE - 1 - r
-	var in_scale: bool = n in Sequencer.MINOR
-	var black: bool = str(Sequencer.NOTE_NAMES[n]).ends_with("#")
-	var base := Color("2b2346") if in_scale else (Color("15121f") if black else Color("1f1a30"))
+	var n := _row_note(r)
+	var black: bool = str(Sequencer.NOTE_NAMES[n % 12]).ends_with("#")
+	var base := Color("2b2346") if _in_scale(n) else (Color("15121f") if black else Color("1f1a30"))
 	if (c / 4) % 2 == 1:
 		base = base.darkened(0.15)
-	var on := seq.has_note(c, n) if lane == "melody" else seq.has_bass(c, n)
-	var ghost := lane == "808" and seq.has_note(c, n)  # melody shown faintly behind the 808 lane
-	return {
-		"on": on or ghost,
-		"color": (NOTE_COLOR if lane == "melody" else TRACK_COLORS[Sequencer.BASS]) if on else Color(NOTE_COLOR, 0.25),
-		"base": base,
-	}
+	if lane == "melody":
+		var head := seq.note_at(c, n)
+		if head < 0:
+			return {"on": false, "base": base}
+		var v := seq.note_vel(head, n)
+		var col := NOTE_COLOR.lerp(Color.WHITE, 0.25 * (v - Sequencer.DEFAULT_VEL) / 0.2) if v > Sequencer.DEFAULT_VEL else NOTE_COLOR.darkened(0.5 * (1.0 - v / Sequencer.DEFAULT_VEL))
+		var tail := col.darkened(0.3)  # opaque, so the bridges between steps don't show seams
+		return {
+			"on": true, "base": base, "color": col if head == c else tail,
+			"join": head + seq.note_len(head, n) - 1 > c, "join_color": tail,
+		}
+	var bh := seq.bass_at(c, n)
+	if bh >= 0:
+		var bc := TRACK_COLORS[Sequencer.BASS]  # the 808 track colour
+		var blen := int(seq.patterns[seq.current_pattern].bass_len[bh])
+		return {
+			"on": true, "base": base, "color": bc if bh == c else bc.darkened(0.3),
+			"join": blen > 0 and bh + blen - 1 > c, "join_color": bc.darkened(0.3),
+			"text": "↗" if bh == c and seq.patterns[seq.current_pattern].bass_glide[bh] else "",
+		}
+	var ghost := seq.has_note(c, n)  # the melody shows faintly behind the 808 lane
+	return {"on": ghost, "base": base, "color": Color(NOTE_COLOR, 0.25)}
+
+
+func _vel_cell(_r: int, c: int) -> Dictionary:
+	var base := STEP_OFF_A if (c / 4) % 2 == 0 else STEP_OFF_B
+	if lane == "melody":
+		var heads: Array = seq.melody[c]
+		if heads.is_empty():
+			return {"on": false, "base": base}
+		var v := 0.0
+		for n in heads:
+			v = maxf(v, seq.note_vel(c, int(n)))
+		return {"on": true, "base": base, "color": NOTE_COLOR, "fill": v}
+	if not seq.pattern[Sequencer.BASS][c]:
+		return {"on": false, "base": base}
+	return {"on": true, "base": base, "color": TRACK_COLORS[Sequencer.BASS], "fill": float(seq.velocity[Sequencer.BASS][c])}
+
+
+func _on_vel(_r: int, c: int, _button: int, frac: Vector2) -> void:
+	var v := clampf(1.0 - frac.y, 0.1, 1.0)
+	if lane == "melody":
+		for n in seq.melody[c]:
+			seq.set_note_vel(c, int(n), v)
+	elif seq.pattern[Sequencer.BASS][c]:
+		seq.set_velocity(Sequencer.BASS, c, v)
+	roll.queue_redraw()
 
 
 func _preview_lane(n: int) -> void:
@@ -572,44 +942,133 @@ func _preview_lane(n: int) -> void:
 		seq.preview_bass(n)
 
 
-func _on_roll_pressed(r: int, c: int, button: int, _frac: Vector2) -> void:
-	var n := Sequencer.NOTE_RANGE - 1 - r
-	if lane == "melody":
-		_paint_on = button == MOUSE_BUTTON_LEFT and not seq.has_note(c, n)
-		seq.set_note(c, n, _paint_on)
+## Root + the next two notes of C minor (a triad that fits the key), or a plain minor triad off the key.
+func _chord_notes(n: int) -> Array[int]:
+	var out: Array[int] = [n]
+	var pc := posmod(n, 12)
+	var i := SCALE.find(pc)
+	if i < 0:
+		out.append_array([n + 3, n + 7])
 	else:
-		_paint_on = button == MOUSE_BUTTON_LEFT and not seq.has_bass(c, n)
-		if _paint_on or seq.has_bass(c, n):
-			seq.set_bass(c, n, _paint_on)
-	if _paint_on and not seq.playing:
-		_preview_lane(n)
+		for k in [2, 4]:
+			var j: int = i + k
+			out.append(n - pc + SCALE[j % SCALE.size()] + 12 * (j / SCALE.size()))
+	var fit: Array[int] = []
+	for x in out:
+		if x < Sequencer.ROLL_ROWS:
+			fit.append(x)
+	return fit
+
+
+func _on_roll_pressed(r: int, c: int, button: int, _frac: Vector2) -> void:
+	var n := _row_note(r)
+	_drag_head = -1
+	_drag_semis.clear()
+	_del_on_release = false
+	_paint_on = button == MOUSE_BUTTON_LEFT
+	if not _paint_on:
+		_erase_at(c, n)
+		return
+	if lane == "808" and (roll_tool == "glide" or Input.is_key_pressed(KEY_SHIFT)):
+		var gh := seq.bass_at(c, n)
+		if gh >= 0:
+			seq.set_bass_glide(gh, not seq.patterns[seq.current_pattern].bass_glide[gh])
+		return
+	var head := seq.note_at(c, n) if lane == "melody" else seq.bass_at(c, n)
+	if head >= 0:
+		# grab an existing note: drag = change its length, a plain click on its start = delete it
+		_drag_head = head
+		_drag_semis.assign([n])
+		_del_on_release = head == c
+		return
+	if lane == "melody":
+		var notes: Array[int] = [n]
+		if chord:
+			notes = _chord_notes(n)
+		if scale_lock and _easy() and not _in_scale(n):
+			_roll_tip.text = "SCALE LOCK: %s isn't in C minor. Pick a lit row." % Sequencer.NOTE_NAMES[n % 12]
+			return
+		for x in notes:
+			seq.set_note(c, x, true)
+		_drag_semis.assign(notes)
+		if not seq.playing:
+			for x in notes:
+				seq.preview_note(x)
+	else:
+		seq.set_bass(c, n, true)
+		_drag_semis.assign([n])
+		if not seq.playing:
+			seq.preview_bass(n)
+	_drag_head = c
 
 
 func _on_roll_dragged(r: int, c: int, _button: int, _frac: Vector2) -> void:
 	if not roll.is_new_cell(r, c):
 		return
-	var n := Sequencer.NOTE_RANGE - 1 - r
+	if not _paint_on:
+		_erase_at(c, _row_note(r))
+		return
+	if _drag_head < 0:
+		return
+	_del_on_release = false
+	var l := maxi(c - _drag_head + 1, 1)
 	if lane == "melody":
-		if seq.has_note(c, n) != _paint_on:
-			seq.set_note(c, n, _paint_on)
-			if _paint_on and not seq.playing:
-				seq.preview_note(n)
+		for x in _drag_semis:
+			seq.set_note_len(_drag_head, x, l)
 	else:
-		if _paint_on and not seq.has_bass(c, n):
-			seq.set_bass(c, n, true)
-		elif not _paint_on and seq.has_bass(c, n):
-			seq.set_bass(c, n, false)
+		seq.set_bass_len(_drag_head, l)
+
+
+func _on_roll_released(_r: int, _c: int, _button: int) -> void:
+	if _del_on_release and _drag_head >= 0:
+		for x in _drag_semis:
+			if lane == "melody":
+				seq.set_note(_drag_head, x, false)
+			else:
+				seq.set_bass(_drag_head, x, false)
+	_del_on_release = false
+	_drag_head = -1
+
+
+func _erase_at(c: int, n: int) -> void:
+	if lane == "melody":
+		var h := seq.note_at(c, n)
+		if h >= 0:
+			seq.set_note(h, n, false)
+	else:
+		var bh := seq.bass_at(c, n)
+		if bh >= 0:
+			seq.set_bass(bh, n, false)
+
+
+func _easy() -> bool:
+	return session == null or session.easy_mode
 
 
 func _clear_lane() -> void:
 	seq.checkpoint()
 	for st in Sequencer.STEPS:
 		if lane == "melody":
-			for n in Sequencer.NOTE_RANGE:
-				if seq.has_note(st, n):
-					seq.set_note(st, n, false)
+			for n in (seq.melody[st] as Array).duplicate():
+				seq.set_note(st, int(n), false)
 		elif seq.pattern[Sequencer.BASS][st]:
 			seq.set_bass(st, seq.bass[st], false)
+
+
+## Keys while LOOPR is open (main forwards them before the Studio View): pads and transpose.
+func handle_key(ev: InputEventKey) -> bool:
+	if ev.ctrl_pressed or ev.alt_pressed or ev.meta_pressed:
+		return false
+	var pad := PAD_KEYS.find(ev.physical_keycode)
+	if pad >= 0:
+		play_pad(pad)
+		return true
+	if tabs.current_tab == 1 and ev.physical_keycode in [KEY_UP, KEY_DOWN]:
+		var semis := (12 if ev.shift_pressed else 1) * (1 if ev.physical_keycode == KEY_UP else -1)
+		if not seq.transpose(lane, semis):
+			_roll_tip.text = "Can't go further: a note would leave the roll."
+		return true
+	return false
 
 
 ## Double-click on a region (or Enter): its pattern opens in the right dock editor.
@@ -623,6 +1082,7 @@ func _open_editor(type: String) -> void:
 		"bass":
 			tabs.current_tab = 1
 			set_lane("808")
+	_scroll_to_notes.call_deferred()
 	refresh_grid()
 
 
@@ -640,9 +1100,6 @@ func _build_mixer() -> Control:
 		row.add_child(_channel_strip(Sequencer.TRACKS[t], seq.bus_index(t), TRACK_COLORS[t], Sequencer.TRACKS[t]))
 	row.add_child(_channel_strip("Keys", AudioServer.get_bus_index("Keys"), KEYS_COLOR, "Keys"))
 	row.add_child(_channel_strip("MASTER", 0, ACCENT, ""))
-	var tip := _dim("Meter in the red = clipping. Rappers hear it. REVERB = space, LO-CUT = less mud on hats/keys, PAN = left/right.")
-	tip.add_theme_font_size_override("font_size", 13)
-	col.add_child(tip)
 	return wrap
 
 
@@ -818,8 +1275,25 @@ func refresh_grid() -> void:
 		b.add_theme_color_override("font_color", TEXT if sel else PAT_COLORS[i])
 	mode_btn.text = "SONG" if seq.song_mode else "LOOP"
 	mode_btn.add_theme_stylebox_override("normal", _box(Color("0e7490") if seq.song_mode else PANEL_LIGHT, 8))
-	glide_btn.text = "808 GLIDE: ON" if seq.glide else "808 GLIDE: OFF"
+	glide_btn.text = "GLIDE ALL: ON" if seq.glide else "GLIDE ALL: OFF"
 	glide_btn.add_theme_stylebox_override("normal", _box(TRACK_COLORS[Sequencer.BASS].darkened(0.3) if seq.glide else PANEL_LIGHT, 8))
+	vel_lane.queue_redraw()
+	_chord_btn.text = "CHORD: ON" if chord else "CHORD: OFF"
+	_chord_btn.add_theme_stylebox_override("normal", _box(ACCENT if chord else PANEL_LIGHT, 8))
+	var easy := _easy()
+	if not easy:
+		scale_lock = false
+	_lock_btn.disabled = not easy
+	_lock_btn.text = "SCALE LOCK: ON" if scale_lock else ("SCALE LOCK: OFF" if easy else "SCALE LOCK (Easy)")
+	_lock_btn.add_theme_stylebox_override("normal", _box(ACCENT if scale_lock else PANEL_LIGHT, 8))
+	_hats_btn.visible = easy
+	for k in _roll_tool_btns.keys():
+		(_roll_tool_btns[k] as Button).add_theme_stylebox_override("normal", _box(ACCENT if k == roll_tool else PANEL_LIGHT, 8))
+	_syncing = true
+	_drive.set_value_no_signal(float(seq.project.track_of_type("bass").get("drive", 0.0)))
+	_syncing = false
+	_sync_rows()
+	_update_edit_bar()
 	undo_btn.disabled = not seq.can_undo()
 	redo_btn.disabled = not seq.can_redo()
 	var a := seq.arrangement()
@@ -838,6 +1312,7 @@ func _on_step_changed(step: int) -> void:
 	var here := step >= 0 and seq.playing_pattern() == seq.current_pattern
 	rack.set_playhead(step if here else -1)
 	roll.set_playhead(step if here else -1)
+	vel_lane.set_playhead(step if here else -1)
 
 
 func _on_play_state_changed(is_playing: bool) -> void:

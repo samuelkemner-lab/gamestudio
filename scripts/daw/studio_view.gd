@@ -23,10 +23,9 @@ const LANE_B := Color("1a1724")
 const TEXT := Color("e9e4ff")
 const DIM := Color("8f86b3")
 const CYCLE := Color("ff3d7f")
-const PATTERN_NAMES := ["A", "B", "C", "D"]
-
 var seq: Sequencer
 var selected: Array = []  # region ids
+var open_region := -1  # the region whose clip is open in the dock (Make Unique acts on it)
 var px_per_tick := 0.5
 var scroll_tick := 0.0
 var _drag := {}
@@ -326,7 +325,7 @@ func _draw_region(i: int, t: Dictionary, r: Dictionary, alpha: float, rect := Re
 	title.corner_radius_top_right = 6
 	draw_style_box(title, Rect2(rect.position, Vector2(rect.size.x, TITLE_H)))
 	var font := get_theme_default_font()
-	var label := "%s %s" % [str(t.name), PATTERN_NAMES[int(r.pattern)]]
+	var label := "%s %s" % [str(t.name), Sequencer.PATTERN_NAMES[int(r.pattern)]]
 	var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	if rect.size.x > lw + 14:
 		draw_rect(Rect2(rect.position + Vector2(4, 3), Vector2(lw + 10, TITLE_H - 6)), Color(0, 0, 0, 0.35))
@@ -575,6 +574,7 @@ func _open(rid: int) -> void:
 	var r := project().region(rid)
 	if r.is_empty():
 		return
+	open_region = rid
 	seq.select_pattern(int(r.pattern))
 	open_editor.emit(str(project().track_of_region(rid).type))
 
@@ -592,13 +592,16 @@ func _context(pos: Vector2) -> void:
 		_menu.add_item("Duplicate    Ctrl+D", 2)
 		_menu.add_item("Split at playhead    S", 3)
 		_menu.add_item(("Unmute" if r.get("muted", false) else "Mute") + " region    M", 4)
+		var t := project().track_of_region(int(h.id))
+		if seq.linked_count(str(t.type), int(r.pattern)) > 1:
+			_menu.add_item("Make Unique    U", 6)
 		_menu.add_separator()
 		_menu.add_item("Delete    Del", 5)
 	elif h.kind == "lane":
 		_menu_track = int(project().tracks[h.track_index].id)
 		_menu_tick = maxi(_snap_floor(int(h.tick)), 0)
-		for i in 4:
-			_menu.add_item("Add region: pattern %s" % PATTERN_NAMES[i], 10 + i)
+		for i in Sequencer.PATTERNS:
+			_menu.add_item("Add region: clip %s" % Sequencer.PATTERN_NAMES[i], 10 + i)
 	elif h.kind == "ruler":
 		for s in ["bar", "beat", "step", "off"]:
 			_menu.add_item("Snap: %s" % s.capitalize(), 20 + ["bar", "beat", "step", "off"].find(s))
@@ -617,9 +620,9 @@ func _on_menu(id: int) -> void:
 		1:
 			if not selected.is_empty():
 				_open(int(selected[0]))
-		2, 3, 4, 5:
-			action({2: "duplicate", 3: "split", 4: "mute", 5: "delete"}[id])
-		10, 11, 12, 13:
+		2, 3, 4, 5, 6:
+			action({2: "duplicate", 3: "split", 4: "mute", 5: "delete", 6: "unique"}[id])
+		10, 11, 12, 13, 14, 15, 16, 17:
 			var tid := _menu_track
 			var tick := _menu_tick
 			var rid = seq.edit(func(): return p.add_region(tid, tick, DawProject.TPB, id - 10))
@@ -673,6 +676,14 @@ func action(what: String) -> bool:
 		"cycle":
 			seq.edit(func(): p.cycle.on = not p.cycle.on)
 			done = true
+		"unique":
+			if ids.is_empty() and open_region >= 0:
+				ids = [open_region]
+			for rid in ids:
+				if seq.make_unique(int(rid)) >= 0:
+					done = true
+					if int(rid) != open_region:
+						_open(int(rid))
 		"open":
 			if not ids.is_empty():
 				_open(int(ids[0]))
@@ -707,6 +718,8 @@ func handle_key(ev: InputEventKey) -> bool:
 			return action("open")
 		KEY_C:
 			return action("cycle")
+		KEY_U:
+			return action("unique")
 		KEY_Z:
 			return action("zoom")
 	return false

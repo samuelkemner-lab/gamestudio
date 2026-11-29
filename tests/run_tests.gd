@@ -116,7 +116,7 @@ func _run() -> void:
 	check(not seq.pattern[2][5] and seq.rolls[2][5] == 1, "right-click erases")
 	main.loopr.set_lane("808")
 	main.loopr.roll.cell_pressed.emit(Sequencer.NOTE_RANGE - 1 - 3, 6, MOUSE_BUTTON_LEFT, Vector2.ZERO)
-	check(seq.has_bass(6, 3) and seq.pattern[Sequencer.BASS][6], "808 lane places a pitched 808")
+	check(seq.bass_at(6, 3) == 6 and seq.pattern[Sequencer.BASS][6], "808 lane places a pitched 808")
 	main.loopr.set_lane("melody")
 	var sv: StudioView = main.loopr.studio
 	sv.size = Vector2(1500, 330)
@@ -1330,6 +1330,9 @@ func _run() -> void:
 	# ---------- LOOPR 3 · F1: timeline model, migration, edits, undo/redo ----------
 	_test_daw_f1(main.sequencer)
 
+	# ---------- LOOPR 3 · F2: dock editors, linked vs unique clips ----------
+	_test_daw_f2(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -1376,6 +1379,167 @@ func _arrange(seq: Sequencer, bars: Array) -> void:
 			if int(bars[b]) >= 0:
 				seq.project.add_region(int(beat.id), b * DawProject.TPB, DawProject.TPB, int(bars[b]))
 		return true)
+
+
+func _test_daw_f2(main: Node) -> void:
+	var seq: Sequencer = main.sequencer
+	var ui: LooprUI = main.loopr
+	var sv: StudioView = ui.studio
+	const TPB := DawProject.TPB
+	const TPS := DawProject.TPS
+	var key := func(code: Key, shift := false) -> void:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = code
+		ev.shift_pressed = shift
+		ev.pressed = true
+		main._input(ev)
+	main.open_loopr()
+	seq.stop()
+	seq.song_mode = true
+	# older saves get the F2 clip fields; the old global swing becomes every clip's swing
+	var old_pats: Array = []
+	for i in 4:
+		var d: Dictionary = seq._empty_pattern()
+		for k in ["swing", "row_mute", "row_vol", "row_pitch", "note_len", "note_vel", "bass_len", "bass_glide"]:
+			d.erase(k)
+		old_pats.append(d)
+	seq.restore({"patterns": old_pats, "current": 0, "playlist": [], "bpm": 140.0, "swing": 0.3, "glide": false})
+	check(seq.patterns.size() == Sequencer.PATTERNS and absf(float(seq.patterns[2].swing) - 0.3) < 0.001 and seq.patterns[1].row_vol.size() == 5,
+		"old save: 8 clip slots, old swing on every clip, row settings added")
+	# linked: the same clip twice on the Beat track
+	seq.select_pattern(0)
+	seq.clear()
+	var beat_id := int(seq.project.track_of_type("beat").id)
+	var r1 := int(seq.edit(func(): return seq.project.add_region(beat_id, 0, TPB, 0)))
+	var r2 := int(seq.edit(func(): return seq.project.add_region(beat_id, 2 * TPB, TPB, 0)))
+	seq.set_step(0, 3, true)
+	var beat := seq.project.track_of_type("beat")
+	var s1 := seq.project.source_at(beat, 3 * TPS)
+	var s2 := seq.project.source_at(beat, 2 * TPB + 3 * TPS)
+	check(seq.linked_count("beat", 0) == 2 and seq.patterns[int(s1.pattern)].pattern[0][3] and seq.patterns[int(s2.pattern)].pattern[0][3],
+		"linked clip: a kick added once plays in both copies")
+	sv._open(r2)
+	ui.tabs.current_tab = 0
+	ui.refresh_grid()
+	check(ui._unique_btn.visible and not ui._unique_btn.disabled and ui._edit_label.text.contains("linked ×2"), "dock header: 'linked ×2' + MAKE UNIQUE")
+	ui._unique_btn.pressed.emit()
+	var p2 := int(seq.project.region(r2).pattern)
+	check(p2 != 0 and seq.current_pattern == p2 and seq.pattern[0][3], "Make Unique: region 2 gets its own copy (with the kick) and opens it")
+	seq.set_step(1, 4, true)
+	check(not seq.patterns[0].pattern[1][4] and seq.linked_count("beat", 0) == 1, "…an edit now stays in that copy only")
+	seq.undo()
+	check(int(seq.project.region(r2).get("pattern", -1)) == 0, "undo: linked again")
+	seq.redo()
+	check(int(seq.project.region(r2).pattern) == p2, "redo: unique again")
+	seq.undo()
+	sv.selected = [r1]
+	var u_ev := InputEventKey.new()
+	u_ev.physical_keycode = KEY_U
+	u_ev.pressed = true
+	check(sv.handle_key(u_ev) and int(seq.project.region(r1).pattern) != 0, "key U makes the selected region unique")
+	seq.undo()
+	# swing per clip
+	seq.select_pattern(0)
+	seq.set_swing(0.4)
+	seq.select_pattern(1)
+	var sw1 := seq.swing
+	seq.select_pattern(0)
+	check(absf(sw1 - 0.3) < 0.001 and absf(seq.swing - 0.4) < 0.001, "swing is per clip")
+	# Beat Pad rows: mute / volume / pitch (in this clip)
+	var pk := seq.layer_peak("beat", 0, 3)
+	(ui._row_ui[0].mute as Button).button_pressed = true
+	check(pk > 0.0 and seq.layer_peak("beat", 0, 3) == 0.0 and seq.row(0, "row_mute"), "row mute silences the kick in this clip (meters too)")
+	(ui._row_ui[0].mute as Button).button_pressed = false
+	(ui._row_ui[0].vol as HSlider).value = 0.5
+	check(absf(seq.layer_peak("beat", 0, 3) - pk * 0.5) < 0.001, "row volume scales it")
+	ui._nudge_pitch(0, 2)
+	check(int(seq.row(0, "row_pitch")) == 2 and (ui._row_ui[0].pitch as Label).text == "+2", "row pitch +2")
+	# pads: Q W E R T, recording on the nearest step while the clip plays (LOOP mode)
+	seq.song_mode = false
+	seq.play()
+	seq._process(seq.step_length() * 5.2)
+	var st := seq.live_step()
+	key.call(KEY_W)
+	check(st >= 0 and seq.pattern[1][st], "W hits the snare pad and records it on step %d" % (st + 1))
+	seq.stop()
+	var n_before: int = Judge.count_hits(seq, 1)
+	key.call(KEY_W)
+	check(Judge.count_hits(seq, 1) == n_before, "stopped: a pad only plays")
+	# random hats (Easy)
+	ui._hats_btn.pressed.emit()
+	check(ui._hats_btn.visible and Judge.count_hits(seq, 2) >= 8, "RANDOM HATS writes a hi-hat line")
+	# piano roll: length, delete, velocity lane, chord, scale lock, transpose
+	ui._open_editor("instrument")
+	var row7 := Sequencer.ROLL_ROWS - 1 - 7
+	ui.roll.cell_pressed.emit(row7, 2, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	ui.roll.cell_dragged.emit(row7, 5, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	ui.roll.stroke_ended.emit(row7, 5, MOUSE_BUTTON_LEFT)
+	check(seq.has_note(2, 7) and seq.note_len(2, 7) == 4 and seq.note_at(4, 7) == 2 and seq.note_at(6, 7) == -1, "drag right: a G note of 4 steps")
+	ui.vel_lane.cell_pressed.emit(0, 2, MOUSE_BUTTON_LEFT, Vector2(0.5, 0.75))
+	check(absf(seq.note_vel(2, 7) - 0.25) < 0.01, "velocity lane: drag the bar down = softer note")
+	ui.roll.cell_pressed.emit(row7, 4, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	ui.roll.stroke_ended.emit(row7, 4, MOUSE_BUTTON_LEFT)
+	check(seq.has_note(2, 7), "a click on a note's tail doesn't delete it")
+	ui.roll.cell_pressed.emit(row7, 2, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	ui.roll.stroke_ended.emit(row7, 2, MOUSE_BUTTON_LEFT)
+	check(not seq.has_note(2, 7) and seq.patterns[seq.current_pattern].note_len.is_empty(), "a click on its start deletes it")
+	ui.chord = true
+	ui.roll.cell_pressed.emit(Sequencer.ROLL_ROWS - 1 - 0, 8, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	ui.roll.stroke_ended.emit(Sequencer.ROLL_ROWS - 1 - 0, 9, MOUSE_BUTTON_LEFT)
+	check(seq.melody[8].size() == 3 and seq.has_note(8, 0) and seq.has_note(8, 3) and seq.has_note(8, 7), "CHORD: C → C minor triad (C, D#, G)")
+	ui.chord = false
+	ui.scale_lock = true
+	ui.roll.cell_pressed.emit(Sequencer.ROLL_ROWS - 1 - 1, 10, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	check(not seq.has_note(10, 1), "SCALE LOCK (Easy): C# can't be placed")
+	ui.scale_lock = false
+	key.call(KEY_UP)
+	check(seq.has_note(8, 1) and seq.has_note(8, 8), "↑ transposes the melody a semitone")
+	key.call(KEY_DOWN, true)
+	check(seq.has_note(8, 1), "Shift+↓ refused: a note would fall off the roll")
+	key.call(KEY_DOWN)
+	# 808: mono, length, per-note slide
+	ui._open_editor("bass")
+	var b5 := Sequencer.NOTE_RANGE - 1 - 5
+	ui.roll.cell_pressed.emit(b5, 0, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	ui.roll.cell_dragged.emit(b5, 5, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	ui.roll.stroke_ended.emit(b5, 5, MOUSE_BUTTON_LEFT)
+	check(int(seq.patterns[seq.current_pattern].bass_len[0]) == 6 and seq.bass_at(4, 5) == 0, "808 note dragged to 6 steps")
+	var b8 := Sequencer.NOTE_RANGE - 1 - 8
+	ui.roll.cell_pressed.emit(b8, 3, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	ui.roll.stroke_ended.emit(b8, 3, MOUSE_BUTTON_LEFT)
+	check(seq.bass_at(4, 5) == -1 and seq.bass_at(3, 8) == 3, "mono 808: the new note cuts the old one")
+	ui.roll_tool = "glide"
+	ui.roll.cell_pressed.emit(b8, 3, MOUSE_BUTTON_LEFT, Vector2.ZERO)
+	ui.roll_tool = "note"
+	check(seq.patterns[seq.current_pattern].bass_glide[3] and seq.slide_count() == 1 and seq.bass_at(3, 8) == 3, "↗ GLIDE tool: that 808 slides in")
+	# playback honours the length: the 808 stops after 2 steps (mono player, real loop)
+	ui._clear_lane()
+	seq.set_bass(0, 5, true)
+	seq.set_bass_len(0, 2)
+	seq.song_mode = false
+	seq.play()
+	seq._process(seq.step_length() * 1.2)
+	var ringing: bool = seq._players[Sequencer.BASS].playing
+	seq._process(seq.step_length() * 1.2)
+	check(ringing and not seq._players[Sequencer.BASS].playing, "a 2-step 808 rings, then stops after 2 steps")
+	seq.stop()
+	seq.song_mode = true
+	ui._drive.value = 0.5
+	var bidx := AudioServer.get_bus_index("808")
+	check(absf(float(seq.project.track_of_type("bass").drive) - 0.5) < 0.001 and AudioServer.is_bus_effect_enabled(bidx, Sequencer.FX_DRIVE), "DRIVE on the 808 track turns the distortion on")
+	ui._drive.value = 0.0
+	# make unique on the melody layer (keys track) keeps the beat of that slot alone
+	var keys_id := int(seq.project.track_of_type("instrument").id)
+	var k1 := int(seq.edit(func(): return seq.project.add_region(keys_id, 0, TPB, seq.current_pattern)))
+	var k2 := int(seq.edit(func(): return seq.project.add_region(keys_id, TPB, TPB, seq.current_pattern)))
+	var slot := seq.current_pattern
+	sv._open(k2)
+	var newp := seq.make_unique(k2)
+	check(newp >= 0 and newp != slot and seq.patterns[newp].melody[8].size() == 3 and int(seq.project.region(k1).pattern) == slot, "Make Unique on Keys copies the melody into a free slot")
+	key.call(KEY_8)
+	check(seq.current_pattern == 7, "key 8 selects clip H")
+	seq.song_mode = true
+	main.close_loopr()
 
 
 func _test_daw_f1(seq: Sequencer) -> void:

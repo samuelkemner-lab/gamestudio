@@ -344,7 +344,7 @@ Regels:
 - Track headers (M/S/vol/pan/meter). Regions verplaatsen, trimmen, loopen, splitsen, dupliceren en verwijderen. UndoRedo.
 - *Klaar wanneer:* het v0.6-demonummer als regions op 3 sporen staat, alle acties in tests werken en Undo/Redo elke actie terugdraait.
 
-**F2. Dock-editors**
+**F2. Dock-editors** ✅ (v0.17: clipvelden per pattern in `sequencer.gd`, 8 clipslots, `make_unique()`; Beat Pad met pads/M/VOL/PITCH en Q-W-E-R-T, piano roll met lengte, velocity-lane, CHORD en SCALE LOCK, mono 808 met glide per noot en DRIVE. Nog niet: 4×4-padgrid en 32/64 stappen, scrollen over 5 octaven, noten verslepen/Alt-kopiëren; die schuiven naar F6)
 - Beat Editor (pads plus step-raster per clip), Piano Roll met nootlengte en velocity-lane, 808-modus.
 - Linked vs unique clips.
 - *Klaar wanneer:* een wijziging in een gelinkte clip in alle kopieën te zien is en "Make Unique" dat verbreekt.

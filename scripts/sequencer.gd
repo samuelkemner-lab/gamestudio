@@ -3,7 +3,7 @@ extends Node
 ## LOOPR audio core.
 ## - 4 patterns (A–D). Each pattern: 16 drum steps per track with velocity and rolls,
 ##   a 16-step melody (piano roll) and a pitched 808 lane.
-## - Playlist: 8 bars, each bar plays one pattern. PAT mode loops the pattern you edit,
+## - Arrange: 8 bars, each bar plays one pattern. LOOP mode repeats the pattern you edit,
 ##   SONG mode plays the arrangement.
 ## - Swing, 808 glide, undo, one audio bus per track with low cut, reverb and pan.
 ## - A deterministic level model drives the meters and the clip warning (also used by the judge).
@@ -382,7 +382,7 @@ func set_kit(id: String) -> void:
 		_players[i].stream = streams[i]
 
 
-# ---------- Playlist ----------
+# ---------- Arrange ----------
 
 func set_bar(bar: int, pat: int) -> void:
 	playlist[bar] = pat

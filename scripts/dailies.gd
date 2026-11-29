@@ -13,7 +13,7 @@ const POOL := [
 	{"id": "answer_call", "cat": "studio", "text": "Answer a rapper's call", "key": "call_answered", "target": 1, "money": 15, "xp": 20},
 	{"id": "release_4star", "cat": "studio", "text": "Release a 4-star track", "key": "release4", "target": 1, "money": 40, "xp": 50, "min_level": 3},
 	{"id": "spray", "cat": "studio", "text": "Give a rapper throat spray before a take", "key": "spray", "target": 1, "money": 10, "xp": 20},
-	{"id": "song", "cat": "studio", "text": "Release a full song (Playlist)", "key": "release_song", "target": 1, "money": 30, "xp": 40, "min_level": 2},
+	{"id": "song", "cat": "studio", "text": "Release a full song (Arrange)", "key": "release_song", "target": 1, "money": 30, "xp": 40, "min_level": 2},
 	# street
 	{"id": "catch_3", "cat": "street", "text": "Pull 3 things out of the Maas", "key": "catch", "target": 3, "money": 12, "xp": 25, "needs": "hengel"},
 	{"id": "deliver_2", "cat": "street", "text": "Do 2 Zoef deliveries", "key": "delivery", "target": 2, "money": 12, "xp": 25},

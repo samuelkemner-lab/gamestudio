@@ -205,10 +205,10 @@ Masterplan: docs/PROGRESSION_MASTERPLAN.md (P1–P4 gebouwd, P5–P6 gepland).
 - Je kunt niet weg tijdens een sessie en niet vanaf straat boeken
 
 ## In v0.6: LOOPR 2.0
-- **Channel Rack**: slepen om te tekenen, rechtsklik wist. Tools: DRAW, VELOCITY (zachte ghost notes) en ROLL (2–4 hits per stap, voor hi-hat-rolls)
+- **Beat Pad**: slepen om te tekenen, rechtsklik wist. Tools: DRAW, VELOCITY (zachte ghost notes) en ROLL (2–4 hits per stap, voor hi-hat-rolls)
 - **Swing** (0–60%) voor boom bap-bounce
 - **Piano Roll** met twee lanes: MELODY en **808** (eigen toonhoogte per noot, plus GLIDE voor drill- en rage-slides)
-- **Patterns A–D** met CLONE om variaties te maken, en een **Playlist** van 8 maten. PAT speelt het huidige pattern af, SONG het hele arrangement
+- **Patterns A–D** met CLONE om variaties te maken, en een **Arrange** van 8 maten. LOOP speelt het huidige pattern af, SONG het hele arrangement
 - **Volledig nummer** (4+ maten, 2+ patterns) = ×1.5 streams na het slapen
 - **Mixer**: live meters, PAN, REVERB, LO-CUT, SOLO en een clip-waarschuwing. Clippen kost punten
 - Rappers letten nu ook op feel (swing, ghost notes, rolls, bewegende 808, glide) en op de mix (reverb of juist droog, niet clippen)
@@ -239,6 +239,6 @@ Masterplan: docs/PROGRESSION_MASTERPLAN.md (P1–P4 gebouwd, P5–P6 gepland).
 ## In v0.2
 - Uitgewerkte neon-slaapkamerstudio volgens `docs/ART_DIRECTION.md`: echte schaduwen, maanlicht door het raam, skyline, bureaulamp, booth-hoek en veel props
 - De monitor toont LOOPR live
-- LOOPR Channel Rack: 16-stappen sequencer met kick, snare, hi-hat, clap en 808; BPM 60–200; demo-beat
+- LOOPR Beat Pad: 16-stappen sequencer met kick, snare, hi-hat, clap en 808; BPM 60–200; demo-beat
 - LOOPR Mixer: fader en mute per spoor, plus master
 - De drumgeluiden zijn tijdelijke placeholders, in code gegenereerd

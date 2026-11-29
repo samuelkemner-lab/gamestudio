@@ -1,7 +1,7 @@
 class_name LooprUI
 extends Control
 ## LOOPR: the in-game DAW.
-## Channel Rack (paint, velocity, rolls) · Piano Roll (melody + 808 lane) · Playlist · Mixer.
+## Beat Pad (paint, velocity, rolls) · Piano Roll (melody + 808 lane) · Arrange · Mixer.
 
 signal close_requested
 signal record_pressed
@@ -107,13 +107,13 @@ func setup(sequencer: Sequencer) -> void:
 	root.add_child(tabs)
 
 	var rack_page := _build_channel_rack()
-	rack_page.name = "Channel Rack"
+	rack_page.name = "Beat Pad"
 	tabs.add_child(rack_page)
 	var roll_page := _build_piano_roll()
 	roll_page.name = "Piano Roll"
 	tabs.add_child(roll_page)
 	var pl_page := _build_playlist()
-	pl_page.name = "Playlist"
+	pl_page.name = "Arrange"
 	tabs.add_child(pl_page)
 	var mixer := _build_mixer()
 	mixer.name = "Mixer"
@@ -147,9 +147,9 @@ func _build_top_bar() -> Control:
 	play_button.pressed.connect(func(): seq.toggle_play())
 	bar.add_child(play_button)
 
-	mode_btn = _button("PAT", PANEL_LIGHT)
+	mode_btn = _button("LOOP", PANEL_LIGHT)
 	mode_btn.custom_minimum_size = Vector2(90, 44)
-	mode_btn.tooltip_text = "PAT loops the pattern you edit. SONG plays the Playlist."
+	mode_btn.tooltip_text = "LOOP repeats the pattern you edit. SONG plays your arrangement."
 	mode_btn.pressed.connect(func():
 		seq.set_song_mode(not seq.song_mode)
 		refresh_grid())
@@ -312,7 +312,7 @@ func _build_session_bar() -> Control:
 	_fin_btn.custom_minimum_size = Vector2(130, 46)
 	_fin_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_fin_btn.add_theme_stylebox_override("disabled", _box(Color("1f9e6e").darkened(0.6), 8))
-	_fin_btn.tooltip_text = "Release the best take. Arrange it in the Playlist first for more streams."
+	_fin_btn.tooltip_text = "Release the best take. Lay out a full song in Arrange first for more streams."
 	_fin_btn.pressed.connect(func(): finish_pressed.emit())
 	row.add_child(_fin_btn)
 	_sess_bar.visible = false
@@ -597,7 +597,7 @@ func _clear_lane() -> void:
 			seq.set_bass(st, seq.bass[st], false)
 
 
-# ---------- Playlist ----------
+# ---------- Arrange ----------
 
 func _build_playlist() -> Control:
 	var wrap := _page_margin(20)
@@ -649,7 +649,7 @@ func _build_playlist() -> Control:
 	playlist.label_pressed.connect(func(r: int): seq.select_pattern(r))
 	col.add_child(playlist)
 
-	var tip := _dim("Paint patterns into bars. Click a pattern name to edit it. Takes are always recorded over the pattern you're on; the Playlist decides what you release.")
+	var tip := _dim("Paint patterns into bars. Click a pattern name to edit it. Takes are always recorded over the pattern you're on; Arrange decides what you release.")
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.custom_minimum_size.x = 1200
 	col.add_child(tip)
@@ -874,7 +874,7 @@ func refresh_grid() -> void:
 		var sel := i == seq.current_pattern
 		b.add_theme_stylebox_override("normal", _box(PAT_COLORS[i].darkened(0.35) if sel else PANEL_LIGHT, 8))
 		b.add_theme_color_override("font_color", TEXT if sel else PAT_COLORS[i])
-	mode_btn.text = "SONG" if seq.song_mode else "PAT"
+	mode_btn.text = "SONG" if seq.song_mode else "LOOP"
 	mode_btn.add_theme_stylebox_override("normal", _box(Color("0e7490") if seq.song_mode else PANEL_LIGHT, 8))
 	glide_btn.text = "808 GLIDE: ON" if seq.glide else "808 GLIDE: OFF"
 	glide_btn.add_theme_stylebox_override("normal", _box(TRACK_COLORS[Sequencer.BASS].darkened(0.3) if seq.glide else PANEL_LIGHT, 8))

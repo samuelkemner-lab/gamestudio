@@ -85,7 +85,7 @@ func track(key: String, n := 1) -> void:
 	tracked.emit(key)
 
 
-## song = arranged in the Playlist (4+ bars, 2+ patterns): a full song streams 1.5x better.
+## song = arranged in Arrange (4+ bars, 2+ patterns): a full song streams 1.5x better.
 func record_track(rapper_id: String, stars: int, score: int, song: bool = false) -> void:
 	sessions += 1
 	# release streak: one track a night keeps it going (one missed night is forgiven)

@@ -1,6 +1,6 @@
 class_name LooprGrid
 extends Control
-## One custom-drawn grid for LOOPR (Channel Rack, Piano Roll, Playlist).
+## One custom-drawn grid for LOOPR (Beat Pad, Piano Roll, Arrange).
 ## Draws row labels, a column header with the playhead and all cells in one go,
 ## and supports click-and-drag painting like a real DAW.
 

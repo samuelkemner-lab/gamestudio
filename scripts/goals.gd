@@ -12,7 +12,7 @@ const LIST := [
 	{"id": "deliveries_5", "text": "Do 5 deliveries", "target": 5, "money": 40, "rep": 0, "xp": 50},
 	{"id": "four_star", "text": "Make a 4-star track", "target": 1, "money": 40, "rep": 2, "xp": 50},
 	{"id": "boxes_gone", "text": "Get rid of the moving boxes (front wall)", "target": 1, "money": 20, "rep": 1, "xp": 30},
-	{"id": "full_song", "text": "Release a full song (arrange it in the Playlist)", "target": 1, "money": 50, "rep": 2, "xp": 60},
+	{"id": "full_song", "text": "Release a full song (arrange it in Arrange)", "target": 1, "money": 50, "rep": 2, "xp": 60},
 	{"id": "streak_3", "text": "Release a track 3 nights in a row", "target": 3, "money": 60, "rep": 2, "xp": 80},
 	{"id": "vibe_15", "text": "Reach VIBE 15 in your studio", "target": 15, "money": 60, "rep": 2, "xp": 60},
 	{"id": "rappers_3", "text": "Work with 3 different rappers", "target": 3, "money": 50, "rep": 3, "xp": 80},

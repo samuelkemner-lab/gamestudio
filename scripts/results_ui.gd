@@ -111,6 +111,9 @@ func show_summary(s: Dictionary) -> void:
 			col.add_child(UIKit.label("FULL SONG ARRANGEMENT  ·  ×1.5 streams tonight", 15, UIKit.CYAN))
 		else:
 			col.add_child(UIKit.wrap_label("Just a loop. Put 4+ bars with 2+ clips on the timeline before FINISH for ×1.5 streams.", 14, UIKit.DIM, 540))
+		for a in s.get("asks", []):
+			var txt := ("✓  %s  (+15%% pay)" if a.ok else "✗  missed: %s  (−1 star)") % str(a.text)
+			col.add_child(UIKit.wrap_label(txt, 14, UIKit.CYAN if a.ok else UIKit.POP, 540))
 		if str(s.get("buff_text", "")) != "":
 			col.add_child(UIKit.wrap_label(str(s.buff_text), 14, UIKit.GOLD, 540))
 

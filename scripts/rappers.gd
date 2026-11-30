@@ -11,6 +11,8 @@ extends RefCounted
 ## react_good / react_bad = text after a release. answers = their reply to a quick reply.
 ## bond_lines = text at each bond level-up. titles = their track names. chart_line = "#%d" reaction.
 ## unlock_hint = shown in the phone while they're locked. reward_buff = a buff after a finished session.
+## vibe = what they say about the beat (the brief); the exact taste is discovered (Taste).
+## asks = what they expect from a release at bond Regular / Homie / Day One (Asks): [kind, their words].
 
 const BIG_EARL := {
 	"id": "big_earl",
@@ -32,8 +34,7 @@ const BIG_EARL := {
 	"kit": "dusty",
 	"mix": {"Kick": "loud", "Snare": ["loud", "dry"], "808": "off"},
 	"feel": {"swing": [0.15, 0.45], "ghost": {"Snare": 1}},
-	"brief_easy": "Wants 84–96 BPM, snare on steps 5 and 13, no 808, kick and snare loud and dry (no reverb). Swing 15–45% and a soft ghost snare. Melody optional (keys). Dusty kit = bonus.",
-	"brief_pro": "\"Real hip hop, young blood. Slow it down, let it swing, let that snare crack. Keep that 808 nonsense away from me.\"",
+	"vibe": "\"Real hip hop, young blood. Slow it down, let it swing, let that snare crack. Keep that 808 nonsense away from me.\"",
 	"dm": "yo. heard u got a studio. i got 16 bars about the old days. no trap stuff pls",
 	"lines": {
 		"hello": "Bedroom studio, huh? ...Respect. Let's see what you got.",
@@ -56,6 +57,7 @@ const BIG_EARL := {
 	"bond_lines": ["you keep showing up. I respect that.", "you're alright, kid. most producers don't listen. you do.", "we're family now. real hip hop family."],
 	"titles": ["Dusty Fingers", "Back in '94", "Crates & Concrete", "Old Soul, New Block", "Real Recognise Real"],
 	"chart_line": "#%d on the city chart. that's what dusty drums do.",
+	"asks": [["song", "We're making records now, not loops. Give me a whole song."], ["intro", "Let the beat breathe before I come in. One bar, minimum."], ["hook", "I want a hook people sing on the tram. Bring it back around."]],
 }
 
 const LIL_TEAR := {
@@ -78,8 +80,7 @@ const LIL_TEAR := {
 	"kit": "default",
 	"mix": {"808": "loud", "Hi-hat": "quiet", "Keys": "wet"},
 	"feel": {"rolls": {"Hi-hat": 1}, "bass_notes": 2},
-	"brief_easy": "Wants 125–145 BPM, clap on step 13, soft hats with a roll, 2–4 loud 808s on 2+ different notes, and a sad melody (4+ notes, C minor) drenched in reverb. Pad sound = bonus.",
-	"brief_pro": "\"I want it to sound like crying in the rain but like... in a cool way? Big 808. Soft hats.\"",
+	"vibe": "\"I want it to sound like crying in the rain but like... in a cool way? Big 808. Soft hats.\"",
 	"dm": "heyyy i just got dumped and i need to make a song about it tonight. sad beat pls :(",
 	"lines": {
 		"hello": "omg your room is so aesthetic. okay okay let's make something sad",
@@ -101,6 +102,7 @@ const LIL_TEAR := {
 	"bond_lines": ["u actually answer my texts. thats rare", "ur the only one who gets my music. not being dramatic", "day one. forever. even when i'm sad. especially then."],
 	"titles": ["Sad on the Tram", "Moon Talk", "Bathwater", "Left on Read", "Rain on Zuid"],
 	"chart_line": "we're #%d?? i'm crying (happy for once)",
+	"asks": [["song", "a loop isn't a song. i need a whole song to cry to"], ["verses", "i have so much to say. two verses minimum"], ["drop", "make the beat disappear for a second. like my heart"]],
 }
 
 const GHOST := {
@@ -123,8 +125,7 @@ const GHOST := {
 	"kit": "drill",
 	"mix": {"808": "loud", "Kick": "quiet"},
 	"feel": {"rolls": {"Hi-hat": 2}, "bass_notes": 3, "glide": true},
-	"brief_easy": "Wants 138–146 BPM, ONE snare on step 9, 9+ hats with 2+ rolls, 3–6 loud SLIDING 808s (glide on, 3+ notes), quiet kick, dark melody (3–10 notes, C minor). Bell + drill kit = bonus.",
-	"brief_pro": "\"Make it cold. Sliding 808s, hats going crazy. Don't waste my time, bro.\"",
+	"vibe": "\"Make it cold. Sliding 808s, hats going crazy. Don't waste my time, bro.\"",
 	"dm": "wagwan. heard ur beats are tapped. i got bars. dont waste my time",
 	"lines": {
 		"hello": "...So you're the producer? Hm. Let's see.",
@@ -146,6 +147,7 @@ const GHOST := {
 	"bond_lines": ["ur ok.", "ok. u can have my number. my real number.", "day one. dont tell anyone i said that."],
 	"titles": ["Cold Kade", "No Face", "January", "Seen.", "Quiet Streets"],
 	"chart_line": "#%d. not bad.",
+	"asks": [["song", "full song. loops are for amateurs"], ["drop", "cut the drums before my bars. let the silence talk"], ["verses", "two verses. i got more to say than people think"]],
 	"unlock_hint": "Needs 8 Street Cred",
 }
 
@@ -170,8 +172,7 @@ const SPIKE := {
 	"kit": "drill",
 	"mix": {"808": "loud", "Kick": "loud", "Clap": "loud"},
 	"feel": {"rolls": {"Hi-hat": 2}, "bass_notes": 2, "glide": true},
-	"brief_easy": "Wants 150–170 BPM, kick on step 1, claps on 5 and 13, lots of drums with hi-hat rolls, LOUD 808/kick/clap (but don't clip!), gliding 808 on 2+ notes, busy pluck melody (6+ notes).",
-	"brief_pro": "\"I wanna break my speakers. FAST. LOUD. Make the plucks go crazy.\"",
+	"vibe": "\"I wanna break my speakers. FAST. LOUD. Make the plucks go crazy.\"",
 	"dm": "yo i do rage music. need smth that makes the crowd go insane. u ready??",
 	"lines": {
 		"hello": "YOOOO this room is tiny. Let's make it shake!!",
@@ -193,6 +194,7 @@ const SPIKE := {
 	"bond_lines": ["YO YOU'RE MY GUY NOW", "BRO WE'RE BEST FRIENDS NOW. NO TAKEBACKS", "DAY ONE!!!! I'M GETTING YOUR NAME TATTOOED. (I'M NOT) (MAYBE)"],
 	"titles": ["CAR CRASH", "MOSH PIT ON THE MAAS", "3 RAKETS", "SIREN SEASON", "NO SLEEP"],
 	"chart_line": "WE'RE #%d BRO I'M SCREAMING",
+	"asks": [["drop", "DROP. MOSH. REPEAT."], ["song", "LONGER. THE PIT NEEDS TIME."], ["hook", "THE CROWD NEEDS SOMETHING TO SCREAM BACK. BRING IT BACK."]],
 	"unlock_hint": "Needs 12 reputation",
 }
 
@@ -216,8 +218,7 @@ const NOVA := {
 	"kit": "default",
 	"mix": {"Hi-hat": "quiet", "Keys": "wet", "Clap": "wet"},
 	"feel": {"swing": [0.2, 0.4], "bass_notes": 2},
-	"brief_easy": "Wants 98–112 BPM, kick on steps 1, 7 and 11 (that bounce), a clap on 13 with reverb, soft busy hats, 1–3 808s on 2+ notes, swing 20–40%, and a pluck melody (4+ notes, C minor) with reverb.",
-	"brief_pro": "\"Make it bounce, make it warm. I want the aunties dancing at the wedding AND the club.\"",
+	"vibe": "\"Make it bounce, make it warm. I want the aunties dancing at the wedding AND the club.\"",
 	"dm": "hiii are u the producer from kade 17? i need something with bounce. like summer in december",
 	"lines": {
 		"hello": "Okay, this room has vibes. Let's make the aunties dance.",
@@ -240,6 +241,7 @@ const NOVA := {
 	"bond_lines": ["you're actually fun to work with. rare.", "my mum asked who made the beat. i said MY producer", "day one. you're coming to the wedding. no excuses."],
 	"titles": ["Zuid Summer", "Aunties Dancing", "Rooftop Jollof", "No Rain Tonight", "Maasglow"],
 	"chart_line": "#%d!! the family group chat is going crazy",
+	"asks": [["hook", "The hook has to come back. That's where the aunties sing."], ["song", "A full song, babe. Weddings are long."], ["drop", "A little drop before the hook. Make them scream."]],
 	"unlock_hint": "Needs 6 reputation",
 }
 
@@ -263,8 +265,7 @@ const KABAAL := {
 	"kit": "drill",
 	"mix": {"808": ["loud", "dirty"], "Hi-hat": "loud"},
 	"feel": {"bass_notes": 2},
-	"brief_easy": "Wants 125–140 BPM, kick on step 1, a snare on 9, 8+ loud hats, 3–6 loud 808s on 2+ notes with DRIVE on (808 lane, 30%+), and a dark bell melody (3+ notes, C minor).",
-	"brief_pro": "\"Make that 808 KRAKEN. If my rear-view mirror doesn't shake, it's not phonk.\"",
+	"vibe": "\"Make that 808 KRAKEN. If my rear-view mirror doesn't shake, it's not phonk.\"",
 	"dm": "yo. u got subwoofers? no? doesn't matter. i need a beat that blows the windows out",
 	"lines": {
 		"hello": "Small hok, big dreams. Doesn't matter. BASS UP!",
@@ -287,6 +288,7 @@ const KABAAL := {
 	"bond_lines": ["you know your bass. respect.", "you can ride shotgun now. don't touch the radio", "day one. your name goes on my spoiler."],
 	"titles": ["MAASBOULEVARD DRIFT", "SUBWOOFER PSALM", "OPEL NIGHTS", "TUNNEL SCREAM", "RED LIGHT, NO BRAKES"],
 	"chart_line": "#%d. doing donuts in the parking lot to celebrate",
+	"asks": [["drop", "A DROP, man. Silence, then BOOM."], ["song", "Longer. I need to drift the whole Maasboulevard."], ["hook", "The bass line has to come back. That's the hook."]],
 	"unlock_hint": "Needs 4 Street Cred",
 }
 
@@ -310,8 +312,7 @@ const OMA_RIET := {
 	"kit": "dusty",
 	"mix": {"Keys": "wet", "Kick": "quiet", "Hi-hat": "quiet"},
 	"feel": {"swing": [0.35, 0.6], "ghost": {"Hi-hat": 2}},
-	"brief_easy": "Wants 70–86 BPM, snare on 5 and 13, no clap and no 808, quiet kick and hats, lots of swing (35–60%), 2 soft ghost hats, and a jazzy keys melody (4+ notes, C minor) with reverb. Dusty kit = bonus.",
-	"brief_pro": "\"Lieverd, make it like a rainy Sunday with the radio on. Nothing that rattles my good china.\"",
+	"vibe": "\"Lieverd, make it like a rainy Sunday with the radio on. Nothing that rattles my good china.\"",
 	"dm": "Hallo jongen, this is Riet from 3B. I hear your music through the floor. I have poems. Can we make a record? x Riet",
 	"lines": {
 		"hello": "Goodness, it's dark in here! I brought stroopwafels. Now, where do I stand?",
@@ -334,6 +335,7 @@ const OMA_RIET := {
 	"bond_lines": ["You're a good boy. You call back. Not like my grandson.", "I told the bridge club about you. They want a track too.", "Day one, lieverd. You're in my will. (The record player.)"],
 	"titles": ["Rainy Sunday", "Tea at 3B", "The Tram in 1968", "My Good China", "Stroopwafel Blues"],
 	"chart_line": "#%d! The bridge club is throwing me a party, lieverd.",
+	"asks": [["intro", "An intro first, dear. Like the radio used to do."], ["song", "A proper song, lieverd. Not one of those little loops."], ["verses", "I have two poems now. Room for both, please."]],
 	"unlock_hint": "Needs 3 reputation (the neighbours have to hear you first)",
 	"reward_buff": "gift",
 }

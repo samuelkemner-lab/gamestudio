@@ -23,6 +23,7 @@ var best := {}  # the composite of the active take clip (what FINISH releases)
 var last := {}  # the take you just recorded
 var active_clip := -1  # the take clip you just recorded into (Takes tab)
 var clips: Array = []  # every take clip of this session (a verse and a hook = two clips)
+var facets_last := {}  # what the last take checked {facet_id: passed} (✓ / ✗ in the brief)
 var easy_mode := true
 var hype := 0  # bonus points on the next take (you hyped the rapper up)
 var drink_given := false
@@ -74,6 +75,8 @@ func book(r: Dictionary) -> void:
 	last = {}
 	active_clip = -1
 	clips = []
+	facets_last = {}
+	Taste.on_book(_gs, r, easy_mode)
 	npc = NPC.new()
 	npc.name = "Rapper"
 	_world.add_child(npc)
@@ -85,10 +88,11 @@ func book(r: Dictionary) -> void:
 	_set_state(State.ARRIVING)
 
 
+## What they say about the beat. The exact taste is in the chips under it (Taste.brief), learned by doing.
 func brief() -> String:
 	if rapper.is_empty():
 		return ""
-	return rapper.brief_easy if easy_mode else rapper.brief_pro
+	return str(rapper.vibe)
 
 
 ## Can a take start now? (rapper in the booth, patience left, Vocal track armed, not already recording)
@@ -149,6 +153,8 @@ func _on_take_done(r: Dictionary) -> void:
 		clips.append(active_clip)
 	var c := _seq.project.clip(active_clip)
 	last = Takes.result(c.takes[-1])
+	facets_last = c.takes[-1].get("facets", {})
+	last.learned = Taste.on_take(_gs, str(rapper.id), facets_last)
 	refresh_best()
 	var stars: int = last.stars
 	if stars >= 4:
@@ -198,8 +204,16 @@ func finish() -> Dictionary:
 	if state != State.REVIEW or best.is_empty():
 		return {}
 	var stars: int = best.stars
+	# what they expect at your bond level: a missed ask costs a star, a met one pays 15% more
+	var asks := Asks.evaluate(_gs, rapper, _seq)
+	var met := 0
+	for a in asks:
+		if a.ok:
+			met += 1
+		else:
+			stars = maxi(stars - 1, 1)
 	var rw := Judge.reward(rapper, stars, _gs.upgrades)
-	var bonus := Furniture.pay_mult(_gs.room_stats()) + (Style.pay_mult(_gs) - 1.0) + (0.15 if hot else 0.0) + Bond.pay_bonus(_gs, rapper.id)
+	var bonus := Furniture.pay_mult(_gs.room_stats()) + (Style.pay_mult(_gs) - 1.0) + (0.15 if hot else 0.0) + Bond.pay_bonus(_gs, rapper.id) + met * Asks.PAY_PER_ASK
 	rw.money = int(round(rw.money * bonus))
 	if hot:
 		_gs.stats.hot_sessions = int(_gs.stats.get("hot_sessions", 0)) + 1
@@ -218,7 +232,7 @@ func finish() -> Dictionary:
 	var summary := {
 		"rapper": rapper, "stars": stars, "score": best.score, "notes": best.notes,
 		"money": rw.money, "tip": rw.tip, "rep": rw.rep, "cred": rw.cred, "stormed_out": false,
-		"takes": takes_done, "song": song, "buff_text": buff_text,
+		"takes": takes_done, "song": song, "buff_text": buff_text, "asks": asks,
 	}
 	_leave()
 	finished.emit(summary)

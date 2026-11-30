@@ -111,6 +111,8 @@ var _sync_t := 0.0
 var _sess_bar: PanelContainer
 var _sess_name: Label
 var _sess_brief: Label
+var _sess_chips: HFlowContainer
+var _chips_sig := ""
 var _sess_takes: Label
 var _sess_last: Label
 var _rec_btn: Button
@@ -467,12 +469,19 @@ func _build_session_bar() -> Control:
 	_sess_takes.add_theme_color_override("font_color", Color("ff3d7f"))
 	who.add_child(_sess_takes)
 	row.add_child(who)
+	var brief_col := VBoxContainer.new()
+	brief_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	brief_col.add_theme_constant_override("separation", 4)
 	_sess_brief = Label.new()
-	_sess_brief.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sess_brief.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sess_brief.add_theme_color_override("font_color", TEXT_DIM)
+	_sess_brief.clip_text = true
+	_sess_brief.add_theme_color_override("font_color", Color("d8cffa"))
 	_sess_brief.add_theme_font_size_override("font_size", 14)
-	row.add_child(_sess_brief)
+	brief_col.add_child(_sess_brief)
+	_sess_chips = HFlowContainer.new()
+	_sess_chips.add_theme_constant_override("h_separation", 5)
+	_sess_chips.add_theme_constant_override("v_separation", 4)
+	brief_col.add_child(_sess_chips)
+	row.add_child(brief_col)
 	_sess_last = Label.new()
 	_sess_last.add_theme_font_size_override("font_size", 22)
 	_sess_last.add_theme_color_override("font_color", Color("f2c14e"))
@@ -517,7 +526,10 @@ func update_session() -> void:
 	var r := session.rapper
 	_sess_name.text = "%s  ·  %s" % [r.name, r.style]
 	_sess_takes.text = "patience  " + "♥".repeat(session.takes_left) + "♡".repeat(maxi(int(r.patience) - session.takes_left, 0))
+	if game:
+		_sess_takes.text += "\nyou know %d/%d" % [Taste.known_count(game, r), Taste.facets(r).size()]
 	_sess_brief.text = session.brief()
+	_update_chips()
 	_sess_last.text = ("COMP " + UIKit.stars(int(session.best.stars))) if not session.best.is_empty() else ""
 	var st := session.state
 	_rec_btn.disabled = not session.can_record()
@@ -531,6 +543,60 @@ func update_session() -> void:
 	if not bool(seq.project.track_of_type("vocal").get("arm", true)):
 		_rec_btn.tooltip_text = "Arm the Vocal track first (● in its header)."
 	_fin_btn.disabled = st != Session.State.REVIEW or session.best.is_empty()
+
+
+## The brief as chips: ??? = still to discover, grey = a hint, white = exact; ✓ / ✗ = what the last take said.
+## Gold chips = what they expect from the release at your bond level.
+func _update_chips() -> void:
+	if game == null or session == null or session.rapper.is_empty():
+		return
+	var chips := Taste.brief(game, session.rapper, session.facets_last)
+	var asks := Asks.evaluate(game, session.rapper, seq)
+	var sig := str(chips) + str(asks)
+	if sig == _chips_sig:
+		return
+	_chips_sig = sig
+	for c in _sess_chips.get_children():
+		c.queue_free()
+	for a in asks:
+		_sess_chips.add_child(_chip(("✓ " if a.ok else "✗ ") + "EXPECTS " + str(a.kind).to_upper(), Color("3a2c10"), Color("f2c14e"), str(a.line) + "\n" + str(a.text), WARN))
+	# what still needs work gets a chip each; what's right and what's unknown are folded into one chip each
+	var good: Array = []
+	var unknown := 0
+	for ch in chips:
+		if int(ch.ok) == 1:
+			good.append(str(ch.text))
+			continue
+		if int(ch.state) == 0:
+			unknown += 1
+			continue
+		var fg := Color("fca5a5") if int(ch.ok) == 0 else (TEXT_DIM if int(ch.state) < 2 else TEXT)
+		var tip := "A hint. A take tells you exactly." if int(ch.state) == 1 else "You know this one."
+		_sess_chips.add_child(_chip(("✗ " if int(ch.ok) == 0 else "") + str(ch.text), PANEL, fg, tip))
+	if not good.is_empty():
+		_sess_chips.add_child(_chip("✓ %d right" % good.size(), Color("12301f"), Color("86efac"), "\n".join(good)))
+	if unknown > 0:
+		_sess_chips.add_child(_chip("??? %d to discover" % unknown, Color("1d1830"), TEXT_DIM, "Record a take: they react to what they hear, and you remember it."))
+
+
+func _chip(text: String, bg: Color, fg: Color, tip: String, border := Color(0, 0, 0, 0)) -> Control:
+	var p := PanelContainer.new()
+	var sb := _box(bg, 6)
+	sb.content_margin_left = 7
+	sb.content_margin_right = 7
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	if border.a > 0.0:
+		sb.border_color = border
+		sb.set_border_width_all(1)
+	p.add_theme_stylebox_override("panel", sb)
+	p.tooltip_text = tip
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", fg)
+	p.add_child(l)
+	return p
 
 
 # ---------- Channel rack ----------
@@ -1496,6 +1562,8 @@ func refresh_grid() -> void:
 	if session != null and not session.clips.is_empty() and session.state == Session.State.REVIEW:
 		session.refresh_best()  # a vocal region deleted or a comp changed: the release changes too
 		update_session()
+	elif session != null and session.is_active():
+		_update_chips()  # the asks are checked live against the timeline
 	undo_btn.disabled = not seq.can_undo()
 	redo_btn.disabled = not seq.can_redo()
 	var a := seq.arrangement()

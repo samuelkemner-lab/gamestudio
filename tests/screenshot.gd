@@ -78,6 +78,52 @@ func _run() -> void:
 		for n in npcs:
 			n.queue_free()
 
+	if want.call("brief"):
+		# v0.20: Big Earl at Regular, Pro mode, after one take with a few mistakes
+		var sq: Sequencer = main.sequencer
+		var ss: Session = main.session
+		var gm: GameState = main.game
+		sq.stop()
+		sq.select_pattern(0)
+		sq.clear()
+		sq.bpm = 92
+		for st in [0, 7, 10]:
+			sq.set_step(0, st, true)
+		for st in [4, 12]:
+			sq.set_step(1, st, true)
+		for st in range(0, 16, 2):
+			sq.set_step(2, st, true)
+		var tpb := DawProject.TPB
+		sq.edit(func():
+			for tr in sq.project.tracks:
+				tr.regions.clear()
+			sq.project.add_region(int(sq.project.track_of_type("beat").id), 0, 4 * tpb, 0)
+			sq.project.cycle = {"on": false, "start": 0, "end": 4 * tpb}
+			return true)
+		gm.known.erase("big_earl")
+		gm.bonds.big_earl = 22
+		gm.booked_today.clear()
+		ss.easy_mode = false
+		ss.book(Rappers.BIG_EARL)
+		ss.state = Session.State.WAITING
+		ss.takes_left = 4
+		sq.seek(0)
+		ss.record_take()
+		for i in 16 + 64:
+			sq._process(sq.step_length() * 1.001)
+		main.open_loopr()
+		main.loopr.update_session()
+		for i in 8:
+			await process_frame
+		await _save(out + "/shot_brief.png")
+		main.close_loopr()
+		var summary := ss.finish()
+		main.results.show_summary(summary)
+		for i in 8:
+			await process_frame
+		await _save(out + "/shot_brief_results.png")
+		main.results.visible = false
+
 	if want.call("intro"):
 		Tutorial.enabled = true
 		main.tutorial.start_intro()

@@ -3,7 +3,7 @@ extends Node3D
 ## Title screen → bedroom studio → phone DMs → rapper session in the booth → rating & payout.
 
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
-const VERSION := "v0.19 prototype"
+const VERSION := "v0.20 prototype"
 const DAWN := 30 * 60  # 06:00 the next morning
 const BOOTH_LOOK := Vector3(1.45, 1.2, -1.6)
 const CITY_ORIGIN := Vector3(0, 0, 700)  # the street lives far away from the flat interior
@@ -557,7 +557,7 @@ func _on_interacted(target: Object) -> void:
 			open_loopr()
 		"mic":
 			if session.npc and session.state in [Session.State.WAITING, Session.State.REVIEW]:
-				session.npc.say(session.rapper.brief_pro.trim_prefix("\"").trim_suffix("\""), 5.0)
+				session.npc.say(str(session.rapper.vibe).trim_prefix("\"").trim_suffix("\""), 5.0)
 			elif not session.is_active():
 				show_toast("Nobody's here. Check your phone for DMs  [TAB]")
 		"door_out":
@@ -694,7 +694,7 @@ func _on_talk_chosen(id: String) -> void:
 	if n == session.npc:
 		match id:
 			"brief":
-				n.say(str(session.rapper.brief_pro).trim_prefix("\"").trim_suffix("\""), 5.0)
+				n.say(str(session.rapper.vibe).trim_prefix("\"").trim_suffix("\""), 5.0)
 			"hype":
 				session.hype = 5
 				n.play("wave")

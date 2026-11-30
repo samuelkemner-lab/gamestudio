@@ -1,4 +1,4 @@
-# Studio Grind (prototype v0.19)
+# Studio Grind (prototype v0.20)
 
 Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapkamer en bouwt beats in **LOOPR**.
 
@@ -49,6 +49,17 @@ Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van n
 4. Klik **● RECORD** (of **R**). Na één maat aftellen rapt de rapper over 4 maten (of over de cycle) en beoordeelt hij elke maat (1–5 sterren). Elke retake kost geduld.
 5. Kies in het tabblad **Takes** per maat de beste take, en klik **FINISH** om de comp uit te brengen. Je krijgt geld, reputatie en Street Cred.
 6. Pas op met het volume: de geluidsmeter loopt op. Bij 100% belt de buurman de politie (€40 boete).
+
+## In v0.20: ontdekken wat een rapper wil, en rappers die meer van je vragen
+- **De brief verklapt het antwoord niet meer.** Bovenin LOOPR staat wat de rapper over de beat zegt (de vibe), met daaronder chips voor alles wat hij checkt: tempo, waar de snare moet, melodie, swing, mix, enzovoort.
+  - **???** = nog onbekend, **grijs** = een hint ("slow, head-nod tempo"), **wit** = precies ("84–96 BPM").
+  - Na een take zie je per chip **✓** of **✗**. Wat goed was, weet je voortaan precies. Van wat fout was, noemt hij zijn drie grootste klachten precies en mompelt hij over de rest (een hint). Een retake leert je dus de volgende.
+  - **Easy:** alles staat er al als hint, plus de twee belangrijkste precies. **Pro:** je begint blind.
+  - Wat je leert, onthoud je per rapper (ook in je save). Bij **Regular** ken je al zijn hints, bij **Homie** alles.
+- **Rappers groeien mee.** Hoe beter je band, hoe meer ze verwachten van een release. Elke rapper heeft drie eisen (bij Regular, Homie en Day One), bijvoorbeeld een echt nummer (8+ maten), een intro voor de vocal, een hook die terugkomt, een drop of ruimte voor twee verses.
+  - Je ziet ze als gouden chips (**EXPECTS …**), live gecheckt op je tijdlijn.
+  - Bij FINISH kost elke gemiste eis een ster, en elke gehaalde eis levert 15% extra op. Het resultaatscherm laat zien wat je gehaald hebt.
+  - Gaat je band een niveau omhoog, dan appt de rapper wat hij vanaf nu wil.
 
 ## In v0.19: intro, eerste nacht en drie nieuwe rappers
 - **Intro:** een nieuwe save begint met vier korte kaarten: wie je bent, wat je doet en hoe een nacht werkt. SPATIE = volgende, ESC = overslaan.

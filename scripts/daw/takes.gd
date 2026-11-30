@@ -29,17 +29,20 @@ static func make(seq: Sequencer, rapper: Dictionary, start_bar: int, bars: int, 
 	rng.seed = seed
 	var sigma := 4.0 if "mic_pro" in upgrades else 7.0  # a good mic: a steadier take
 	var out: Array = []
+	var facets := {}  # a facet passes the take when it passes in every bar that has a beat
 	for b in bars:
 		var pat := seq.bar_pattern(start_bar + b)
 		var res: Dictionary = {"score": 0, "notes": ["No beat under this bar."]}
 		if not pat.is_empty():
 			res = seq.evaluate_with(pat, func(): return Judge.evaluate(seq, rapper, upgrades))
+			for fid in res.facets.keys():
+				facets[fid] = bool(facets.get(fid, true)) and bool(res.facets[fid])
 		var delta := int(round(clampf(rng.randfn(0.0, sigma), -22.0, 12.0)))
 		out.append({
 			"score": clampi(int(res.score) + delta + hype, 0, 100), "beat": int(res.score), "delta": delta,
 			"notes": (res.notes as Array).slice(0, 3),
 		})
-	var take := {"id": 0, "n": 0, "rapper": str(rapper.id), "seed": seed, "bars": out, "thumps": [],
+	var take := {"id": 0, "n": 0, "rapper": str(rapper.id), "seed": seed, "bars": out, "thumps": [], "facets": facets,
 		"voice": float(rapper.get("voice_hz", 140.0)), "style": str(rapper.get("style", "Boom bap")),
 		"score": 0, "stars": 1, "label": ""}
 	refresh(take)

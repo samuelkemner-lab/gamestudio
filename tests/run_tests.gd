@@ -1238,7 +1238,7 @@ func _run() -> void:
 	check(Bond.points(gs, "lil_tear") == 14, "4-star hot session: +14")
 	gs.inbox = []
 	var lv_up := Bond.on_release(gs, "lil_tear", 3, false)
-	check(lv_up == 1 and gs.inbox[-1].text.contains("REGULAR"), "level up to Regular: Lil Tear texts you")
+	check(lv_up == 1 and gs.inbox[-2].text.contains("REGULAR") and gs.inbox[-1].text.contains("from now on: a real song"), "level up to Regular: Lil Tear texts you, and now expects a real song")
 	check(Bond.extra_takes(gs, "lil_tear") == 1, "Regular: one extra take")
 	gs.bonds.lil_tear = 60
 	check(is_equal_approx(Bond.pay_bonus(gs, "lil_tear"), 0.10), "Homie: +10% pay")
@@ -1344,6 +1344,9 @@ func _run() -> void:
 
 	# ---------- v0.19: intro + first-night coach ----------
 	_test_tutorial(main)
+
+	# ---------- v0.20: discover what a rapper wants; they expect more as the bond grows ----------
+	_test_growth(main)
 
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
@@ -1468,7 +1471,7 @@ func _test_roster(main: Node) -> void:
 	var all := Rappers.all()
 	check(all.size() == 7 and not Rappers.by_id("nova").is_empty() and not Rappers.by_id("kabaal").is_empty() and not Rappers.by_id("oma_riet").is_empty(),
 		"7 rappers: Nova Blu, Kabaal and Oma Riet join")
-	var keys := ["flow", "again", "banter", "react_good", "react_bad", "answers", "bond_lines", "titles", "chart_line", "brief_easy", "brief_pro", "dm"]
+	var keys := ["flow", "again", "banter", "react_good", "react_bad", "answers", "bond_lines", "titles", "chart_line", "vibe", "asks", "dm"]
 	for r in all:
 		var missing := keys.filter(func(k): return not r.has(k))
 		var lines_ok: bool = (r.lines as Dictionary).has_all(["hello", "wait", "recording", "great", "ok", "bad", "angry", "pay"])
@@ -1489,7 +1492,7 @@ func _test_roster(main: Node) -> void:
 	check(Charts.title_for("kabaal", 0) == "MAASBOULEVARD DRIFT" and Charts.reaction({"rapper": "oma_riet", "pos": 3}).begins_with("#3!"), "titles and chart reactions come from the rapper block")
 	gs.bonds.erase("nova")
 	Bond.add(gs, "nova", 25)
-	check(str(gs.inbox[-1].text).contains("fun to work with"), "bond level-up text comes from the rapper block")
+	check(str(gs.inbox[-2].text).contains("fun to work with") and str(gs.inbox[-1].text).contains("comes back"), "bond level-up text (and Nova's first ask: a hook) come from the rapper block")
 	var flow_take := Takes.make(seq, Rappers.OMA_RIET, 0, 1, 7, [])
 	flow_take.rapper = "oma_riet"
 	check((Takes.render(flow_take, 1, 78.0).peaks as PackedFloat32Array).size() > 10, "Oma Riet raps on her own flow")
@@ -1517,6 +1520,115 @@ func _test_roster(main: Node) -> void:
 	check(int(summary.get("stars", 0)) >= 3 and bool(gs.buffs.gift) and gs.noise == 0.0 and str(summary.buff_text).contains("neighbours"),
 		"a good session with Oma Riet: the neighbours calm down (%d stars)" % int(summary.get("stars", 0)))
 	sess.state = Session.State.IDLE
+
+
+func _live_chips(ui: LooprUI) -> Array:
+	return ui._sess_chips.get_children().filter(func(c): return not c.is_queued_for_deletion()).map(func(c): return str(c.get_child(0).text))
+
+
+func _test_growth(main: Node) -> void:
+	var seq: Sequencer = main.sequencer
+	var sess: Session = main.session
+	var gs: GameState = main.game
+	var ui: LooprUI = main.loopr
+	var earl := Rappers.BIG_EARL
+	const TPB := DawProject.TPB
+	var step := func(n: int) -> void:
+		for i in n:
+			seq._process(seq.step_length() * 1.001)
+	# the brief's facets are exactly what the judge checks
+	for r in Rappers.all():
+		_ideal_beat(seq, r)
+		var res := Judge.evaluate(seq, r)
+		var ids: Array = Taste.facets(r).map(func(f): return f.id)
+		var extra: Array = (res.facets.keys() as Array).filter(func(k): return not k in ids)
+		var unchecked: Array = ids.filter(func(i): return not res.facets.has(i))
+		check(extra.is_empty() and unchecked.is_empty(), "%s: every judge check is a brief facet (%d) %s%s" % [r.name, ids.size(), str(extra), str(unchecked)])
+	# Pro: start blind, a take teaches you
+	gs.reset()
+	sess.easy_mode = false
+	sess.book(earl)
+	sess.state = Session.State.WAITING
+	check(Taste.known_count(gs, earl) == 0 and Taste.brief(gs, earl, {}).all(func(c): return c.text == "???"), "Pro: a new rapper is a blank brief (%d facets to discover)" % Taste.facets(earl).size())
+	_boom_bap(seq, false)  # no swing, no ghost snare
+	_arrange(seq, [0, 0, 0, 0])
+	seq.edit(func(): seq.project.cycle.on = false)
+	seq.seek(0)
+	main.open_loopr()
+	sess.record_take()
+	step.call(16 + 64)
+	check(int(sess.last.learned) >= 8 and Taste.know(gs, "big_earl", "swing") == Taste.EXACT and not bool(sess.facets_last.swing) and bool(sess.facets_last.bpm),
+		"one take later you know what he checked (%d facets): swing ✗, tempo ✓" % int(sess.last.learned))
+	ui.update_session()
+	var texts := _live_chips(ui)
+	check(texts.has("✗ swing 15–45%") and texts.any(func(x): return str(x).begins_with("✓ ") and str(x).ends_with(" right")), "the brief shows it: ✗ swing 15–45%, and the rest folded into ✓ N right")
+	sess._leave()
+	sess.state = Session.State.IDLE
+	main.close_loopr()
+	# Easy: everything hinted, the two that matter most spelled out
+	gs.reputation = 6
+	gs.booked_today.clear()
+	sess.easy_mode = true
+	sess.book(Rappers.NOVA)
+	var nb := Taste.brief(gs, Rappers.NOVA, {})
+	check(nb.all(func(c): return int(c.state) >= 1) and nb.filter(func(c): return int(c.state) == 2).size() == 2 and str(nb[0].text) == "98–112 BPM",
+		"Easy: every facet of Nova hinted, the top two exact")
+	sess._leave()
+	sess.state = Session.State.IDLE
+	# Homie: you remember everything they like
+	gs.bonds.ghost = 50
+	gs.street_cred = 8
+	sess.easy_mode = false
+	sess.book(Rappers.GHOST)
+	check(Taste.known_count(gs, Rappers.GHOST) == Taste.facets(Rappers.GHOST).size(), "Homie with Ghost: you know his whole taste")
+	sess._leave()
+	sess.state = Session.State.IDLE
+	# asks, checked on the timeline
+	seq.select_pattern(1)
+	seq.clear()
+	for st in [0, 8]:
+		seq.set_step(0, st, true)
+	seq.select_pattern(0)
+	_arrange(seq, [0, 0, 0, 0])
+	check(not Asks.check("song", seq) and not Asks.check("hook", seq) and not Asks.check("drop", seq), "a 4-bar loop: no song, no hook, no drop")
+	_arrange(seq, [0, 0, 1, 1, 0, 0, 1, 1])
+	check(Asks.check("song", seq) and Asks.check("hook", seq), "8 bars A A B B A A B B: a song with a hook that comes back")
+	_arrange(seq, [0, 0, -1, 0, 0])
+	check(Asks.check("drop", seq), "a bar without drums between beats = a drop")
+	var p := seq.project
+	seq.edit(func():
+		var cid := p.new_clip(4, 1)
+		p._insert(p.track_of_type("vocal"), TPB, 4 * TPB, cid, {"src_len": 4 * TPB})
+		return true)
+	check(Asks.check("intro", seq) and not Asks.check("verses", seq), "vocal from bar 2: an intro; 4 vocal bars: not two verses")
+	# a release with Earl at Regular: he expects a real song
+	gs.bonds.big_earl = 20
+	gs.booked_today.clear()
+	check(Asks.active(gs, earl).size() == 1 and str(Asks.active(gs, earl)[0].kind) == "song", "Regular with Earl: he expects a real song")
+	sess.easy_mode = true
+	sess.book(earl)
+	sess.state = Session.State.WAITING
+	_boom_bap(seq)
+	_arrange(seq, [0, 0, 0, 0])
+	seq.seek(0)
+	main.open_loopr()
+	sess.record_take()
+	step.call(16 + 64)
+	var comp_stars := int(sess.best.stars)
+	var loop_release := sess.finish()
+	check(not bool(loop_release.asks[0].ok) and int(loop_release.stars) == maxi(comp_stars - 1, 1), "a 4-bar loop for Earl: missed ask, −1 star (%d → %d)" % [comp_stars, int(loop_release.stars)])
+	sess.state = Session.State.IDLE
+	gs.booked_today.clear()
+	sess.book(earl)
+	sess.state = Session.State.WAITING
+	_arrange(seq, [0, 0, 0, 0, 0, 0, 0, 0])
+	seq.seek(0)
+	sess.record_take()
+	step.call(16 + 64)
+	var song_release := sess.finish()
+	check(bool(song_release.asks[0].ok) and int(song_release.stars) == int(sess.best.stars), "8 bars: ask met, no star lost, +15% pay")
+	sess.state = Session.State.IDLE
+	main.close_loopr()
 
 
 func _test_tutorial(main: Node) -> void:

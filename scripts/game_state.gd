@@ -60,6 +60,7 @@ var records := {}
 # Bonds with rappers {rapper_id: points} and the morning city chart (MAAS TOP 20)
 var bonds := {}
 var charts := {}
+var known := {}  # what you know about each rapper's taste {rapper_id: {facet_id: 1 = hint, 2 = exact}} (Taste)
 
 const MAMA := ["Are you eating well, jongen? x Mama", "Your aunt says she saw you on the internet. Is that good?",
 	"Sunday dinner at 5. Bring that rapper friend, he looks hungry.", "Did you sleep at all this week? Answer me.",
@@ -460,6 +461,7 @@ func reset() -> void:
 	outfit = {}
 	records = {}
 	bonds = {}
+	known = {}
 	charts = {}
 	changed.emit()
 
@@ -478,7 +480,7 @@ func save() -> void:
 			"estep": estep, "deliveries": deliveries,
 			"xp": xp, "streak": streak, "last_release_day": last_release_day, "goals_done": goals_done, "stats": stats,
 			"energy": energy, "effects": effects, "items": items, "night": night,
-			"clothes": clothes, "outfit": outfit, "records": records, "bonds": bonds, "charts": charts,
+			"clothes": clothes, "outfit": outfit, "records": records, "bonds": bonds, "charts": charts, "known": known,
 		}))
 
 
@@ -527,7 +529,7 @@ func load_game() -> void:
 			stats.merge(stt, true)
 		energy = float(d.get("energy", 100.0))
 		clothes = d.get("clothes", [])
-		for key in ["effects", "items", "night", "outfit", "records", "bonds", "charts"]:
+		for key in ["effects", "items", "night", "outfit", "records", "bonds", "charts", "known"]:
 			var v = d.get(key, {})
 			if v is Dictionary:
 				set(key, v)

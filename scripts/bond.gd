@@ -50,8 +50,12 @@ static func add(gs: GameState, rid: String, delta: int) -> int:
 	gs.bonds[rid] = clampi(points(gs, rid) + delta, 0, 200)
 	var after := level(gs, rid)
 	if after > before:
-		var lines: Array = Rappers.by_id(rid).get("bond_lines", ["we good."])
-		gs.message(str(Rappers.by_id(rid).name), "%s  [%s]" % [lines[clampi(after - 1, 0, lines.size() - 1)], str(LEVELS[after].name).to_upper()])
+		var r := Rappers.by_id(rid)
+		var lines: Array = r.get("bond_lines", ["we good."])
+		gs.message(str(r.name), "%s  [%s]" % [lines[clampi(after - 1, 0, lines.size() - 1)], str(LEVELS[after].name).to_upper()])
+		var ask := Asks.unlocked_at(r, after)
+		if not ask.is_empty():
+			gs.message(str(r.name), "%s  (from now on: %s)" % [ask.line, ask.text])
 		return after
 	return -1
 

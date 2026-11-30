@@ -60,7 +60,11 @@ var _tut_t := 0.0
 var _tut_edits := 0
 var _confirm_new := false
 var _jobs_label: Label
-var _fish_line: MeshInstance3D  # chosen destination, waiting for "check in or not"
+var _fish_line: MeshInstance3D
+var _police_label: Label
+var _cop_b: CityBuilder  # the place whose police are dealing with you
+var _cop_reasons: Array = []
+var _cop_officer: NPC
 const DISTRICT_ORIGINS := {"centraal": Vector3(0, 0, 1500), "markt": Vector3(0, 0, 2200), "haven": Vector3(0, 0, 2900)}
 const METRO_ORIGIN := Vector3(0, -80, 3600)
 var _monitor_vp: SubViewport
@@ -185,6 +189,9 @@ func _ready() -> void:
 	for d in districts.values():
 		d.set_player(player)
 		d.game = game
+	for b in places():
+		_hook_police(b)
+	player.thrown.connect(_on_thrown)
 	_activate_area("room")
 
 	_build_hud()
@@ -370,6 +377,7 @@ func _process(delta: float) -> void:
 	_zoef_update()
 	_step_update()
 	_update_fish_line()
+	_update_police_hud()
 	if _banner_t > 0.0:
 		_banner_t -= delta
 		_banner.modulate.a = clampf(_banner_t * 2.0, 0.0, 1.0)
@@ -582,6 +590,8 @@ func _on_interacted(target: Object) -> void:
 				_ride_menu("bus")
 		"taxi":
 			_taxi_menu()
+		"officer":
+			_talk_officer(target.get_meta("npc"))
 		"car":
 			_try_car(target)
 		"traffic_car":
@@ -769,6 +779,8 @@ func _end_talk() -> void:
 	_set_ui_mode(false)
 	if mode == "inspect":
 		_resolve_inspection("pay")  # walking away from an inspector = you pay
+	elif mode == "police":
+		_police_choice("walk")  # ESC on the police = you try to walk away
 	if _talk_npc and _talk_npc != session.npc:
 		_talk_npc.pause_route(1.0)
 	_talk_npc = null
@@ -786,6 +798,7 @@ func builder_for(id: String) -> CityBuilder:
 
 ## Show/process only the place you're in. All outdoor places share the Zuidkade night environment.
 func _activate_area(id: String) -> void:
+	var prev := builder_for(area)
 	area = id
 	in_city = id != "room"
 	var outdoor := id != "room"
@@ -813,7 +826,11 @@ func _activate_area(id: String) -> void:
 			if b != city:
 				b.apply_weather(game.weather)
 			b.sync_services(game.now())
+			if b != prev:
+				b.police.on_enter(game.now())
 			b.update_hours(game.minutes)
+	if prev and prev != builder_for(id):
+		prev.police.on_leave(game.now())
 	city.set_audio_active(id == "zuidkade")
 	for k in districts:
 		(districts[k] as DistrictBuilder).set_audio_active(id == k)
@@ -911,6 +928,8 @@ func go_to_sleep() -> void:
 	if in_city:
 		_leave_city()
 	var night := game.sleep()
+	for b in places():
+		b.police.reset()
 	_update_jobs()
 	results.show_night(night)
 	_set_ui_mode(true)
@@ -1340,6 +1359,8 @@ func use_item(id: String) -> void:
 	var line := Vitals.use(game, id)
 	_play_sfx({"joint": AmbienceSynth.lighter(), "raket": AmbienceSynth.pssht(), "pils": AmbienceSynth.gulp(), "water": AmbienceSynth.gulp()}.get(id, AmbienceSynth.gulp()))
 	show_toast(line)
+	if id in ["joint", "pils"] and in_city and area != "metro":
+		report_offense(id, player.global_position)  # blow / alcohol ban on the street
 
 
 func _nearest_flock() -> PigeonFlock:
@@ -1408,13 +1429,7 @@ func _vitals_tick() -> void:
 				show_toast("The RAKET wears off. Your legs feel like concrete. (Water helps)")
 			"tired":
 				show_toast("You're running on fumes. Coffee, RAKET or food. Or bed.")
-	# drunk on a step near the police car by the casino
-	if area == "zuidkade" and player.riding and Vitals.drunk_level(game) > 0.3 and not game.night.get("dui", false):
-		if city.to_local(player.global_position).distance_to(Vector3(-38.5, 0, 4.7)) < 14.0:
-			game.night.dui = true
-			player.dismount()
-			_fine(80, -1)
-			show_toast("Officer Dekker: \"Off the step. You're drunk.\" €80 fine.  −1 REP")
+	# (drunk on the e-step: the police on foot see that now, PolicePatrol "drunk_step")
 
 
 func _apply_vitals(delta: float) -> void:
@@ -1557,6 +1572,7 @@ func _gate_choice(id: String) -> void:
 	else:
 		game.night.metro_card = {"in": st, "paid": false, "rode": false}
 		game.stats.dodges = int(game.stats.get("dodges", 0)) + 1
+		report_offense("gate", player.global_position)
 	enter_metro(st)
 
 
@@ -1672,6 +1688,8 @@ func _on_menu_choice(mode: String, id: String) -> void:
 			_board(_pending_ride.kind, _pending_ride.dest, id == "checkin")
 		"gate":
 			_gate_choice(id)
+		"police":
+			_police_choice(id)
 		"taxi":
 			_take_taxi(id)
 		"inspect":
@@ -1787,8 +1805,198 @@ func _traffic_car(target: Object) -> void:
 ## Something the police could see or hear (C3: PolicePatrol). Kinds: Police.OFFENSES.
 func report_offense(kind: String, where: Vector3) -> void:
 	var b := builder_for(area)
-	if b and b.police:
-		b.police.call("report", kind, where)
+	if b and in_city:
+		b.police.report(kind, where)
+
+
+# ---------- Police on foot (PolicePatrol per place, rules in Police) ----------
+
+## Every street place: Zuidkade + the three districts.
+func places() -> Array[CityBuilder]:
+	var out: Array[CityBuilder] = [city]
+	for d in districts.values():
+		out.append(d)
+	return out
+
+
+func _hook_police(b: CityBuilder) -> void:
+	var pp: PolicePatrol = b.police
+	pp.main = self
+	pp.stop_reached.connect(_on_police_stop.bind(b))
+	pp.caught.connect(_on_police_caught.bind(b))
+	pp.escaped.connect(_on_police_escaped)
+	pp.noticed.connect(show_toast)
+
+
+## An officer walked up to you: show your ID, ask why, walk away or run.
+func _on_police_stop(officer: NPC, reasons: Array, b: CityBuilder) -> void:
+	_cop_b = b
+	_cop_reasons = reasons
+	_cop_officer = officer
+	if player.riding:
+		player.dismount()
+	if city_ui.visible:
+		city_ui.close()
+	if phone.visible:
+		toggle_phone()
+	var now := game.now()
+	var why := Police.why(str(reasons[0])) if not reasons.is_empty() else "Routine check."
+	officer.say(why if not reasons.is_empty() else Police.line("check", now), 4.0)
+	var sub := "Politie · %s" % why
+	if Police.risk_area(b.station_id, now):
+		sub += "  ·  risk area tonight: they may search anyone"
+	_talk_npc = null
+	_talk_mode = "police"
+	talk_ui.open(officer.display_name, sub, [
+		["Show your ID", "id"],
+		["\"What's this about, officer?\"", "why"],
+		["Walk away", "walk"],
+		["Run", "run"]])
+	_set_ui_mode(true)
+
+
+func _police_choice(id: String) -> void:
+	var b := _cop_b
+	if b == null:
+		return
+	var now := game.now()
+	var mood := Police.mood_at(now)
+	var o := _cop_officer
+	var serious: bool = "drunk_step" in _cop_reasons or "car_alarm" in _cop_reasons
+	match id:
+		"run":
+			b.police.resolve("run")
+			show_toast("You bolt. Break their line of sight and keep going.")
+		"walk":
+			if mood == "calm" and not serious:
+				o.say("Fine. But I've got my eye on you.", 3.0)
+				b.police.resolve("walk")
+				show_toast("They let you walk. For now.")
+			else:
+				o.say("Not so fast. ID. And turn out your pockets.", 3.0)
+				_police_check(b, true)
+		"why":
+			var why := Police.why(str(_cop_reasons[0])) if not _cop_reasons.is_empty() else "Routine check. It's late."
+			if mood != "hard" and not serious and randf() < (0.5 if mood == "calm" else 0.25):
+				o.say(why + " ...Alright. Consider it a warning.", 4.0)
+				game.night.police_stops = int(game.night.get("police_stops", 0)) + 1
+				b.police.resolve("done")
+				show_toast("You talked it through. Just a warning.")
+			else:
+				o.say(why if mood != "hard" else "I ask the questions here. ID.", 3.5)
+				_police_check(b, mood == "hard")
+		_:
+			_police_check(b, false)
+
+
+## ID check, maybe a search, and whatever what they saw costs you.
+func _police_check(b: CityBuilder, force_frisk: bool) -> void:
+	var now := game.now()
+	var md := Police.mood(now)
+	var stops := int(game.night.get("police_stops", 0))
+	var contraband: bool = "joint" in _cop_reasons or "pils" in _cop_reasons
+	var frisk_p: float = float(md.frisk) + (0.2 if Police.risk_area(b.station_id, now) else 0.0) + 0.1 * stops
+	var frisked: bool = force_frisk or contraband or randf() < frisk_p
+	var serious: bool = "drunk_step" in _cop_reasons or "car_alarm" in _cop_reasons
+	var warning: bool = stops == 0 and game.reputation >= 25 and Police.mood_at(now) != "hard" and not serious
+	var res := Police.outcome(game, _cop_reasons, frisked, warning)
+	var took: Array = []
+	for item in res.take:
+		for k in int(res.take[item]):
+			Vitals.take(game, item)
+		took.append("%d %s" % [int(res.take[item]), str(Vitals.ITEMS[item].name).to_lower()])
+	if int(res.fine) > 0:
+		_fine(int(res.fine), int(res.rep))
+	elif int(res.rep) != 0:
+		game.add(0, int(res.rep), 0)
+	game.night.police_stops = stops + 1
+	game.stats.police_stops = int(game.stats.get("police_stops", 0)) + 1
+	var parts: Array = ["ID checked"]
+	if frisked:
+		parts.append("frisked")
+	if not took.is_empty():
+		parts.append("they took " + ", ".join(took))
+	parts.append("€%d fine" % int(res.fine) if int(res.fine) > 0 else "no fine")
+	var said: String = " ".join(res.lines) if not res.lines.is_empty() else "Alright. You can go."
+	if warning:
+		said = "Hey, the Kade 17 guy. Keep it clean tonight."
+	_cop_officer.say(said, 4.0)
+	show_toast("Politie: %s.  %s" % [", ".join(parts), said])
+	b.police.resolve("done")
+
+
+## Caught after running: two hours at the station, €150, they take what you shouldn't have, −3 REP.
+func _on_police_caught(reasons: Array, b: CityBuilder) -> void:
+	talk_ui.visible = false
+	_talk_mode = ""
+	if player.riding:
+		player.dismount()
+	var took := Vitals.count(game, "joint") + (Vitals.count(game, "pils") if "pils" in reasons else 0)
+	while Vitals.take(game, "joint"):
+		pass
+	if "pils" in reasons:
+		while Vitals.take(game, "pils"):
+			pass
+	_fine(Police.ARREST_FINE, -3)
+	game.stats.arrests = int(game.stats.get("arrests", 0)) + 1
+	b.police.reset()
+	game.minutes += Police.ARREST_MINUTES
+	fade_through(func():
+		_set_ui_mode(false)
+		var c := go_street_area("centraal")
+		player.global_position = c.metro_exit_point()
+		player.rotation.y = c.metro_exit_yaw()
+		player.velocity = Vector3.ZERO
+		show_toast("Arrested. Two hours at the station on the Stationsplein. €%d fine, −3 REP%s." % [Police.ARREST_FINE, ", they kept %d item%s" % [took, "" if took == 1 else "s"] if took > 0 else ""]))
+
+
+func _on_police_escaped() -> void:
+	game.add(0, 0, 1)
+	game.stats.escapes = int(game.stats.get("escapes", 0)) + 1
+	show_toast("You lost them.  +1 CRED")
+
+
+func _talk_officer(n: NPC) -> void:
+	var b := builder_for(area)
+	n.face(player.global_position)
+	if b and b.police.heat >= float(Police.mood(game.now()).stop_at) * 0.6:
+		n.say("Funny you should come over. ID, please.", 3.0)
+		_on_police_stop(n, b.police.reasons.duplicate(), b)
+		return
+	n.say(Police.pick(["Evening.", "Everything alright?", "Keep it calm tonight, yeah?", "Go home, it's late."]), 2.5)
+
+
+## Throwing things at people (in the street, where they can see it).
+func _on_thrown(body: RigidBody3D) -> void:
+	if not in_city or area == "metro":
+		return
+	var b := builder_for(area)
+	var fwd: Vector3 = -player.camera.global_transform.basis.z
+	for p: NPC in b.pedestrians:
+		var to: Vector3 = p.global_position - player.global_position
+		if p.visible and to.length() < 10.0 and fwd.dot(to.normalized()) > 0.8:
+			report_offense("throw", body.global_position)
+			return
+
+
+func _update_police_hud() -> void:
+	var b := builder_for(area) if in_city and area != "metro" else null
+	var pp: PolicePatrol = b.police if b else null
+	var show: bool = pp != null and (pp.state != "patrol" or (pp.seen and pp.heat > 1.0))
+	_police_label.visible = show and not _ui_open()
+	if not show:
+		return
+	var bars := clampi(int(round(pp.heat / 10.0)), 0, 10)
+	var txt := "POLITIE   [%s%s]   watching you" % ["|".repeat(bars), " ".repeat(10 - bars)]
+	match pp.state:
+		"hail":
+			txt = "POLITIE   they want a word   ·   walk away / run = chase"
+		"chase":
+			txt = "POLITIE CHASE   ·   break their line of sight   %.0f / %.0f s" % [pp.lost_t, float(Police.mood(game.now()).lose)]
+		"search":
+			txt = "POLITIE   searching the area"
+	_police_label.text = txt
+	_police_label.modulate = Color("ff6b6b") if pp.state == "chase" and fmod(_t, 0.5) < 0.25 else Color.WHITE
 
 
 # ---------- Taxi (the only car you can get into) ----------
@@ -2328,6 +2536,16 @@ func _build_hud() -> void:
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	scol.add_child(clock_label)
 
+	_police_label = UIKit.label("", 16, Color("cfe0ff"))
+	_police_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.1))
+	_police_label.add_theme_constant_override("outline_size", 7)
+	_police_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_police_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_police_label.offset_left = -360
+	_police_label.offset_right = 360
+	_police_label.offset_top = 18
+	_police_label.visible = false
+	hud.add_child(_police_label)
 	_hotbar = UIKit.label("", 14, Color(0.9, 0.88, 1.0, 0.85))
 	_hotbar.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.07))
 	_hotbar.add_theme_constant_override("outline_size", 6)

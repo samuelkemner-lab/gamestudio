@@ -509,13 +509,33 @@ func _run() -> void:
 			main.city.sync_services(main.game.now())
 			main.city.update_hours(main.game.minutes)
 			main.city.set_process(false)
-			pl.global_position = main.city.to_global(Vector3(CityBuilder.BUS_STOP_X - 12.0, 0.05, -8.2))
-			pl.look_at(main.city.to_global(Vector3(CityBuilder.BUS_STOP_X - 2.0, 1.4, -4.5)), Vector3.UP)
+			pl.global_position = main.city.to_global(Vector3(CityBuilder.BUS_STOP_X + 15.0, 0.05, -7.6))
+			pl.look_at(main.city.to_global(Vector3(CityBuilder.BUS_STOP_X - 2.0, 1.5, -5.6)), Vector3.UP)
 			pl.rotation.x = 0.0
 			pl.camera.rotation.x = deg_to_rad(-2.0)
 			await settle.call(40)
 			await _save(out + "/shot_t_busstop.png")
 			main.city.set_process(true)
+		if "t_police" in tviews:
+			main.travel(true)
+			main.game.minutes = 28 * 60  # 04:00: two duos, flashlights
+			main.game.frac = 0.0
+			main.city.update_hours(main.game.minutes)
+			var pp: PolicePatrol = main.city.police
+			pp.enabled = false
+			var o: Array[NPC] = pp.active()
+			o[0].position = Vector3(-21.0, 0, -9.0)
+			o[0].rotation.y = deg_to_rad(80.0)
+			o[1].position = Vector3(-21.6, 0, -8.0)
+			o[1].rotation.y = deg_to_rad(80.0)
+			o[0].say("Evening. Hold on a second, please.", 30.0)
+			pl.global_position = main.city.to_global(Vector3(-15.5, 0.05, -8.0))
+			pl.look_at(main.city.to_global(Vector3(-21.2, 1.25, -8.6)), Vector3.UP)
+			pl.rotation.x = 0.0
+			pl.camera.rotation.x = deg_to_rad(-4.0)
+			await settle.call(40)
+			await _save(out + "/shot_t_police.png")
+			pp.enabled = true
 		if "t_tramstop" in tviews or "t_tram_inside" in tviews:
 			main.travel(true)
 			var e: Dictionary = main.city.tram4

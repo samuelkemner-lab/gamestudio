@@ -693,6 +693,8 @@ func _run() -> void:
 		for i in n:
 			main._process(0.05)
 			main.transit._process(0.05)
+			for c in main.transit.commuters:
+				c._process(0.05)
 			var ab: CityBuilder = main.builder_for(main.area)
 			if ab:
 				ab._process(0.05)
@@ -712,7 +714,11 @@ func _run() -> void:
 	check(main.area == "zuidkade" and gs.money == tt_m0, "back up without riding: checked out, €%d back" % Transit.FARE)
 	main._on_interacted(city.metro_entrance)
 	main.talk_ui.choose("gate_in")
-	# wait on the platform with the real clock until the 22:37 train is in
+	# wait on the platform with the real clock until the 22:37 train is in (two people waiting for it)
+	for m in tr.crowd_entry.crowd:
+		m.state = "wait"
+		(m.npc as NPC).position = m.wait
+		tr._commuter_show(m.npc, true)
 	var tt_arrived_at := -1.0
 	for k in 400:
 		tt_tick.call(1)
@@ -724,7 +730,7 @@ func _run() -> void:
 	var tt_moves: Array = []
 	for m in tr.crowd_entry.crowd:
 		tt_moves.append(str(m.state))
-	check("board" in tt_moves or "alight" in tt_moves, "doors open: people get on / off (%s)" % ", ".join(tt_moves))
+	check(tt_moves == ["board", "board"], "doors open: the people waiting get on (%s)" % ", ".join(tt_moves))
 	var tt_fare0 := gs.money
 	main._on_interacted(tr.door_bodies[2])
 	check(main.talk_ui.visible and main._talk_mode == "metro", "destination menu at the door")
@@ -940,6 +946,7 @@ func _run() -> void:
 	city.sync_services(float(Timetable.slots("bus38", "zuidkade")[1]) + 30.0)
 	check(city.bus38.state == "away" and not (city.bus38.node as Node3D).visible, "…and 30 min later it's gone")
 	# ---------- v0.21 C2: cars are solid and locked ----------
+	city.police.enabled = false  # the police get their own section (_test_police)
 	var c2_moving := 0
 	for c in city.cars:
 		if not c.has("line") and c.has("body") and (c.body as StaticBody3D).collision_layer == 1:
@@ -982,6 +989,8 @@ func _run() -> void:
 	for k in 240:
 		city._drive(0.05)
 	check(float(c2_car_node.get_meta("alarm_left")) <= 0.0 and not city._alarms.has(c2_car_node), "the alarm stops after 10 s")
+	city.police.reset()
+	city.police.enabled = true
 	# home from anywhere at dawn
 	main.travel(false)
 	check(main.area == "room" and main.room.visible and not mk.visible, "travel home from a district")
@@ -1504,11 +1513,187 @@ func _run() -> void:
 	# ---------- v0.20: discover what a rapper wants; they expect more as the bond grows ----------
 	_test_growth(main)
 
+	# ---------- v0.21: police on foot ----------
+	await _test_police(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
 	print("RESULT: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(failures)
+
+
+## v0.21 C3: police on foot. The roster by the hour, what they see, stopping you, chasing you, arresting you.
+func _test_police(main: Node) -> void:
+	var gs: GameState = main.game
+	var pl = main.player
+	var city: CityBuilder = main.city
+	gs.reset()
+	main.travel(true)
+	var pp: PolicePatrol = city.police
+	pp.enabled = false  # positioned by hand below; driven by hand with pp._process
+	pp.reset()
+	# the roster
+	check(Police.duos("zuidkade", 23 * 60) == 1 and Police.duos("zuidkade", 28 * 60) == 2, "Zuidkade: one duo at 23:00, two at 04:00")
+	check(Police.mood_at(23 * 60) == "calm" and Police.mood_at(25 * 60 + 30) == "strict" and Police.mood_at(28 * 60) == "hard", "calm before midnight, strict after, hard after 03:00")
+	check(Police.risk_area("haven", 28 * 60) and not Police.risk_area("markt", 28 * 60) and not Police.risk_area("haven", 23 * 60), "after 03:00 Centraal and the harbour are a risk area")
+	check(Police.duos("markt", 12 * 60) == 1 and Police.duos("haven", 12 * 60) == 0, "the roster covers the day too")
+	gs.minutes = 28 * 60
+	pp.roster(gs.now())
+	check(pp.active().size() == 4, "04:00: two duos on the street")
+	gs.minutes = 23 * 60
+	pp.roster(gs.now())
+	var act := pp.active()
+	check(act.size() == 2 and act[0].visible and not pp.officers[2].visible, "23:00: one duo, the others off duty")
+	check((act[0].get_meta("flashlight") as SpotLight3D).visible and act[0].display_name.begins_with("Officer "), "officers with names and flashlights")
+	var a: NPC = act[0]
+	var b: NPC = act[1]
+	var p0 := a.position
+	for k in 80:
+		pp.enabled = true
+		pp._process(0.05)
+	pp.enabled = false
+	check(a.position.distance_to(p0) > 1.5 and absf(a.position.z) < 40.0 and b.position.distance_to(a.position) < 2.5, "the duo walks its beat together")
+	# what they can see (people out of the way for a clean line of sight)
+	for p in city.pedestrians + city.commuters:
+		(p as NPC).body.collision_layer = 0
+	var stand := func(at: Vector3, yaw: float) -> void:
+		a.position = at
+		a.rotation.y = yaw
+		b.position = at + Vector3(-0.3, 0, 0.9)
+		b.rotation.y = yaw
+	stand.call(Vector3(-20, 0, -9.3), PI / 2.0)  # facing east, along the sidewalk
+	pl.global_position = city.to_global(Vector3(-12, 0.05, -9.3))
+	await physics_frame
+	var md := Police.mood(gs.now())
+	check(pp.sees_player(md), "an officer sees you 8 m in front of them")
+	pl.global_position = city.to_global(Vector3(-30, 0.05, -9.3))
+	await physics_frame
+	check(not pp.sees_player(md), "…but not behind their back")
+	pl.global_position = city.to_global(Vector3(-12, 0.05, -9.3))
+	var wall := city.solid(Vector3(0.4, 4, 4), Vector3(-16, 2, -9.3))
+	await physics_frame
+	check(not pp.sees_player(md), "…and not through a wall")
+	wall.queue_free()
+	await physics_frame
+	# sprinting in front of them: heat → "Hey, you!" → they walk up → the stop menu
+	pp.enabled = true
+	pp.duos[0].mode = "pause"  # they stand still while you run past
+	pp.duos[0].pause = 999.0
+	pl.sprinting = true
+	pl.velocity = Vector3(5, 0, 0)
+	for k in 300:
+		pp._process(0.05)
+		if pp.state == "hail":
+			break
+	pl.sprinting = false
+	pl.velocity = Vector3.ZERO
+	check(pp.state == "hail" and "sprint" in pp.reasons and pp.lead != null and pp.lead.bubble.visible, "sprinting past them: \"Hey, you!\" (%s %s %s)" % [pp.state, pp.reasons, pp.heat])
+	main._update_police_hud()
+	check(main._police_label.visible and "want a word" in main._police_label.text, "HUD: the police want a word (%s, %s, ui %s)" % [main._police_label.visible, main._police_label.text, main._ui_open()])
+	for k in 300:
+		pp._process(0.05)
+		if pp.state == "stop":
+			break
+	check(pp.state == "stop" and main.talk_ui.visible and main._talk_mode == "police", "they walk up to you: show your ID, ask why, walk away or run")
+	var m0 := gs.money
+	main.talk_ui.choose("id")
+	check(pp.state == "patrol" and pp.heat == 0.0 and gs.money == m0 and int(gs.night.get("police_stops", 0)) == 1, "running isn't a crime: ID checked, no fine")
+	# 04:00, hard: a pils in front of them is enough
+	gs.minutes = 28 * 60
+	pp.roster(gs.now())
+	a = pp.active()[0]
+	b = pp.active()[1]
+	stand.call(Vector3(-20, 0, -9.3), PI / 2.0)
+	for o in pp.active().slice(2):
+		o.position = Vector3(60, 0, 36.6)  # the other duo is far away
+	pl.global_position = city.to_global(Vector3(-15, 0.05, -9.3))
+	await physics_frame
+	Vitals.add_item(gs, "pils", 2)
+	gs.money = 400
+	main.use_item("pils")
+	check(pp.state == "hail" and "pils" in pp.reasons, "04:00: drinking a pils in front of them = a stop")
+	for k in 300:
+		pp._process(0.05)
+		if pp.state == "stop":
+			break
+	main.talk_ui.choose("id")
+	check(gs.money == 300 and Vitals.count(gs, "pils") == 0, "€100 fine for the open pils, the other one confiscated")
+	# run: chase; break the line of sight long enough and you're gone (01:30, strict: one duo)
+	gs.minutes = 25 * 60 + 30
+	pp.roster(gs.now())
+	stand.call(Vector3(-20, 0, -9.3), PI / 2.0)
+	pl.global_position = city.to_global(Vector3(-15, 0.05, -9.3))
+	await physics_frame
+	pp.heat = 100.0
+	pp._start_hail(gs.now())
+	for k in 300:
+		pp._process(0.05)
+		if pp.state == "stop":
+			break
+	main.talk_ui.choose("run")
+	check(pp.state == "chase", "you run: chase")
+	main._update_police_hud()
+	check("CHASE" in main._police_label.text, "HUD: break their line of sight")
+	var cred0 := gs.street_cred
+	pl.global_position = city.to_global(Vector3(55, 0.05, 36.6))
+	var hide := city.solid(Vector3(0.4, 6, 12), Vector3(52, 3, 36.6))
+	await physics_frame
+	for k in 400:
+		pp._process(0.05)
+		if pp.state != "chase":
+			break
+	hide.queue_free()
+	check(pp.state == "search" and gs.street_cred == cred0 + 1, "out of sight long enough: you lost them (+1 CRED) (%s, lost %.1f, seen %s)" % [pp.state, pp.lost_t, pp.seen])
+	# caught: arrested, two hours at the station, released at Centraal
+	stand.call(Vector3(-20, 0, -9.3), PI / 2.0)
+	pl.global_position = city.to_global(Vector3(-17, 0.05, -9.3))
+	await physics_frame
+	pp.reasons = ["sprint"]
+	pp.start_chase()
+	gs.money = 300
+	gs.reputation = 20
+	var rep0 := gs.reputation
+	var t0 := gs.minutes
+	for k in 200:
+		pp._process(0.05)
+		if main.area != "zuidkade":
+			break
+	check(main.area == "centraal" and gs.money == 300 - Police.ARREST_FINE and gs.reputation == rep0 - 3 and gs.minutes == t0 + Police.ARREST_MINUTES and int(gs.stats.get("arrests", 0)) == 1, "caught: arrested, €150, −3 REP, released at Centraal two hours later (%s %s %d %d)" % [main.area, pp.state, gs.money, gs.minutes - t0])
+	# leaving the place mid-chase = getting away; home is safe
+	main.travel(true)
+	pp.start_chase()
+	var cred1 := gs.street_cred
+	main.go_home()
+	check(main.area == "room" and gs.street_cred == cred1 + 1, "you made it home: they can't follow you in")
+	# they check other people too (harder late at night)
+	main.travel(true)
+	gs.minutes = 28 * 60
+	pp.roster(gs.now())
+	var ped: NPC = city.pedestrians[0]
+	ped.body.collision_layer = 1
+	ped.position = pp.duos[0].a.position + Vector3(6, 0, 0)
+	ped.resume_route()  # not busy with something else
+	pp.duos[0].mode = "walk"
+	check(pp.start_check(pp.duos[0], gs.now()), "the duo goes over to check someone")
+	var talked := false
+	for k in 400:
+		pp._process(0.05)
+		ped._process(0.05)
+		if ped.bubble.visible:
+			talked = true
+		if pp.duos[0].mode != "check":
+			break
+	check(talked and pp.duos[0].mode == "walk", "…ID, an answer back, and they move on")
+	check(Police.outcome(gs, ["drunk_step"], false, false).fine == 80 and Police.outcome(gs, ["car", "car_alarm"], false, false).fine == 280, "fines add up per thing they saw")
+	Vitals.add_item(gs, "joint", 4)
+	check(int(Police.outcome(gs, [], true, false).take.get("joint", 0)) == 4, "frisked with more than 2 joints: they take them all")
+	check(Police.outcome(gs, ["pils"], false, true).fine == 0, "a warning costs nothing")
+	for p in city.pedestrians + city.commuters:
+		(p as NPC).body.collision_layer = 1 if (p as NPC).visible else 0
+	pp.reset()
+	pp.enabled = true
+	main.travel(false)
 
 
 ## Catches "only works in tests" bugs: a function no game script calls (v0.10–v0.14 had four of them).

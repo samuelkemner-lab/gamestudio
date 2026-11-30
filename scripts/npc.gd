@@ -124,7 +124,7 @@ func _holder(bone: String) -> Node3D:
 
 func _add_accessory(kind: String, accent: Color) -> void:
 	# Every rapper holds a mic in the right hand (pedestrians, cops and inspectors don't)
-	if not kind in ["", "cop", "inspector"]:
+	if not kind in ["", "cop", "inspector", "politie"]:
 		var hand := _holder("Wrist.R")
 		_part(hand, _cyl(0.022, 0.13, 0.016), Vector3(0, 0.09, 0.03), _mat(Color("1a1a20"), 0.4))
 		var ball := SphereMesh.new()
@@ -163,6 +163,39 @@ func _add_accessory(kind: String, accent: Color) -> void:
 			var hand := _holder("Wrist.R")
 			_part(hand, _box(Vector3(0.07, 0.12, 0.025)), Vector3(0, 0.09, 0.04), _mat(Color("202228"), 0.5))
 			_part(hand, _box(Vector3(0.05, 0.04, 0.005)), Vector3(0, 0.11, 0.054), _glow(Color("3dff8a")))
+		"politie":
+			# Dutch beat cop: navy peaked cap with a white band, reflective bands on the vest,
+			# radio on the shoulder, duty belt, POLITIE on the back and a flashlight at night
+			var navy := _mat(Color("16203a"), 0.7)
+			var refl := _mat(Color("dfe5ec"), 0.35, 0.2)
+			_part(head, _cyl(0.12, 0.075, 0.125), Vector3(0, 0.205, -0.005), navy)
+			_part(head, _cyl(0.122, 0.028, 0.122), Vector3(0, 0.178, -0.005), _mat(Color("eef1f4"), 0.6))
+			_part(head, _box(Vector3(0.17, 0.012, 0.1)), Vector3(0, 0.166, 0.1), _mat(Color("0b0d14"), 0.3))
+			_part(head, _box(Vector3(0.035, 0.038, 0.01)), Vector3(0, 0.22, 0.12), silver)
+			for by in [-0.02, 0.07]:
+				_part(chest, _box(Vector3(0.34, 0.028, 0.27)), Vector3(0, by, 0.0), refl)
+			_part(chest, _box(Vector3(0.05, 0.08, 0.035)), Vector3(-0.1, 0.17, 0.11), _mat(Color("101114"), 0.5))
+			_part(chest, _box(Vector3(0.012, 0.06, 0.012)), Vector3(-0.115, 0.23, 0.11), _mat(Color("101114"), 0.5))
+			_part(chest, _box(Vector3(0.05, 0.03, 0.01)), Vector3(0.08, 0.12, 0.136), silver)
+			var hips := _holder("Hips")
+			_part(hips, _box(Vector3(0.33, 0.05, 0.25)), Vector3(0, 0.02, 0.0), _mat(Color("0c0c0f"), 0.5))
+			var back := TextMesh.new()
+			back.text = "POLITIE"
+			back.font_size = 64
+			back.pixel_size = 0.0016
+			back.depth = 0.002
+			_part(chest, back, Vector3(0, 0.0, -0.142), refl, Vector3(0, 180, 0))
+			var fl := SpotLight3D.new()
+			fl.name = "Flashlight"
+			fl.position = Vector3(0.18, 1.18, 0.25)
+			fl.rotation_degrees = Vector3(-16, 180, 0)
+			fl.light_color = Color("eef3ff")
+			fl.light_energy = 2.4
+			fl.spot_range = 13.0
+			fl.spot_angle = 20.0
+			fl.shadow_enabled = false
+			add_child(fl)
+			set_meta("flashlight", fl)
 		"punk":
 			_chain(chest, silver, 0.1)
 			_part(chest, _box(Vector3(0.05, 0.05, 0.01)), Vector3(0.08, 0.1, 0.13), _glow(accent))

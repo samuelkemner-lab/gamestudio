@@ -45,6 +45,7 @@ func build_district(id: String) -> void:
 			_haven()
 	_d_lights()
 	_d_people()
+	_d_police()
 	_d_bounds()
 	_decals()
 
@@ -183,11 +184,11 @@ func _d_people() -> void:
 			{"model": "worker_male", "name": "Sjaak", "persona": "nightshift", "voice_hz": 110.0},
 		],
 	}
-	var routes := [
-		[Vector3(-50, 0, -8.6), Vector3(40, 0, -8.6)],
-		[Vector3(50, 0, 8.4), Vector3(-30, 0, 8.4)],
-		[Vector3(-40, 0, 8.4), Vector3(-12, 0, 8.4)],
-		[Vector3(20, 0, -8.6), Vector3(50, 0, -8.6)],
+	var routes := [  # z ±9.4: behind the bus / tram shelters
+		[Vector3(-50, 0, -9.4), Vector3(40, 0, -9.4)],
+		[Vector3(50, 0, 9.4), Vector3(-30, 0, 9.4)],
+		[Vector3(-40, 0, 9.4), Vector3(-12, 0, 9.4)],
+		[Vector3(20, 0, -9.4), Vector3(50, 0, -9.4)],
 	]
 	var arr: Array = looks.get(district, [])
 	for i in arr.size():
@@ -203,6 +204,22 @@ func _d_people() -> void:
 		p.position = (r[0] as Vector3).lerp(r[1], _rng.randf())
 		pedestrians.append(p)
 		_walk_loop(p, r, _rng.randf() < 0.5)
+
+
+## Police on foot: two routes per district (a loop of the station square at Centraal).
+func _d_police() -> void:
+	var north := [Vector3(-52, 0, -9.3), Vector3(52, 0, -9.3)]
+	var south := [Vector3(52, 0, 9.3), Vector3(-52, 0, 9.3)]
+	match district:
+		"centraal":
+			_police_patrol(district, [
+				[Vector3(-30, 0, -12.0), Vector3(30, 0, -12.0), Vector3(30, 0, -18.5), Vector3(-30, 0, -18.5), Vector3(-30, 0, -12.0)],
+				south,
+			], [Vector3(22, 0, -12.0), Vector3(-6, 0, -12.0), Vector3(-16, 0, -12.0), Vector3(8, 0, 9.3)])
+		"markt":
+			_police_patrol(district, [north, south], [Vector3(-10, 0, 9.3), Vector3(48, 0, -9.3), Vector3(32, 0, -9.3)])
+		"haven":
+			_police_patrol(district, [north, [Vector3(52, 0, 11.5), Vector3(-52, 0, 11.5)]], [Vector3(-24, 0, -9.3), Vector3(46, 0, -9.3), Vector3(6, 0, -9.3)])
 
 
 func _d_bounds() -> void:

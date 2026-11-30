@@ -114,6 +114,11 @@ func build_city() -> void:
 	metro_entrance.set_meta("station", "zuidkade")
 	_traffic_lights()
 	_pedestrians()
+	# police on foot: the north sidewalk, and the south side + side street + quay
+	_police_patrol("zuidkade", [
+		[Vector3(-62, 0, -9.3), Vector3(62, 0, -9.3)],
+		[Vector3(-62, 0, 9.3), Vector3(13.2, 0, 9.3), Vector3(13.2, 0, 36.6), Vector3(-58, 0, 36.6)],
+	], [Vector3(-42, 0, -9.3), Vector3(0, 0, -9.3), Vector3(13.0, 0, -9.3), Vector3(-8, 0, 9.3), Vector3(-38, 0, 9.3), Vector3(13.2, 0, 36.6)])
 	_smokers()
 	_wildlife()
 	_steam()
@@ -1564,6 +1569,8 @@ func update_hours(minutes: int) -> void:
 		for m in st.mats:
 			(m as StandardMaterial3D).emission_energy_multiplier = (0.07 if open else 0.0)
 	_update_boards()
+	if police:
+		police.roster(_now())
 
 
 # ================= Weather & ambience (REALISM R5) =================
@@ -1664,7 +1671,7 @@ func _tram_lines() -> void:
 
 # ================= Public transport on the street (docs/CITY_LIFE_MASTERPROMPT.md §4) =================
 
-var police: Node3D  # PolicePatrol: officers on foot in this place (docs/CITY_LIFE_MASTERPROMPT.md §6)
+var police: PolicePatrol  # officers on foot in this place (docs/CITY_LIFE_MASTERPROMPT.md §6)
 var services := {}  # line -> its vehicle at this stop (the entries are in `cars` too): tram4, bus38
 var bus38: Dictionary
 var boards: Array = []  # [{mesh, line, footer}] departure displays, refreshed every game minute
@@ -2416,8 +2423,8 @@ func _pedestrians() -> void:
 	]
 	var routes := [
 		[Vector3(-64, 0, -8.6), Vector3(-2, 0, -8.6)],
-		[Vector3(60, 0, -8.6), Vector3(10, 0, -8.6)],
-		[Vector3(-60, 0, 8.4), Vector3(-6, 0, 8.4)],
+		[Vector3(60, 0, -9.4), Vector3(10, 0, -9.4)],  # behind the bus shelter, in front of the shops
+		[Vector3(-60, 0, 9.4), Vector3(-6, 0, 9.4)],  # behind the tram shelter
 		[Vector3(64, 0, 8.4), Vector3(45, 0, 8.4)],
 		[Vector3(-60, 0, 37.0), Vector3(60, 0, 37.0)],
 		[Vector3(CROSS_X + 7.0, 0, 11.0), Vector3(CROSS_X + 7.0, 0, 33.0)],
@@ -2435,6 +2442,13 @@ func _pedestrians() -> void:
 		p.position = start
 		pedestrians.append(p)
 		_walk_loop(p, r, _rng.randf() < 0.5)
+
+
+func _police_patrol(place: String, route_list: Array, spots: Array) -> void:
+	police = PolicePatrol.new()
+	police.name = "Police"
+	add_child(police)
+	police.setup(self, place, route_list, spots)
 
 
 func _walk_loop(p: NPC, route: Array, forward: bool) -> void:

@@ -26,6 +26,9 @@ Lees ook **docs/REALISM_MASTERPROMPT.md** (realisme 2.0). Bij een conflict wint 
 ## Karakter & inzet
 Lees **docs/STAKES_MASTERPROMPT.md** vóór elke taak aan het uiterlijk of gedrag van de rappers (gezicht, silhouet, idle), de streams, de huur of de deurwaarder, de woekeraar of de rivaal. Toets nieuwe straffen aan de spelregels in §2: je ziet het aankomen, het is te herstellen, het is zichtbaar, je veroorzaakt het zelf, en het blijft grappig.
 
+## Geld & progressie
+Lees **docs/FINANCE_MASTERPROMPT.md** vóór elke taak aan geld, bank, leningen, pinlimieten, doelen (Droomlijst, auto), side hustles of RAKET. Bouw volgens de fases M1–M7 daarin. Status: ontwerp, nog niet gebouwd.
+
 ## LOOPR (de DAW)
 Lees **docs/LOOPR_DAW_MASTERPROMPT.md** vóór elke taak aan LOOPR. Richting: BandLab-achtige werking (sporen, regions op een tijdlijn, editors in een dock), met eigen LOOPR-identiteit. Geen BandLab-namen, -logo of pixelkopie. Bouw volgens de fases F1–F6 daarin.
 

@@ -9,6 +9,10 @@ signal leveled(level: int)
 signal tracked(key: String)  # a per-night counter changed (dailies, side jobs)
 
 const RENT := 100  # per week, due every 7th night
+## Streams 2.0 (S1): the algorithm's favour. Releasing often (and well) keeps it HOT; stop and it goes COLD.
+const MOMENTUM_MIN := 0.55
+const MOMENTUM_MAX := 1.6
+const STREAM_BASE := 6000.0  # streams of a 100-score track on its first night at REP 0 and WARM momentum
 const PLAQUES := [[25000, "gold"], [100000, "platinum"], [500000, "diamond"]]
 
 const SAVE_PATH := "user://studio_grind_save.json"
@@ -62,6 +66,8 @@ var records := {}
 var bonds := {}
 var charts := {}
 var known := {}  # what you know about each rapper's taste {rapper_id: {facet_id: 1 = hint, 2 = exact}} (Taste)
+var momentum := 1.0  # the algorithm (S1): MOMENTUM_MIN..MOMENTUM_MAX
+var stream_log: Array = []  # the last 30 nights: [{day, streams, euros, momentum, releases}]
 
 const MAMA := ["Are you eating well, jongen? x Mama", "Your aunt says she saw you on the internet. Is that good?",
 	"Sunday dinner at 5. Bring that rapper friend, he looks hungry.", "Did you sleep at all this week? Answer me.",
@@ -130,9 +136,36 @@ func add_xp(n: int) -> void:
 	changed.emit()
 
 
-## Streams multiplier from the release streak: +10% per night in a row (max +50%).
-func streak_mult() -> float:
-	return 1.0 + minf(maxf(streak - 1, 0) * 0.1, 0.5)
+## Releases in the last 7 nights (tonight included). A weak one (≤2★) only counts for 0.4: spam doesn't fool it.
+func releases_7d() -> float:
+	var n := 0.0
+	for t in tracks:
+		if day - int(t.get("day", -99)) < 7:
+			n += 1.0 if int(t.stars) >= 3 else 0.4
+	return n
+
+
+## Every morning the algorithm moves halfway towards what your week deserves.
+func update_momentum() -> float:
+	var target := clampf(MOMENTUM_MIN + 0.25 * releases_7d(), MOMENTUM_MIN, MOMENTUM_MAX)
+	momentum = lerpf(momentum, target, 0.5)
+	return momentum
+
+
+static func momentum_label(m: float) -> String:
+	return "COLD" if m < 0.8 else ("WARM" if m < 1.2 else "HOT")
+
+
+## What a track would stream tonight before the dice: score (quality), REP, full song, the algorithm, the release-radar
+## boost on its first night, and age (a good tune has a long tail, a weak one drops off fast).
+func stream_base(t: Dictionary, age: int) -> float:
+	var q := clampf(float(t.get("score", int(t.get("stars", 1)) * 18)) / 100.0, 0.05, 1.0)
+	var base := STREAM_BASE * pow(q, 2.4) * (1.0 + reputation / 40.0) * momentum
+	if t.get("song", false):
+		base *= 1.5
+	if age == 0 and momentum >= 1.0:
+		base *= 1.3
+	return base / (1.0 + age * (0.45 - 0.3 * q))
 
 
 func plaques() -> Array:
@@ -376,19 +409,20 @@ func sleep() -> Dictionary:
 	var leak := -1
 	if tracks.size() > 0 and randf() < 0.15:
 		leak = randi() % tracks.size()
+	var releases := releases_7d()
+	update_momentum()
 	for i in tracks.size():
 		var t: Dictionary = tracks[i]
 		var age := day - int(t.get("day", day))
-		var base := pow(float(t.stars), 2.2) * 160.0 * (1.0 + reputation / 40.0)
-		if t.get("song", false):
-			base *= 1.5
-		base *= streak_mult()
-		var s := int(base * randf_range(0.75, 1.25) / (1.0 + age * 0.35))
+		var s := int(stream_base(t, age) * randf_range(0.8, 1.2))
 		var pay_rate := 0.004
 		if i == leak:
 			s *= 3
 			pay_rate *= 0.25
 		t.streams = int(t.get("streams", 0)) + s
+		var daily: Array = t.get("daily", [])
+		daily.append(s)
+		t.daily = daily.slice(maxi(daily.size() - 14, 0))
 		var euros := int(round(s * pay_rate))
 		earned += euros
 		streams_night += s
@@ -396,6 +430,9 @@ func sleep() -> Dictionary:
 			"title": str(t.get("title", "Untitled"))})
 	money += earned
 	total_streams += streams_night
+	stream_log.append({"day": day, "streams": streams_night, "euros": earned, "momentum": snappedf(momentum, 0.01), "releases": releases})
+	if stream_log.size() > 30:
+		stream_log = stream_log.slice(stream_log.size() - 30)
 	if day - last_release_day >= 2:
 		streak = 0  # two nights without a release: streak over
 	day += 1
@@ -426,8 +463,8 @@ func sleep() -> Dictionary:
 	save()
 	if rent > 0:
 		message("Huisbaas De Vries", "Rent for this week: €%d. %s" % [rent, "Thanks, received." if money >= 0 else "You're short. Pay up before it gets awkward."])
-	return {"day": day, "earned": earned, "streams": streams_night, "lines": lines, "leak": leak, "rent": rent, "streak": streak, "mult": streak_mult(),
-		"chart": chart}
+	return {"day": day, "earned": earned, "streams": streams_night, "lines": lines, "leak": leak, "rent": rent, "streak": streak,
+		"momentum": momentum, "releases": releases, "chart": chart}
 
 
 func reset() -> void:
@@ -469,6 +506,8 @@ func reset() -> void:
 	bonds = {}
 	known = {}
 	charts = {}
+	momentum = 1.0
+	stream_log = []
 	changed.emit()
 
 
@@ -487,6 +526,7 @@ func save() -> void:
 			"xp": xp, "streak": streak, "last_release_day": last_release_day, "goals_done": goals_done, "stats": stats,
 			"energy": energy, "effects": effects, "items": items, "night": night,
 			"clothes": clothes, "outfit": outfit, "records": records, "bonds": bonds, "charts": charts, "known": known,
+			"momentum": momentum, "stream_log": stream_log,
 		}))
 
 
@@ -534,6 +574,8 @@ func load_game() -> void:
 		if stt is Dictionary:
 			stats.merge(stt, true)
 		energy = float(d.get("energy", 100.0))
+		momentum = float(d.get("momentum", 1.0))
+		stream_log = d.get("stream_log", [])
 		clothes = d.get("clothes", [])
 		for key in ["effects", "items", "night", "outfit", "records", "bonds", "charts", "known"]:
 			var v = d.get(key, {})

@@ -649,7 +649,7 @@ func _run() -> void:
 	gs.sleep()
 	main.results.visible = false
 	gs.record_track("lil_tear", 4, 80)
-	check(gs.streak == 2 and gs.streak_mult() > 1.0, "release streak builds up (×%.1f)" % gs.streak_mult())
+	check(gs.streak == 2, "release streak builds up (%d nights)" % gs.streak)
 	gs.sleep()
 	gs.sleep()
 	gs.sleep()
@@ -1522,6 +1522,9 @@ func _run() -> void:
 	# ---------- v0.22 K2/K3: silhouettes and idles ----------
 	_test_looks(main)
 
+	# ---------- v0.22 S1: streams 2.0 (score, frequency, the algorithm) ----------
+	_test_streams(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -2004,6 +2007,52 @@ func _test_looks(main: Node) -> void:
 		ghost.rig._process_modification()
 	check(float(ghost.rig._post[0]) > 9.0 and float(ghost.rig._post[2]) > 5.0, "a sad face comes with a slumped posture")
 	ghost.queue_free()
+
+
+## v0.22 S1: streams per track per night from the score, how often you release (momentum), and age; visible daily.
+func _test_streams(main: Node) -> void:
+	var gs: GameState = main.game
+	gs.reset()
+	var hit := {"rapper": "big_earl", "stars": 5, "score": 92, "day": 1}
+	var meh := {"rapper": "big_earl", "stars": 3, "score": 55, "day": 1}
+	check(gs.stream_base(hit, 1) > gs.stream_base(meh, 1) * 3.0, "a better tune streams far more (%d vs %d)" % [int(gs.stream_base(hit, 1)), int(gs.stream_base(meh, 1))])
+	check(gs.stream_base(hit, 10) / gs.stream_base(hit, 0) > gs.stream_base(meh, 10) / gs.stream_base(meh, 0), "a good tune has a longer tail")
+	check(gs.stream_base(hit, 0) > gs.stream_base(hit, 1) * 1.3, "release radar: the first night is the big one")
+	# frequency: nothing for a week = COLD, four good releases a week = HOT
+	gs.record_track("big_earl", 4, 80)
+	for i in 8:
+		gs.sleep()
+	check(GameState.momentum_label(gs.momentum) == "COLD" and gs.momentum < 0.8, "a week without releases: the algorithm goes COLD (×%.2f)" % gs.momentum)
+	var cold := gs.stream_base(gs.tracks[0], 0)
+	for n in 4:
+		gs.record_track("big_earl", 4, 80)
+		gs.record_track("lil_tear", 4, 80)
+		gs.sleep()
+	check(GameState.momentum_label(gs.momentum) == "HOT", "two good releases a night for four nights: HOT (×%.2f)" % gs.momentum)
+	check(gs.stream_base(gs.tracks[0], 0) > cold * 1.8, "HOT streams almost double COLD")
+	gs.reset()
+	for n in 6:
+		gs.record_track("big_earl", 1, 20)
+	check(is_equal_approx(gs.releases_7d(), 2.4), "spam doesn't fool it: six 1★ tracks count as 2.4 releases")
+	# history: per track and per night, and the phone shows it
+	gs.reset()
+	gs.record_track("big_earl", 4, 80)
+	var night := gs.sleep()
+	gs.record_track("big_earl", 3, 60)
+	gs.sleep()
+	check((gs.tracks[0].daily as Array).size() == 2 and (gs.tracks[1].daily as Array).size() == 1 and gs.stream_log.size() == 2
+		and int(gs.stream_log[-1].streams) > 0, "streams are kept per night (per track and in total)")
+	check(night.has("momentum") and night.has("releases"), "the morning screen gets the algorithm")
+	main.results.show_night(night)
+	var shown: bool = main.results.find_children("*", "Label", true, false).any(func(l): return str(l.text).begins_with("Algorithm:"))
+	check(shown, "the morning screen shows the algorithm")
+	main.results.visible = false
+	main.toggle_phone()
+	main.phone.open_app("wavr")
+	var bars: Array = main.phone.find_children("*", "", true, false).filter(func(c): return c is PhoneUI.Bars)
+	check(bars.size() >= 3, "WAVR for Artists: a chart of the last nights and a sparkline per track (%d)" % bars.size())
+	main.toggle_phone()
+	main._set_ui_mode(false)
 
 
 func _live_chips(ui: LooprUI) -> Array:

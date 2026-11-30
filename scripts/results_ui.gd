@@ -44,8 +44,13 @@ func show_night(n: Dictionary) -> void:
 			rest += int(l.streams)
 		col.add_child(UIKit.label("+ %d older tracks: %d streams" % [sorted.size() - 5, rest], 14, UIKit.DIM))
 	col.add_child(UIKit.label("+%d streams  ·  +€%d" % [n.streams, n.earned], 26, UIKit.GOLD))
-	if int(n.get("streak", 0)) >= 2:
-		col.add_child(UIKit.label("Release streak: %d nights  ·  streams ×%.1f" % [int(n.streak), float(n.get("mult", 1.0))], 16, UIKit.CYAN))
+	if not lines.is_empty():
+		var m := float(n.get("momentum", 1.0))
+		var lbl := GameState.momentum_label(m)
+		col.add_child(UIKit.label("Algorithm: %s ×%.2f  ·  %s releases this week" % [lbl, m, String.num(float(n.get("releases", 0.0)), 1)], 16,
+			UIKit.POP if lbl == "COLD" else (UIKit.GOLD if lbl == "HOT" else UIKit.CYAN)))
+		if lbl == "COLD":
+			col.add_child(UIKit.label("   You went quiet. Release something good tonight or the algorithm forgets you.", 13, UIKit.DIM))
 	if int(n.get("rent", 0)) > 0:
 		col.add_child(UIKit.label("Rent  −€%d" % int(n.rent), 18, UIKit.POP))
 	var chart: Dictionary = n.get("chart", {})

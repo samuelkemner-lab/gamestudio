@@ -417,25 +417,78 @@ func _calls() -> void:
 # ---------- WAVR ----------
 
 func _wavr() -> void:
-	_header("WAVR", "%d total streams" % _gs.total_streams)
+	_header("WAVR for Artists", "%d total streams" % _gs.total_streams)
 	if _gs.tracks.is_empty():
 		_screen.add_child(UIKit.wrap_label("Nothing released yet. Invite a rapper in Messages and finish a session.", 15, UIKit.DIM, 330))
-	for i in range(_gs.tracks.size() - 1, -1, -1):
+		return
+	# last night, the trend over two weeks
+	var log: Array = _gs.stream_log
+	var card := _card()
+	var col := VBoxContainer.new()
+	card.add_child(col)
+	if log.is_empty():
+		col.add_child(UIKit.wrap_label("Your first streams come in while you sleep.", 14, UIKit.DIM, 320))
+	else:
+		var last: Dictionary = log[-1]
+		var txt := "LAST NIGHT  %d streams  ·  +€%d" % [int(last.streams), int(last.euros)]
+		if log.size() >= 2 and int(log[-2].streams) > 0:
+			var pct := int(round((float(last.streams) / float(log[-2].streams) - 1.0) * 100.0))
+			txt += "  %s%d%%" % ["▲" if pct >= 0 else "▼", absi(pct)]
+		col.add_child(UIKit.label(txt, 14, UIKit.GOLD))
+		var vals: Array = log.slice(maxi(log.size() - 14, 0)).map(func(e): return float(e.streams))
+		col.add_child(Bars.make(vals, UIKit.CYAN, Vector2(320, 70)))
+		col.add_child(UIKit.label("last %d nights" % vals.size(), 11, UIKit.DIM))
+	_screen.add_child(card)
+	# the algorithm: how often (and how well) you release
+	var lbl := GameState.momentum_label(_gs.momentum)
+	var colr: Color = UIKit.POP if lbl == "COLD" else (UIKit.GOLD if lbl == "HOT" else UIKit.CYAN)
+	var algo := _card()
+	var ac := VBoxContainer.new()
+	algo.add_child(ac)
+	ac.add_child(UIKit.label("ALGORITHM: %s  ×%.2f" % [lbl, _gs.momentum], 15, colr))
+	var meter := ProgressBar.new()
+	meter.min_value = GameState.MOMENTUM_MIN
+	meter.max_value = GameState.MOMENTUM_MAX
+	meter.value = _gs.momentum
+	meter.show_percentage = false
+	meter.custom_minimum_size = Vector2(0, 8)
+	meter.add_theme_stylebox_override("background", UIKit.box(Color(1, 1, 1, 0.08), 4, Color(), 0, 0))
+	meter.add_theme_stylebox_override("fill", UIKit.box(colr, 4, Color(), 0, 0))
+	ac.add_child(meter)
+	var tip := {"COLD": "It forgot you. Release something good (3★+) tonight.",
+		"WARM": "3–4 good releases a week makes it HOT.",
+		"HOT": "You're on the playlists. New tracks get a release-radar boost."}
+	ac.add_child(UIKit.wrap_label("%s  Releases this week: %s (weak ones count less)." % [tip[lbl], String.num(_gs.releases_7d(), 1)], 12, UIKit.DIM, 320))
+	_screen.add_child(algo)
+	# every track: last night, trend and a sparkline
+	var order: Array = range(_gs.tracks.size())
+	order.sort_custom(func(a, b): return _last_night(_gs.tracks[a]) > _last_night(_gs.tracks[b]))
+	for i in order:
 		var t: Dictionary = _gs.tracks[i]
-		var card := _card()
+		var tc := _card()
 		var row := HBoxContainer.new()
-		card.add_child(row)
+		tc.add_child(row)
 		var r := Rappers.by_id(str(t.rapper))
 		var body := VBoxContainer.new()
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.add_child(UIKit.label("%s  –  %s" % [r.get("name", "?"), str(t.get("title", "track #%d" % (i + 1)))], 16, UIKit.TEXT))
-		body.add_child(UIKit.label("released night %d%s" % [int(t.get("day", 1)), "  ·  full song" if t.get("song", false) else ""], 12, UIKit.DIM))
+		body.add_child(UIKit.label("%s  –  %s" % [r.get("name", "?"), str(t.get("title", "track #%d" % (i + 1)))], 15, UIKit.TEXT))
+		var daily: Array = t.get("daily", [])
+		var trend := ""
+		if daily.size() >= 2:
+			trend = "  ▲" if int(daily[-1]) >= int(daily[-2]) else "  ▼"
+		body.add_child(UIKit.label("%s  ·  night %d%s  ·  last night %d%s" % [UIKit.stars(int(t.stars)), int(t.get("day", 1)),
+			"  ·  song" if t.get("song", false) else "", _last_night(t), trend], 11, UIKit.DIM))
 		row.add_child(body)
 		var right := VBoxContainer.new()
-		right.add_child(UIKit.label(UIKit.stars(int(t.stars)), 16, UIKit.GOLD))
-		right.add_child(UIKit.label("%d streams" % int(t.get("streams", 0)), 12, UIKit.CYAN))
+		right.add_child(Bars.make(daily.map(func(v): return float(v)), UIKit.GOLD, Vector2(64, 24)))
+		right.add_child(UIKit.label("%d" % int(t.get("streams", 0)), 11, UIKit.CYAN))
 		row.add_child(right)
-		_screen.add_child(card)
+		_screen.add_child(tc)
+
+
+func _last_night(t: Dictionary) -> int:
+	var daily: Array = t.get("daily", [])
+	return int(daily[-1]) if not daily.is_empty() else 0
 
 
 # ---------- Charts ----------
@@ -624,8 +677,8 @@ func _goals() -> void:
 	bar.add_theme_stylebox_override("fill", UIKit.box(UIKit.GOLD, 5, Color(), 0, 0))
 	_screen.add_child(bar)
 	var next_rent := 7 - ((_gs.day - 1) % 7)
-	_screen.add_child(UIKit.label("Release streak: %d night%s (streams ×%.1f)  ·  rent €%d in %d night%s" % [
-		_gs.streak, "" if _gs.streak == 1 else "s", _gs.streak_mult(), GameState.RENT, next_rent, "" if next_rent == 1 else "s"], 12, UIKit.CYAN))
+	_screen.add_child(UIKit.label("Release streak: %d night%s  ·  algorithm %s  ·  rent €%d in %d night%s" % [
+		_gs.streak, "" if _gs.streak == 1 else "s", GameState.momentum_label(_gs.momentum), GameState.RENT, next_rent, "" if next_rent == 1 else "s"], 12, UIKit.CYAN))
 	_tonight()
 	_screen.add_child(UIKit.label("GOALS", 14, UIKit.DIM))
 	for g in Goals.active(_gs):
@@ -691,6 +744,32 @@ func _settings() -> void:
 	q.pressed.connect(func(): quality_toggled.emit())
 	_screen.add_child(q)
 	_screen.add_child(UIKit.label("GRIND OS 2.6  ·  Kade 17, 7th floor", 12, UIKit.DIM))
+
+
+## A small bar chart (WAVR: streams per night, a sparkline per track). The last bar is the brightest.
+class Bars extends Control:
+	var values: Array = []
+	var color := Color.WHITE
+
+	static func make(v: Array, c: Color, sz: Vector2) -> Bars:
+		var b := Bars.new()
+		b.values = v
+		b.color = c
+		b.custom_minimum_size = sz
+		return b
+
+	func _draw() -> void:
+		if values.is_empty():
+			return
+		var top := 1.0
+		for v in values:
+			top = maxf(top, float(v))
+		var n := values.size()
+		var w := size.x / float(maxi(n, 1))
+		for i in n:
+			var h := maxf(size.y * float(values[i]) / top, 1.0)
+			var c := color if i == n - 1 else Color(color, 0.45)
+			draw_rect(Rect2(i * w + 1.0, size.y - h, maxf(w - 2.0, 1.0), h), c)
 
 
 ## App icon drawn in code: rounded square + simple white glyph + unread badge.

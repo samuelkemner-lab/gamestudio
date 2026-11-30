@@ -19,6 +19,15 @@ const ITEMS := [
 		"desc": "Cold bell melodies. Drill rappers love it."},
 	{"id": "inst_pad", "name": "Pad synth", "price": 60,
 		"desc": "Dreamy, sad pads. Emo rappers love it."},
+	# LOOPR packs: they unlock effects (and with them the presets built from those effects)
+	{"id": "fx_mix", "name": "Mix Essentials pack", "price": 60, "pack": true,
+		"desc": "LOOPR: EQ + Compressor. Unlocks the Boom Bap Drums and Clean Vox presets."},
+	{"id": "fx_space", "name": "Space pack", "price": 80, "pack": true,
+		"desc": "LOOPR: Delay + Chorus. Unlocks the Dark Pad preset."},
+	{"id": "fx_grit", "name": "Grit pack", "price": 70, "pack": true,
+		"desc": "LOOPR: Saturation. Unlocks the Drill 808 preset."},
+	{"id": "fx_tune", "name": "Tune pack (PitchFix)", "price": 150, "pack": true,
+		"desc": "LOOPR: PitchFix, real autotune. Key, strength and retune speed. Autotune rappers want 80+."},
 	{"id": "neon", "name": "Neon sign", "price": 120,
 		"desc": "Your name in lights. +1 Street Cred every session."},
 ]
@@ -29,6 +38,16 @@ static func item(id: String) -> Dictionary:
 		if it.id == id:
 			return it
 	return {}
+
+
+## Which pack opens which LOOPR effect ("" = free from the start).
+const FX_PACK := {"eq": "fx_mix", "comp": "fx_mix", "reverb": "", "delay": "fx_space", "chorus": "fx_space", "sat": "fx_grit"}
+const PITCHFIX_PACK := "fx_tune"
+
+
+static func fx_unlocked(type: String, upgrades: Array) -> bool:
+	var pack: String = FX_PACK.get(type, "")
+	return pack == "" or pack in upgrades
 
 
 static func kits_owned(upgrades: Array) -> Array:

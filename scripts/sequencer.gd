@@ -16,6 +16,7 @@ signal pattern_changed
 signal pattern_selected(index: int)
 signal take_done(rec: Dictionary)  # a vocal take reached the end of its range
 signal take_aborted  # stopped (or crashed) mid-take
+signal fx_changed  # an insert effect, a preset or a pack changed
 signal tune_changed  # PitchFix touched (also by undo/redo and loading)
 
 const TRACKS: Array[String] = ["Kick", "Snare", "Hi-hat", "Clap", "808"]
@@ -43,6 +44,7 @@ const KEYS_AMP := 0.15
 const FX_LOCUT := 0
 const FX_REVERB := 1
 const FX_PAN := 2
+const FX_INSERT := 4  # first insert slot (EQ, compressor, delay ... chosen per track), after lo-cut, reverb, pan, drive
 const FX_DRIVE := 3  # distortion, used on the 808 track ("drive" in the track header data)
 
 var bpm := 140.0
@@ -612,6 +614,7 @@ func set_track_mix(track_id: int, key: String, value: Variant) -> void:
 
 
 func apply_mix() -> void:
+	Takes.locked = not pitchfix_unlocked()
 	_solo_tracks.clear()
 	for t in project.tracks:
 		var idx := AudioServer.get_bus_index(str(t.bus))
@@ -620,6 +623,7 @@ func apply_mix() -> void:
 		set_volume(idx, float(t.volume))
 		set_pan(idx, float(t.pan))
 		_set_drive(idx, float(t.get("drive", 0.0)))
+		_sync_fx(idx, t.get("fx", []))
 		_muted[idx] = bool(t.mute)
 		if t.solo:
 			_solo_tracks[idx] = true
@@ -634,6 +638,189 @@ func _set_drive(idx: int, amount: float) -> void:
 		dist.drive = clampf(amount, 0.0, 0.95)
 		dist.post_gain = -9.0 * amount  # louder, not much hotter
 	AudioServer.set_bus_effect_enabled(idx, FX_DRIVE, amount > 0.01)
+
+
+# ---------- LOOPR 3 F4b: insert effects per track + presets ----------
+
+## A preset is a chain of [type, knob, knob, knob]. It needs every effect type in it to be unlocked (packs, see Shop).
+const FX_PRESETS := {
+	"Trap Vox": {"track": "vocal", "chain": [["eq", 0.28, 0.5, 0.68], ["comp", 0.6, 0.45, 0.8], ["delay", 0.0, 0.3, 0.22], ["reverb", 0.4, 0.3, 0.5]]},
+	"Clean Vox": {"track": "vocal", "chain": [["eq", 0.35, 0.5, 0.6], ["comp", 0.4, 0.4, 0.7]]},
+	"Boom Bap Drums": {"track": "beat", "chain": [["eq", 0.6, 0.45, 0.4], ["comp", 0.55, 0.4, 0.6]]},
+	"Drill 808": {"track": "bass", "chain": [["sat", 0.5, 0.45, 0.35], ["eq", 0.62, 0.4, 0.3], ["comp", 0.5, 0.4, 0.6]]},
+	"Dark Pad": {"track": "instrument", "chain": [["chorus", 0.4, 0.5, 0.5], ["delay", 1.0, 0.4, 0.2], ["reverb", 0.8, 0.5, 0.6]]},
+}
+const FX_NAMES := {"eq": "EQ", "comp": "Compressor", "reverb": "Reverb", "delay": "Delay", "sat": "Saturation", "chorus": "Chorus"}
+const FX_KNOBS := {
+	"eq": ["LOW", "MID", "HIGH"], "comp": ["AMOUNT", "MAKEUP", "MIX"], "reverb": ["SIZE", "WET", "DAMP"],
+	"delay": ["TIME", "FEEDBACK", "WET"], "sat": ["DRIVE", "LEVEL", "TONE"], "chorus": ["WIDTH", "WET", "DEPTH"],
+}
+var owned_fn := Callable()  # returns the upgrades the player owns (set by main); without it everything is unlocked
+var _fx_sig := {}  # bus index -> types of the insert chain currently built
+var _packs_sig := ""
+
+
+func owned() -> Array:
+	if owned_fn.is_valid():
+		return owned_fn.call()
+	return Shop.ITEMS.filter(func(it): return bool(it.get("pack", false))).map(func(it): return it.id)
+
+
+func fx_unlocked(type: String) -> bool:
+	return Shop.fx_unlocked(type, owned())
+
+
+func pitchfix_unlocked() -> bool:
+	return Shop.PITCHFIX_PACK in owned()
+
+
+## Presets for a track type that the owned packs allow.
+func fx_presets_for(track_type: String) -> Array:
+	var out: Array = []
+	for name in FX_PRESETS.keys():
+		var pr: Dictionary = FX_PRESETS[name]
+		if str(pr.track) == track_type and (pr.chain as Array).all(func(c): return fx_unlocked(str(c[0]))):
+			out.append(name)
+	return out
+
+
+## Call when the player's upgrades may have changed (a pack was bought): re-sync the buses and the UI.
+func refresh_packs() -> void:
+	var sig := str(owned())
+	if sig != _packs_sig:
+		_packs_sig = sig
+		apply_mix()
+		fx_changed.emit()
+
+
+func set_fx_type(track_id: int, slot: int, type: String) -> void:
+	edit(func():
+		var t := project.track(track_id)
+		if t.is_empty() or slot < 0 or slot >= DawProject.FX_SLOTS or (type != "" and not (type in DawProject.FX_TYPES and fx_unlocked(type))):
+			return false
+		t.fx[slot] = {"type": type, "on": true, "p": [0.5, 0.5, 0.5]}
+		apply_mix()
+		return true)
+	fx_changed.emit()
+
+
+func set_fx_on(track_id: int, slot: int, on: bool) -> void:
+	edit(func():
+		project.track(track_id).fx[slot].on = on
+		apply_mix()
+		return true)
+	fx_changed.emit()
+
+
+## Knobs move the sound live (no undo step per nudge, like the faders).
+func set_fx_param(track_id: int, slot: int, knob: int, v: float) -> void:
+	var t := project.track(track_id)
+	if t.is_empty():
+		return
+	t.fx[slot].p[knob] = clampf(v, 0.0, 1.0)
+	dirty = true
+	apply_mix()
+
+
+func apply_fx_preset(track_id: int, preset_name: String) -> bool:
+	var t := project.track(track_id)
+	if t.is_empty() or not preset_name in fx_presets_for(str(t.type)):
+		return false
+	edit(func():
+		var fx: Array = DawProject.empty_fx()
+		var chain: Array = FX_PRESETS[preset_name].chain
+		for i in mini(chain.size(), DawProject.FX_SLOTS):
+			fx[i] = {"type": chain[i][0], "on": true, "p": [chain[i][1], chain[i][2], chain[i][3]]}
+		t.fx = fx
+		apply_mix()
+		return true)
+	fx_changed.emit()
+	return true
+
+
+func _sync_fx(idx: int, fx: Array) -> void:
+	var want: Array = fx.filter(func(s): return str(s.type) != "" and fx_unlocked(str(s.type)))
+	var sig: Array = want.map(func(s): return str(s.type))
+	var n := AudioServer.get_bus_effect_count(idx)
+	if n < FX_INSERT:
+		return
+	if _fx_sig.get(idx, []) != sig or n != FX_INSERT + want.size():
+		while AudioServer.get_bus_effect_count(idx) > FX_INSERT:
+			AudioServer.remove_bus_effect(idx, AudioServer.get_bus_effect_count(idx) - 1)
+		for s in want:
+			AudioServer.add_bus_effect(idx, _fx_make(str(s.type)))
+		_fx_sig[idx] = sig
+	for i in want.size():
+		_fx_set(AudioServer.get_bus_effect(idx, FX_INSERT + i), str(want[i].type), want[i].p)
+		AudioServer.set_bus_effect_enabled(idx, FX_INSERT + i, bool(want[i].on))
+
+
+func _fx_make(type: String) -> AudioEffect:
+	match type:
+		"eq":
+			return AudioEffectEQ6.new()
+		"comp":
+			return AudioEffectCompressor.new()
+		"reverb":
+			return AudioEffectReverb.new()
+		"delay":
+			return AudioEffectDelay.new()
+		"sat":
+			var d := AudioEffectDistortion.new()
+			d.mode = AudioEffectDistortion.MODE_OVERDRIVE
+			return d
+		_:
+			return AudioEffectChorus.new()
+
+
+func _fx_set(e: AudioEffect, type: String, p: Array) -> void:
+	var a := float(p[0])
+	var b := float(p[1])
+	var c := float(p[2])
+	match type:
+		"eq":
+			var q := e as AudioEffectEQ6
+			var gains := [(a - 0.5) * 24.0, (a - 0.5) * 24.0, (b - 0.5) * 24.0, (b - 0.5) * 24.0, (c - 0.5) * 24.0, (c - 0.5) * 24.0]
+			for i in 6:
+				q.set_band_gain_db(i, gains[i])
+		"comp":
+			var q := e as AudioEffectCompressor
+			q.threshold = -6.0 - a * 30.0
+			q.ratio = 1.5 + a * 6.5
+			q.gain = b * 12.0
+			q.mix = clampf(0.4 + c * 0.6, 0.0, 1.0)
+		"reverb":
+			var q := e as AudioEffectReverb
+			q.room_size = a
+			q.damping = c
+			q.wet = b * 0.7
+			q.dry = 1.0
+		"delay":
+			var q := e as AudioEffectDelay
+			var beat_ms := 60000.0 / bpm
+			q.tap1_active = true
+			q.tap1_delay_ms = beat_ms * [0.5, 1.0, 0.75][mini(int(a * 2.999), 2)]
+			q.tap1_level_db = linear_to_db(maxf(c * 0.8, 0.001))
+			q.tap2_active = false
+			q.feedback_active = true
+			q.feedback_level_db = linear_to_db(maxf(b * 0.7, 0.001))
+			q.dry = 1.0
+		"sat":
+			var q := e as AudioEffectDistortion
+			q.drive = a * 0.9
+			q.keep_hf_hz = lerpf(800.0, 16000.0, c)
+			q.post_gain = -a * 8.0 + (b - 0.5) * 12.0
+		_:
+			var q := e as AudioEffectChorus
+			q.voice_count = 2
+			for v in 2:
+				q.set_voice_delay_ms(v, 14.0 + v * 8.0)
+				q.set_voice_rate_hz(v, 0.3 + a * 1.8 + v * 0.2)
+				q.set_voice_depth_ms(v, 1.0 + c * 6.0)
+				q.set_voice_level_db(v, -6.0)
+				q.set_voice_pan(v, -0.6 + v * 1.2)
+			q.wet = b * 0.8
+			q.dry = 1.0
 
 
 # ---------- Clips: linked vs unique (LOOPR 3 F2) ----------
@@ -837,6 +1024,7 @@ func restore(snap: Dictionary) -> void:
 		Takes.set_tune(project.tune)
 		apply_mix()
 		tune_changed.emit()
+		fx_changed.emit()
 	else:
 		_bind(current_pattern)
 		for t in TRACKS.size():

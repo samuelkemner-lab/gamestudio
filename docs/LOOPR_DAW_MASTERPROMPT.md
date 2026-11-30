@@ -353,7 +353,7 @@ Regels:
 - Arm, count-in, metronoom en een live groeiende region met waveform. Takes en comping. De judge per maat.
 - *Klaar wanneer:* twee takes plus een composite een hogere score geven dan de beste losse take, in een deterministische test.
 
-**F4. Mixer, effecten en automation** (F4a ✅ PitchFix in v0.23; rest nog te doen: FX-keten per spoor, presets, automation, Polish)
+**F4. Mixer, effecten en automation** (F4a ✅ PitchFix, F4b ✅ FX-keten + packs in v0.23; nog te doen: automation, FX Blend, Polish/master, Vibe Match)
 - Strips, 4 FX-slots, presets, FX Blend, automation-lanes en de mastering-knop.
 - *Klaar wanneer:* "Trap Vox" op het Vocal-spoor hoorbaar effect heeft, een automation-curve in de test de fader beweegt en clipping per maat wordt gemeld.
 

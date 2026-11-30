@@ -31,6 +31,7 @@ const AUTOTUNE_PEN := 6
 
 static var _cache := {}  # render key -> {buf, stream, peaks}
 static var _thump := PackedFloat32Array()
+static var locked := false  # PitchFix needs the Tune pack (Sequencer.apply_mix keeps this in step)
 static var tune: Dictionary = {}  # the project's PitchFix settings (set by Sequencer.set_tune / restore)
 static var _syl := {}  # take key -> syllable list
 static var _sylbuf := {}  # pitched syllable samples
@@ -311,7 +312,7 @@ static func _tune_key() -> String:
 
 
 static func _on() -> bool:
-	return bool(tune.get("on", false)) and int(tune.get("strength", 0)) > 0
+	return not locked and bool(tune.get("on", false)) and int(tune.get("strength", 0)) > 0
 
 
 static func midi_of(hz: float) -> float:
@@ -417,6 +418,8 @@ static func wants_tune(take: Dictionary) -> bool:
 
 static func pitch_note(take: Dictionary, b: int) -> String:
 	if wants_tune(take) and not (_on() and int(tune.get("strength", 0)) >= WANTS_TUNE):
+		if locked:
+			return "No autotune?! Get PitchFix (the Tune pack, Gear app). I'm not singing this naked."
 		return "Autotune! Put PitchFix on max (80+), I'm not singing this naked."
 	if _miss_pen(bar_cents(take, b)) >= 4:
 		if _on():

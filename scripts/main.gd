@@ -142,7 +142,10 @@ func _ready() -> void:
 
 	sequencer = Sequencer.new()
 	sequencer.name = "Sequencer"
+	sequencer.owned_fn = func() -> Array: return game.upgrades  # LOOPR packs: effects unlock when you buy them
 	add_child(sequencer)
+	sequencer.refresh_packs()
+	game.changed.connect(sequencer.refresh_packs)
 
 	session = Session.new()
 	session.name = "Session"

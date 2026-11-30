@@ -32,6 +32,8 @@ var tracks: Array = []
 var next_id := 1
 var clips := {}  # vocal take clips by id (String keys, JSON-safe)
 ## PitchFix (pitch correction on the Vocal track): key, strength 0–100, retune speed 0 (hard snap) – 100 (natural glide).
+const FX_SLOTS := 4
+const FX_TYPES := ["eq", "comp", "reverb", "delay", "sat", "chorus"]
 const DEFAULT_TUNE := {"on": false, "root": 0, "scale": "minor", "strength": 80, "speed": 15}
 var tune: Dictionary = DEFAULT_TUNE.duplicate()
 
@@ -45,7 +47,15 @@ static func create() -> DawProject:
 
 func _new_track(d: Dictionary) -> Dictionary:
 	return {"id": _new_id(), "type": d.type, "name": d.name, "color": d.color, "bus": d.bus, "icon": d.icon,
-		"volume": 1.0, "pan": 0.0, "mute": false, "solo": false, "arm": d.type == "vocal", "regions": []}
+		"volume": 1.0, "pan": 0.0, "mute": false, "solo": false, "arm": d.type == "vocal", "regions": [], "fx": empty_fx()}
+
+
+## Four insert slots per track ("" = empty): type, bypass state and three 0–1 knobs.
+static func empty_fx() -> Array:
+	var out: Array = []
+	for i in FX_SLOTS:
+		out.append({"type": "", "on": true, "p": [0.5, 0.5, 0.5]})
+	return out
 
 
 func _new_id() -> int:
@@ -77,6 +87,14 @@ func load_dict(d: Dictionary) -> void:
 		for r in t.regions:
 			for k in ["id", "start", "length", "src_len", "offset", "pattern"]:
 				r[k] = int(r[k])
+	for t in tracks:
+		var fx: Array = t.get("fx", [])
+		var clean: Array = empty_fx()
+		for i in mini(fx.size(), FX_SLOTS):
+			var ty := str(fx[i].get("type", ""))
+			clean[i] = {"type": ty if ty in FX_TYPES else "", "on": bool(fx[i].get("on", true)),
+				"p": (fx[i].get("p", [0.5, 0.5, 0.5]) as Array).map(func(x): return clampf(float(x), 0.0, 1.0))}
+		t.fx = clean
 	# saves from before F3 have no Vocal track
 	for td in TRACK_DEFS:
 		if track_of_type(str(td.type)).is_empty():

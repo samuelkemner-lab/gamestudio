@@ -79,6 +79,8 @@ var _fix_scale: Button
 var _fix_strength: HSlider
 var _fix_speed: HSlider
 var _fix_info: Label
+var _fx_track := 3  # the project track the FX tab edits (index into project.tracks; starts on Vocal)
+var _fx_box: VBoxContainer
 var _comp_label: Label
 var _takes_notes: VBoxContainer
 var _takes_empty: Label
@@ -165,7 +167,7 @@ func setup(sequencer: Sequencer) -> void:
 	root.add_child(tabs)
 
 	# the dock: editors scroll inside it so the timeline always stays visible
-	for page in [["Beat Pad", _build_channel_rack()], ["Piano Roll", _build_piano_roll()], ["Takes", _build_takes()], ["Mixer", _build_mixer()]]:
+	for page in [["Beat Pad", _build_channel_rack()], ["Piano Roll", _build_piano_roll()], ["Takes", _build_takes()], ["Mixer", _build_mixer()], ["FX", _build_fx()]]:
 		var sc := ScrollContainer.new()
 		sc.name = page[0]
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1257,6 +1259,102 @@ func _build_takes() -> Control:
 	return wrap
 
 
+# ---------- FX tab (F4b): four insert slots per track + presets ----------
+
+func _build_fx() -> Control:
+	var wrap := _page_margin(16)
+	_fx_box = VBoxContainer.new()
+	_fx_box.add_theme_constant_override("separation", 8)
+	wrap.add_child(_fx_box)
+	seq.fx_changed.connect(_sync_fx_tab)
+	_sync_fx_tab.call_deferred()
+	return wrap
+
+
+func _sync_fx_tab() -> void:
+	if _fx_box == null or not is_inside_tree():
+		return
+	for n in _fx_box.get_children():
+		n.queue_free()
+	var tracks: Array = seq.project.tracks
+	_fx_track = clampi(_fx_track, 0, tracks.size() - 1)
+	var t: Dictionary = tracks[_fx_track]
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	for i in tracks.size():
+		var b := _button(str(tracks[i].name).to_upper(), ACCENT if i == _fx_track else PANEL_LIGHT)
+		b.custom_minimum_size = Vector2(90, 36)
+		b.pressed.connect(func():
+			_fx_track = i
+			_sync_fx_tab())
+		head.add_child(b)
+	_fx_box.add_child(head)
+	var presets := HBoxContainer.new()
+	presets.add_theme_constant_override("separation", 8)
+	presets.add_child(_dim("PRESETS"))
+	var any := false
+	for name in Sequencer.FX_PRESETS.keys():
+		if str(Sequencer.FX_PRESETS[name].track) != str(t.type):
+			continue
+		any = true
+		var ok: bool = name in seq.fx_presets_for(str(t.type))
+		var pb := _button(name if ok else "🔒 " + name, PANEL_LIGHT)
+		pb.custom_minimum_size = Vector2(150, 34)
+		pb.disabled = not ok
+		pb.tooltip_text = "Unlocks with the effects it uses (packs in the Gear app or Wax & Wires)." if not ok else "Sets the whole chain."
+		pb.pressed.connect(func(): seq.apply_fx_preset(int(t.id), name))
+		presets.add_child(pb)
+	if not any:
+		presets.add_child(_dim("No presets for this track yet."))
+	_fx_box.add_child(presets)
+	for slot in DawProject.FX_SLOTS:
+		_fx_box.add_child(_fx_slot_row(t, slot))
+
+
+func _fx_slot_row(t: Dictionary, slot: int) -> Control:
+	var s: Dictionary = t.fx[slot]
+	var type := str(s.type)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var num := _dim("%d" % (slot + 1))
+	num.custom_minimum_size.x = 18
+	row.add_child(num)
+	var pick := MenuButton.new()
+	pick.text = (str(Sequencer.FX_NAMES[type]) if type != "" else "— empty —") + " ▾"
+	pick.custom_minimum_size = Vector2(170, 36)
+	pick.flat = false
+	var pm := pick.get_popup()
+	pm.add_item("— empty —", 100)
+	for i in DawProject.FX_TYPES.size():
+		var ty: String = DawProject.FX_TYPES[i]
+		var open: bool = seq.fx_unlocked(ty)
+		pm.add_item(str(Sequencer.FX_NAMES[ty]) + ("" if open else "  🔒"), i)
+		pm.set_item_disabled(pm.get_item_index(i), not open)
+	pm.id_pressed.connect(func(id: int): seq.set_fx_type(int(t.id), slot, "" if id == 100 else str(DawProject.FX_TYPES[id])))
+	row.add_child(pick)
+	if type != "" and seq.fx_unlocked(type):
+		var on := _button("⏻", ACCENT if bool(s.on) else PANEL_LIGHT)
+		on.custom_minimum_size = Vector2(40, 36)
+		on.tooltip_text = "Bypass"
+		on.pressed.connect(func(): seq.set_fx_on(int(t.id), slot, not bool(s.on)))
+		row.add_child(on)
+		var names: Array = Sequencer.FX_KNOBS[type]
+		for k in 3:
+			row.add_child(_dim(str(names[k])))
+			var sl := HSlider.new()
+			sl.min_value = 0.0
+			sl.max_value = 1.0
+			sl.step = 0.01
+			sl.value = float(s.p[k])
+			sl.custom_minimum_size = Vector2(130, 36)
+			sl.focus_mode = Control.FOCUS_NONE
+			sl.value_changed.connect(func(v: float): seq.set_fx_param(int(t.id), slot, k, v))
+			row.add_child(sl)
+	elif type != "":
+		row.add_child(_dim("🔒 pack needed"))
+	return row
+
+
 const NOTE_LETTERS := ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
@@ -1300,6 +1398,7 @@ func _build_pitchfix() -> Control:
 	_fix_info = _dim("")
 	row.add_child(_fix_info)
 	seq.tune_changed.connect(_sync_pitchfix)
+	seq.fx_changed.connect(_sync_pitchfix)
 	_sync_pitchfix()
 	return row
 
@@ -1329,6 +1428,14 @@ func _sync_pitchfix() -> void:
 	_fix_strength.value = int(t.strength)
 	_fix_speed.value = int(t.speed)
 	_syncing = false
+	var open := seq.pitchfix_unlocked()
+	for c in [_fix_btn, _fix_scale, _fix_strength, _fix_speed]:
+		c.set("disabled" if c is Button else "editable", not open if c is Button else open)
+	if not open:
+		_fix_btn.text = "🔒 PITCHFIX"
+		_fix_info.text = "Buy the Tune pack (€150) in the Gear app or at Wax & Wires."
+		_refresh_takes()
+		return
 	_fix_info.text = ("Beats are in C minor." if _easy() else "") + ("  Robot." if bool(t.on) and int(t.strength) >= 90 and int(t.speed) <= 10 else "")
 	if session != null:
 		session.refresh_best()

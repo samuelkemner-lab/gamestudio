@@ -1525,6 +1525,7 @@ func _run() -> void:
 
 	# ---------- v0.22 S1: streams 2.0 (score, frequency, the algorithm) ----------
 	_test_streams(main)
+	_test_packs_and_fx(main)
 	_test_pitchfix(main)
 
 	# ---------- v0.22 S2: rent, the bailiff, Goud & Pand, eviction ----------
@@ -2021,8 +2022,67 @@ func _test_looks(main: Node) -> void:
 
 
 ## v0.22 S1: streams per track per night from the score, how often you release (momentum), and age; visible daily.
+func _test_packs_and_fx(main: Node) -> void:
+	var seq: Sequencer = main.sequencer
+	var gs: GameState = main.game
+	gs.reset()
+	seq.refresh_packs()
+	var vt: Dictionary = seq.project.track_of_type("vocal")
+	var vid := int(vt.id)
+	var bus := AudioServer.get_bus_index("Vocal")
+	# packs are shop items
+	for id in ["fx_mix", "fx_space", "fx_grit", "fx_tune"]:
+		check(not Shop.item(id).is_empty() and int(Shop.item(id).price) > 0 and bool(Shop.item(id).pack), "pack %s is in the shop" % id)
+	# locked: the effect doesn't go in and PitchFix is shut
+	var base := AudioServer.get_bus_effect_count(bus)
+	seq.set_fx_type(vid, 0, "comp")
+	check(str(seq.project.track(vid).fx[0].type) == "" and AudioServer.get_bus_effect_count(bus) == base, "a locked effect can't be put on a track")
+	check(Takes.locked and not seq.pitchfix_unlocked(), "PitchFix is locked until the Tune pack")
+	check(seq.fx_presets_for("vocal").is_empty(), "no presets without packs")
+	# buy: money -> pack -> effect
+	gs.money = 500
+	check(gs.buy("fx_mix"), "buy the Mix Essentials pack with in-game money")
+	seq.refresh_packs()
+	seq.set_fx_type(vid, 0, "comp")
+	check(str(seq.project.track(vid).fx[0].type) == "comp" and AudioServer.get_bus_effect_count(bus) == base + 1, "the compressor sits on the Vocal bus")
+	var comp := AudioServer.get_bus_effect(bus, Sequencer.FX_INSERT) as AudioEffectCompressor
+	seq.set_fx_param(vid, 0, 0, 1.0)
+	check(comp != null and comp.threshold < -30.0 and comp.ratio > 7.0, "the AMOUNT knob moves threshold and ratio")
+	seq.set_fx_on(vid, 0, false)
+	check(not AudioServer.is_bus_effect_enabled(bus, Sequencer.FX_INSERT), "bypass switches the effect off")
+	seq.undo()
+	check(AudioServer.is_bus_effect_enabled(bus, Sequencer.FX_INSERT), "undo brings the effect back")
+	check("Clean Vox" in seq.fx_presets_for("vocal") and not "Trap Vox" in seq.fx_presets_for("vocal"), "Clean Vox needs EQ + comp only; Trap Vox needs Space too")
+	gs.buy("fx_space")
+	seq.refresh_packs()
+	check(seq.apply_fx_preset(vid, "Trap Vox"), "Trap Vox applies once the packs are owned")
+	check(AudioServer.get_bus_effect_count(bus) == base + 4, "Trap Vox = four inserts on the Vocal bus")
+	var delay := AudioServer.get_bus_effect(bus, Sequencer.FX_INSERT + 2) as AudioEffectDelay
+	check(delay != null and absf(delay.tap1_delay_ms - 60000.0 / seq.bpm * 0.5) < 1.0, "the delay follows the tempo (1/8)")
+	var back := DawProject.create()
+	back.load_dict(JSON.parse_string(JSON.stringify(seq.project.to_dict())))
+	check(str(back.track_of_type("vocal").fx[2].type) == "delay", "the FX chain survives a JSON save")
+	seq.undo()
+	check(str(seq.project.track(vid).fx[1].type) == "", "undo takes the whole preset back in one step")
+	# selling out later (a save from before the pack) can't keep the effect running
+	gs.upgrades.erase("fx_mix")
+	seq.refresh_packs()
+	check(AudioServer.get_bus_effect_count(bus) == base, "without the pack the effect is bypassed on the bus")
+	gs.upgrades.append("fx_mix")
+	seq.set_fx_type(vid, 0, "")
+	seq.refresh_packs()
+	check(AudioServer.get_bus_effect_count(bus) == base, "an empty chain leaves the bus clean")
+	var bought := gs.buy("fx_tune")
+	seq.refresh_packs()
+	check(bought and seq.pitchfix_unlocked() and not Takes.locked, "buying the Tune pack opens PitchFix")
+	gs.reset()
+	seq.refresh_packs()
+
+
 func _test_pitchfix(main: Node) -> void:
 	var seq: Sequencer = main.sequencer
+	main.game.upgrades.append("fx_tune")
+	seq.refresh_packs()
 	var take := {"id": 0, "n": 0, "rapper": "lil_tear", "seed": 4242, "voice": 190.0, "style": "Emo / autotune", "cents": 32.0,
 		"bars": [{"score": 70, "beat": 70, "delta": 0, "notes": []}, {"score": 60, "beat": 70, "delta": -8, "notes": []}], "thumps": []}
 	Takes.set_tune({"on": false})

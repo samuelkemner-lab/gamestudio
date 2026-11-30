@@ -519,6 +519,13 @@ func _bills() -> void:
 		col.add_child(UIKit.label("All paid up.", 16, UIKit.CYAN))
 		col.add_child(UIKit.wrap_label("Fall behind on rent (or fines) and it adds up: a reminder, then the bailiff at 23:00, then eviction.", 12, UIKit.DIM, 320))
 	_screen.add_child(card)
+	if Loan.active(_gs):
+		var lc := _card(Color("2a1a10"))
+		var lv := VBoxContainer.new()
+		lc.add_child(lv)
+		lv.add_child(UIKit.label("NICO NUL  ·  €%d" % int(Loan.state(_gs).owed), 16, UIKit.GOLD))
+		lv.add_child(UIKit.wrap_label(Loan.status(_gs) + "  ·  pay him in person (side of the Lucky Stack, 22:00–04:00).", 12, UIKit.TEXT, 320))
+		_screen.add_child(lc)
 	var pawn := Debt.pawn_list(_gs)
 	if not pawn.is_empty():
 		_screen.add_child(UIKit.label("AT GOUD & PAND (MARKTPLEIN)", 13, UIKit.DIM))

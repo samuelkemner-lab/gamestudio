@@ -97,6 +97,7 @@ func build_city() -> void:
 	_north_side()
 	_south_side()
 	_casino()
+	_loan_shark()
 	_quay_and_river()
 	_street_lights()
 	_street_props()
@@ -1014,6 +1015,17 @@ func _cafe_front(pos: Vector3) -> void:
 
 # ================= Casino =================
 
+## Nico Nul leans on the casino's side wall at night (Loan, S3). Gone between 04:00 and 22:00.
+func _loan_shark() -> void:
+	nico = NPC.new()
+	nico.name = "Nico"
+	add_child(nico)
+	nico.setup(Loan.SHARK_DATA)
+	nico.position = Vector3(-61.2, 0, LINE - 1.1)
+	nico.rotation.y = PI
+	nico.body.set_meta("label", "Talk to Nico Nul (\"0% interest*\")")
+
+
 func _casino() -> void:
 	var cx := -50.0
 	var g := Node3D.new()
@@ -1571,6 +1583,12 @@ func update_hours(minutes: int) -> void:
 	_update_boards()
 	if police:
 		police.roster(_now())
+	if nico:
+		var here := minutes >= Loan.OPEN and minutes < Loan.CLOSE
+		nico.visible = here
+		nico.body.process_mode = Node.PROCESS_MODE_INHERIT if here else Node.PROCESS_MODE_DISABLED
+		for c in nico.body.get_children():
+			(c as CollisionShape3D).disabled = not here
 
 
 # ================= Weather & ambience (REALISM R5) =================
@@ -1672,6 +1690,7 @@ func _tram_lines() -> void:
 # ================= Public transport on the street (docs/CITY_LIFE_MASTERPROMPT.md §4) =================
 
 var police: PolicePatrol  # officers on foot in this place (docs/CITY_LIFE_MASTERPROMPT.md §6)
+var nico: NPC  # the loan shark by the casino (S3)
 var services := {}  # line -> its vehicle at this stop (the entries are in `cars` too): tram4, bus38
 var bus38: Dictionary
 var boards: Array = []  # [{mesh, line, footer}] departure displays, refreshed every game minute

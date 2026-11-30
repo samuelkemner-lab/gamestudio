@@ -1528,6 +1528,9 @@ func _run() -> void:
 	# ---------- v0.22 S2: rent, the bailiff, Goud & Pand, eviction ----------
 	await _test_debt(main)
 
+	# ---------- v0.22 S3: Nico Nul's loans and Big Jos ----------
+	await _test_loan(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -2156,6 +2159,64 @@ func _test_debt(main: Node) -> void:
 	check(not bool(last.debt.get("evicted", false)) and not gs.has("foam") and not gs.has("neon") and gs.reputation <= 5 and Debt.owed(gs) == 0,
 		"Easy: never evicted; the bailiff empties the room, −5 REP, clean slate")
 	gs.stats.mode = "pro"
+	gs.reset()
+
+
+## v0.22 S3: quick cash from Nico Nul (×1.5 in 5 nights); late = +25% and Big Jos hunts you down in the street,
+## takes your cash (−3 REP) and the rest from your place the next morning (gone for good).
+func _test_loan(main: Node) -> void:
+	var gs: GameState = main.game
+	gs.reset()
+	gs.money = 20
+	check(Loan.max_offer(gs) == 100 and not Loan.borrow(gs, 250), "at REP 0 Nico lends €100 max")
+	# he's at the casino at night, not in the morning
+	main.city.update_hours(23 * 60)
+	check(main.city.nico.visible and main.city.nico.body.get_meta("interact") == "loan_shark", "Nico Nul leans on the casino wall at night")
+	main.city.update_hours(29 * 60)
+	check(not main.city.nico.visible, "...and he's gone at 05:00")
+	main._loan_menu()
+	check(main.talk_ui.visible and main._talk_mode == "loan", "talk to Nico: the offers")
+	main.talk_ui.choose("borrow:100")
+	check(gs.money == 120 and int(gs.loan.owed) == 150 and int(gs.loan.due) == gs.day + Loan.NIGHTS and Loan.status(gs).contains("€150"),
+		"borrowed €100: €150 back by night %d" % int(gs.loan.due))
+	main._set_ui_mode(false)
+	for i in Loan.NIGHTS:
+		gs.sleep()
+	check(not bool(gs.loan.late), "on the last night it's still fine")
+	gs.money = 70
+	var nl := gs.sleep()
+	check(bool(gs.loan.late) and int(gs.loan.owed) == 188 and Loan.hunting(gs) and str(nl.loan.lines).contains("Big Jos"), "past the deadline: €188 and Big Jos is out")
+	# Big Jos in the street: he spawns and walks you down (real loop)
+	gs.upgrades = ["monitors", "neon"]
+	gs.minutes = 23 * 60
+	main.travel(true)
+	main._jos_cd = 0.0
+	main._jos_update(0.1)
+	var jos: NPC = main._jos
+	check(jos != null and jos.get_parent() == main.city, "Big Jos turns up in the street")
+	if jos:
+		var p0 := jos.position
+		for i in 10:
+			await physics_frame
+			main._jos_update(0.1)
+		check(main._jos == jos and jos.position.distance_to(main.city.to_local(main.player.global_position)) < p0.distance_to(main.city.to_local(main.player.global_position)),
+			"...and walks towards you")
+		jos.position = main.city.to_local(main.player.global_position) + Vector3(1.0, 0, 0)
+		var cash := gs.money
+		var rep0 := gs.reputation
+		main._jos_update(0.1)
+		check(gs.money == 0 and int(gs.loan.owed) == 188 - cash and gs.reputation == maxi(rep0 - 3, 0) and int(gs.loan.home_visit) == gs.day + 1,
+			"caught: he takes your €%d, −3 REP, the rest he'll pick up at your place" % cash)
+		check(not Loan.hunting(gs), "he's done with you for tonight")
+	main.travel(false)
+	var nh := gs.sleep()
+	check(not gs.has("neon") and Debt.pawn_list(gs).is_empty() and str(nh.loan.lines).contains("gone"), "next morning the neon sign is gone, for good")
+	# paying him back
+	gs.loan = {}
+	gs.money = 300
+	gs.reputation = 12
+	check(Loan.borrow(gs, 250) and int(gs.loan.owed) == 375, "more REP, bigger loans: €250 → €375")
+	check(Loan.repay(gs, 375) == 375 and not Loan.active(gs) and str(gs.inbox[-1].text).contains("Pleasure"), "paid back: square with Nico")
 	gs.reset()
 
 

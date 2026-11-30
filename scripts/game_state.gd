@@ -68,6 +68,7 @@ var charts := {}
 var known := {}  # what you know about each rapper's taste {rapper_id: {facet_id: 1 = hint, 2 = exact}} (Taste)
 var momentum := 1.0  # the algorithm (S1): MOMENTUM_MIN..MOMENTUM_MAX
 var debt := {}  # rent arrears, the bailiff, the pawn shop (S2, Debt)
+var loan := {}  # Nico Nul's loan (S3, Loan)
 var stream_log: Array = []  # the last 30 nights: [{day, streams, euros, momentum, releases}]
 
 const MAMA := ["Are you eating well, jongen? x Mama", "Your aunt says she saw you on the internet. Is that good?",
@@ -442,6 +443,7 @@ func sleep() -> Dictionary:
 		rent = Debt.rent_day(self)
 	var short := money < 0
 	var debt_night := Debt.morning(self)
+	var loan_night := Loan.morning(self)
 	minutes = 22 * 60
 	noise = 0.0
 	booked_today.clear()
@@ -466,7 +468,7 @@ func sleep() -> Dictionary:
 	if rent > 0:
 		message(Debt.LANDLORD, "Rent for this week: €%d. %s" % [rent, "You're short. It goes on your tab, and on my nerves." if short else "Thanks, received."])
 	return {"day": day, "earned": earned, "streams": streams_night, "lines": lines, "leak": leak, "rent": rent, "streak": streak,
-		"momentum": momentum, "releases": releases, "chart": chart, "debt": debt_night, "gs": self}
+		"momentum": momentum, "releases": releases, "chart": chart, "debt": debt_night, "loan": loan_night, "gs": self}
 
 
 func reset() -> void:
@@ -511,6 +513,7 @@ func reset() -> void:
 	momentum = 1.0
 	stream_log = []
 	debt = {}
+	loan = {}
 	changed.emit()
 
 
@@ -529,7 +532,7 @@ func save() -> void:
 			"xp": xp, "streak": streak, "last_release_day": last_release_day, "goals_done": goals_done, "stats": stats,
 			"energy": energy, "effects": effects, "items": items, "night": night,
 			"clothes": clothes, "outfit": outfit, "records": records, "bonds": bonds, "charts": charts, "known": known,
-			"momentum": momentum, "stream_log": stream_log, "debt": debt,
+			"momentum": momentum, "stream_log": stream_log, "debt": debt, "loan": loan,
 		}))
 
 
@@ -580,7 +583,7 @@ func load_game() -> void:
 		momentum = float(d.get("momentum", 1.0))
 		stream_log = d.get("stream_log", [])
 		clothes = d.get("clothes", [])
-		for key in ["effects", "items", "night", "outfit", "records", "bonds", "charts", "known", "debt"]:
+		for key in ["effects", "items", "night", "outfit", "records", "bonds", "charts", "known", "debt", "loan"]:
 			var v = d.get(key, {})
 			if v is Dictionary:
 				set(key, v)

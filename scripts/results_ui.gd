@@ -61,6 +61,8 @@ func show_night(n: Dictionary) -> void:
 		col.add_child(UIKit.label(str(l), 15, UIKit.POP))
 	if not (dn.get("taken", []) as Array).is_empty():
 		col.add_child(UIKit.wrap_label("The bailiff took: %s" % ", ".join((dn.taken as Array).map(func(it): return str(it.name))), 15, UIKit.POP, 540))
+	for l in (n.get("loan", {}) as Dictionary).get("lines", []):
+		col.add_child(UIKit.label(str(l), 15, UIKit.POP))
 	if int(dn.get("owed", 0)) > 0 and not bool(dn.get("evicted", false)):
 		col.add_child(UIKit.label("You owe €%d  ·  Bills app" % int(dn.owed), 18, UIKit.POP))
 	if bool(dn.get("evicted", false)):

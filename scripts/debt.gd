@@ -256,6 +256,12 @@ static func status(gs: GameState) -> String:
 	return "€%d behind" % int(d.owed)
 
 
+## Gone for good (Big Jos doesn't use a pawn shop).
+static func lose(gs: GameState, it: Dictionary) -> void:
+	_remove(gs, it)
+	gs.changed.emit()
+
+
 static func _remove(gs: GameState, it: Dictionary) -> void:
 	match str(it.kind):
 		"upgrade":

@@ -379,6 +379,7 @@ func _process(delta: float) -> void:
 	_step_update()
 	_update_fish_line()
 	_update_police_hud()
+	_jos_update(delta)
 	if _banner_t > 0.0:
 		_banner_t -= delta
 		_banner.modulate.a = clampf(_banner_t * 2.0, 0.0, 1.0)
@@ -424,6 +425,9 @@ func _tick_clock(delta: float) -> void:
 	var owe := Debt.status(game)
 	if owe != "":
 		line += "\n" + owe
+	var shark := Loan.status(game)
+	if shark != "":
+		line += "\n" + shark
 	if not game.pending.is_empty():
 		line += "\n%s arrives at %s" % [Rappers.by_id(str(game.pending.rapper)).get("name", "?"), game.clock_text_at(int(game.pending.until))]
 	clock_label.text = line
@@ -597,6 +601,10 @@ func _on_interacted(target: Object) -> void:
 			_taxi_menu()
 		"officer":
 			_talk_officer(target.get_meta("npc"))
+		"loan_shark":
+			_loan_menu()
+		"collector":
+			_jos_menu()
 		"car":
 			_try_car(target)
 		"traffic_car":
@@ -1722,6 +1730,15 @@ func _on_menu_choice(mode: String, id: String) -> void:
 				_drip_menu()
 		"pawn":
 			_pawn_choice(id)
+		"loan":
+			_loan_choice(id)
+		"jos":
+			if id == "pay" and Loan.repay(game, int(Loan.state(game).owed)) > 0:
+				show_toast("Big Jos counts it twice. \"Pleasure.\" You're square with Nico.")
+				if _jos:
+					_jos.set_mood("neutral")
+			elif _jos:
+				_jos_caught()
 		"bouncer":
 			if id == "bribe" and game.spend(10):
 				game.stats.club_pass_day = game.day
@@ -2221,6 +2238,11 @@ func _on_trial_finished(time: float) -> void:
 func _debt_tick() -> void:
 	if Debt.visit_due(game) and not in_menu:
 		bailiff_visit()
+	# broke (or behind on rent): Nico Nul has a solution
+	if PhoneLife.enabled and not Loan.active(game) and game.day >= 2 and not bool(game.night.get("nico_dm", false)) \
+			and game.minutes >= 22 * 60 + 20 and (game.money < 30 or Debt.owed(game) > 0):
+		game.night.nico_dm = true
+		game.message(Loan.SHARK, "Short on cash? No bank, no questions. Side of the Lucky Stack, Zuidkade, after 22:00. 0%% interest*. — Nico")
 
 
 ## 23:00 on the announced night: Van Dam takes your gear. At home you watch him do it; out, you hear about it.
@@ -2262,6 +2284,126 @@ func _sync_gear() -> void:
 		estep = null
 	elif estep == null and game.estep.owned and in_city:
 		_spawn_step()
+
+
+# ---------- Loan (S3): Nico Nul and Big Jos ----------
+
+const JOS_SPEED := 2.9  # faster than walking (3.2 is close), slower than a sprint: you can outrun him, not forever
+var _jos: NPC
+var _jos_cd := 0.0
+
+
+func _loan_menu() -> void:
+	_talk_npc = null
+	_talk_mode = "loan"
+	var l := Loan.state(game)
+	var opts := []
+	if Loan.active(game):
+		opts.append(["Pay it all back  (€%d)" % int(l.owed), "repay:all", game.money >= int(l.owed)])
+		opts.append(["Pay what I have  (€%d)" % mini(game.money, int(l.owed)), "repay:some", game.money > 0])
+	else:
+		for a in Loan.OFFERS:
+			opts.append(["Borrow €%d  (€%d back by night %d)" % [a, int(ceil(a * Loan.RATE)), game.day + Loan.NIGHTS], "borrow:%d" % a, a <= Loan.max_offer(game)])
+	var sub := "\"0%% interest*\"  ·  *you pay back ×%.1f  ·  you have €%d" % [Loan.RATE, game.money]
+	if Loan.active(game):
+		sub = Loan.status(game) + "  ·  you have €%d" % game.money
+	talk_ui.open("Nico Nul", sub, opts)
+	if city.nico:
+		city.nico.face(player.global_position)
+		city.nico.say("Need a little something?" if not Loan.active(game) else "There's my favourite customer.", 3.0)
+	_set_ui_mode(true)
+
+
+func _loan_choice(id: String) -> void:
+	if id.begins_with("borrow:"):
+		if Loan.borrow(game, int(id.get_slice(":", 1))):
+			_play_sfx(AmbienceSynth.cash())
+			show_toast("+€%s from Nico. %s" % [id.get_slice(":", 1), Loan.status(game)])
+			if city.nico:
+				city.nico.set_mood("hyped", 3.0)
+	elif id.begins_with("repay:"):
+		var paid := Loan.repay(game, int(Loan.state(game).owed) if id == "repay:all" else game.money)
+		if paid > 0:
+			_play_sfx(AmbienceSynth.cash())
+			show_toast("Paid Nico €%d. %s" % [paid, Loan.status(game) if Loan.active(game) else "You're square."])
+
+
+## Late on Nico's money: Big Jos turns up in whatever street you're in and walks you down.
+func _jos_update(delta: float) -> void:
+	var b: CityBuilder = builder_for(area) if in_city and area != "metro" else null
+	if not Loan.hunting(game) or b == null or in_menu:
+		if _jos:
+			_jos.queue_free()
+			_jos = null
+		return
+	if _jos and _jos.get_parent() != b:
+		_jos.queue_free()
+		_jos = null
+	if transit.is_riding() or _ui_open():
+		return
+	var pp := b.to_local(player.global_position)
+	if _jos == null:
+		_jos_cd -= delta
+		if _jos_cd > 0.0:
+			return
+		_jos_cd = 45.0
+		_jos = NPC.new()
+		_jos.name = "BigJos"
+		b.add_child(_jos)
+		_jos.setup(Loan.COLLECTOR_DATA)
+		_jos.position = Vector3(clampf(pp.x + (-22.0 if pp.x > 0.0 else 22.0), -58.0, 58.0), 0.0, pp.z)
+		_jos.say("Oi! Nico sends his regards.", 3.0)
+		_jos.set_mood("angry")
+		show_toast("Big Jos is looking for you. Pay Nico, or run.")
+		return
+	var to := pp - _jos.position
+	to.y = 0.0
+	if to.length() < 1.3:
+		_jos_caught()
+		return
+	var space := b.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.3
+	q.shape = sph
+	var ex: Array[RID] = [player.get_rid(), _jos.body.get_rid()]
+	q.exclude = ex
+	for ang in [0.0, 0.8, -0.8, 1.55, -1.55]:
+		var dir := to.normalized().rotated(Vector3.UP, ang)
+		var step := dir * minf(JOS_SPEED * delta, to.length())
+		q.transform = Transform3D(Basis(), b.global_transform * (_jos.position + Vector3(0, 0.9, 0)))
+		q.motion = b.global_basis * step
+		var r := space.cast_motion(q)
+		if r.is_empty() or r[0] >= 0.99:
+			_jos.position += step
+			_jos.rotation.y = lerp_angle(_jos.rotation.y, atan2(dir.x, dir.z), clampf(10.0 * delta, 0.0, 1.0))
+			_jos.play("run")
+			return
+	_jos.play("idle")
+
+
+func _jos_caught() -> void:
+	var res := Loan.caught(game)
+	_jos.face(player.global_position)
+	_jos.play("dap")
+	_jos.say("Nico's money. All of it." if int(res.left) <= 0 else "That's not enough. I'll pick up the rest at your place.", 4.0)
+	_play_sfx(AmbienceSynth.rattle())
+	show_toast("Big Jos takes €%d, −3 REP%s" % [int(res.taken), "  ·  €%d still open: he'll take something from your place tomorrow" % int(res.left) if int(res.left) > 0 else "  ·  square with Nico"])
+	var j := _jos
+	_jos = null
+	get_tree().create_timer(4.0).timeout.connect(func():
+		if is_instance_valid(j):
+			j.queue_free())
+
+
+func _jos_menu() -> void:
+	_talk_npc = null
+	_talk_mode = "jos"
+	var owed := int(Loan.state(game).owed)
+	talk_ui.open("Big Jos", "\"Nico wants his €%d.\"  ·  you have €%d" % [owed, game.money], [
+		["Pay it all  (€%d)" % owed, "pay", game.money >= owed],
+		["I don't have it", "broke"]])
+	_set_ui_mode(true)
 
 
 func _pawn_menu() -> void:

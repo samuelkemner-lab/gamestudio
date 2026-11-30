@@ -352,7 +352,27 @@ func _chat(from: String) -> void:
 	var actions := HBoxContainer.new()
 	actions.add_child(UIKit.label("pays ~€%d · %s" % [int(r.pay), str(r.style)], 13, UIKit.GOLD))
 	actions.add_child(_spacer())
-	if not _session.unlocked(r):
+	var rv := Rival.status(_gs, str(r.id))
+	if rv == "tempted":
+		var keep := HBoxContainer.new()
+		keep.add_child(UIKit.label("DJ Kopie wants them", 13, UIKit.POP))
+		keep.add_child(_spacer())
+		var adv := UIKit.button("PAY ADVANCE €%d" % Rival.advance_fee(str(r.id)), UIKit.POP, 13)
+		adv.disabled = _gs.money < Rival.advance_fee(str(r.id))
+		adv.pressed.connect(func():
+			Rival.advance(_gs, str(r.id))
+			_render())
+		keep.add_child(adv)
+		_screen.add_child(keep)
+	if rv == "back":
+		var b := UIKit.button("WELCOME BACK", UIKit.ACCENT, 14)
+		b.pressed.connect(func():
+			Rival.welcome_back(_gs, str(r.id))
+			_render())
+		actions.add_child(b)
+	elif rv == "gone":
+		actions.add_child(UIKit.label("SIGNED WITH DJ KOPIE", 13, UIKit.POP))
+	elif not _session.unlocked(r):
 		actions.add_child(UIKit.label("LOCKED · " + str(r.get("unlock_hint", "")), 13, UIKit.POP))
 	elif r.id in _gs.booked_today:
 		actions.add_child(UIKit.label("seen tonight", 14, UIKit.DIM))
@@ -570,7 +590,7 @@ func _charts() -> void:
 		var body := VBoxContainer.new()
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.add_child(UIKit.label(str(e.title), 14, UIKit.TEXT))
-		body.add_child(UIKit.label(str(e.artist), 12, UIKit.GOLD if you else UIKit.DIM))
+		body.add_child(UIKit.label(str(e.artist), 12, UIKit.GOLD if you else (UIKit.POP if e.get("rival", false) else UIKit.DIM)))
 		row.add_child(body)
 		row.add_child(UIKit.label("%d" % int(e.streams), 12, UIKit.CYAN))
 		_screen.add_child(card)

@@ -69,6 +69,7 @@ var known := {}  # what you know about each rapper's taste {rapper_id: {facet_id
 var momentum := 1.0  # the algorithm (S1): MOMENTUM_MIN..MOMENTUM_MAX
 var debt := {}  # rent arrears, the bailiff, the pawn shop (S2, Debt)
 var loan := {}  # Nico Nul's loan (S3, Loan)
+var rival := {}  # DJ Kopie and the rappers he's after (S4, Rival)
 var stream_log: Array = []  # the last 30 nights: [{day, streams, euros, momentum, releases}]
 
 const MAMA := ["Are you eating well, jongen? x Mama", "Your aunt says she saw you on the internet. Is that good?",
@@ -246,7 +247,7 @@ func log_call(from: String, kind: String) -> void:
 ## New night: rappers who are unlocked DM you, plus life happening around you.
 func nightly_messages() -> void:
 	for r in Rappers.all():
-		if street_cred >= int(r.get("min_cred", 0)) and reputation >= int(r.get("min_rep", 0)):
+		if street_cred >= int(r.get("min_cred", 0)) and reputation >= int(r.get("min_rep", 0)) and not Rival.is_gone(self, str(r.id)):
 			var again: Array = r.get("again", [])
 			var first := true
 			for m in inbox:
@@ -444,6 +445,7 @@ func sleep() -> Dictionary:
 	var short := money < 0
 	var debt_night := Debt.morning(self)
 	var loan_night := Loan.morning(self)
+	var rival_lines := Rival.morning(self)
 	minutes = 22 * 60
 	noise = 0.0
 	booked_today.clear()
@@ -468,7 +470,7 @@ func sleep() -> Dictionary:
 	if rent > 0:
 		message(Debt.LANDLORD, "Rent for this week: €%d. %s" % [rent, "You're short. It goes on your tab, and on my nerves." if short else "Thanks, received."])
 	return {"day": day, "earned": earned, "streams": streams_night, "lines": lines, "leak": leak, "rent": rent, "streak": streak,
-		"momentum": momentum, "releases": releases, "chart": chart, "debt": debt_night, "loan": loan_night, "gs": self}
+		"momentum": momentum, "releases": releases, "chart": chart, "debt": debt_night, "loan": loan_night, "rival": rival_lines, "gs": self}
 
 
 func reset() -> void:
@@ -514,6 +516,7 @@ func reset() -> void:
 	stream_log = []
 	debt = {}
 	loan = {}
+	rival = {}
 	changed.emit()
 
 
@@ -532,7 +535,7 @@ func save() -> void:
 			"xp": xp, "streak": streak, "last_release_day": last_release_day, "goals_done": goals_done, "stats": stats,
 			"energy": energy, "effects": effects, "items": items, "night": night,
 			"clothes": clothes, "outfit": outfit, "records": records, "bonds": bonds, "charts": charts, "known": known,
-			"momentum": momentum, "stream_log": stream_log, "debt": debt, "loan": loan,
+			"momentum": momentum, "stream_log": stream_log, "debt": debt, "loan": loan, "rival": rival,
 		}))
 
 
@@ -583,7 +586,7 @@ func load_game() -> void:
 		momentum = float(d.get("momentum", 1.0))
 		stream_log = d.get("stream_log", [])
 		clothes = d.get("clothes", [])
-		for key in ["effects", "items", "night", "outfit", "records", "bonds", "charts", "known", "debt", "loan"]:
+		for key in ["effects", "items", "night", "outfit", "records", "bonds", "charts", "known", "debt", "loan", "rival"]:
 			var v = d.get(key, {})
 			if v is Dictionary:
 				set(key, v)

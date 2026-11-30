@@ -110,7 +110,8 @@ static func contact(id_or_name: String) -> String:
 
 
 static func unlocked_rappers(gs: GameState) -> Array:
-	return Rappers.all().filter(func(r): return gs.street_cred >= int(r.get("min_cred", 0)) and gs.reputation >= int(r.get("min_rep", 0)))
+	return Rappers.all().filter(func(r): return (gs.street_cred >= int(r.get("min_cred", 0)) and gs.reputation >= int(r.get("min_rep", 0))
+		and not Rival.is_gone(gs, str(r.id))))
 
 
 static func _needs_ok(o: Dictionary, gs: GameState) -> bool:

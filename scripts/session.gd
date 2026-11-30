@@ -49,7 +49,7 @@ func is_active() -> bool:
 
 
 func can_book(r: Dictionary) -> bool:
-	return state == State.IDLE and unlocked(r) and not r.id in _gs.booked_today
+	return state == State.IDLE and unlocked(r) and not r.id in _gs.booked_today and not Rival.is_gone(_gs, str(r.id))
 
 
 func unlocked(r: Dictionary) -> bool:
@@ -226,6 +226,7 @@ func finish() -> Dictionary:
 	if hot:
 		_gs.stats.hot_sessions = int(_gs.stats.get("hot_sessions", 0)) + 1
 	Bond.on_release(_gs, rapper.id, stars, hot)
+	Rival.on_session(_gs, str(rapper.id), stars, false)
 	hot = false
 	_gs.add_xp(stars * 20)
 	_gs.add(rw.money, rw.rep, rw.cred)
@@ -253,6 +254,7 @@ func _storm_out() -> void:
 	npc.set_mood("angry")
 	_gs.add(0, -2, 0)
 	Bond.add(_gs, rapper.id, -5)
+	Rival.on_session(_gs, str(rapper.id), 0, true)
 	var summary := {
 		"rapper": rapper, "stars": int(best.get("stars", 1)), "score": int(best.get("score", 0)), "notes": best.get("notes", []),
 		"money": 0, "tip": 0, "rep": -2, "cred": 0, "stormed_out": true, "takes": takes_done,

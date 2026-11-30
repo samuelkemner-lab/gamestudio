@@ -79,6 +79,7 @@ func _initialize() -> void:
 func _run() -> void:
 	Dailies.enabled = false  # switched on in their own section
 	PhoneLife.enabled = false
+	Rival.enabled = false  # DJ Kopie only in his own section
 	Tutorial.enabled = false  # its own section at the end
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -1531,6 +1532,9 @@ func _run() -> void:
 	# ---------- v0.22 S3: Nico Nul's loans and Big Jos ----------
 	await _test_loan(main)
 
+	# ---------- v0.22 S4: DJ Kopie steals neglected rappers ----------
+	_test_rival(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -2217,6 +2221,63 @@ func _test_loan(main: Node) -> void:
 	gs.reputation = 12
 	check(Loan.borrow(gs, 250) and int(gs.loan.owed) == 375, "more REP, bigger loans: €250 → €375")
 	check(Loan.repay(gs, 375) == 375 and not Loan.active(gs) and str(gs.inbox[-1].text).contains("Pleasure"), "paid back: square with Nico")
+	gs.reset()
+
+
+## v0.22 S4: a rapper you ignore (or who stormed out) gets tempted by DJ Kopie: keep them with a 3★+ session or an
+## advance within two nights, or they sign with him (not bookable, no DMs, charting against you). Big enough later = a
+## way back, as a Stranger.
+func _test_rival(main: Node) -> void:
+	var gs: GameState = main.game
+	var sess: Session = main.session
+	gs.reset()
+	Rival.enabled = true
+	gs.reputation = 10
+	gs.street_cred = 5
+	Rival.on_session(gs, "big_earl", 4, false)
+	gs.bonds["big_earl"] = 30
+	for i in 4:
+		gs.sleep()
+	check(Rival.status(gs, "big_earl") == "", "a few quiet nights: nothing happens yet")
+	var lines: Array = []
+	for i in 40:
+		var n := gs.sleep()
+		lines = n.rival
+		if Rival.status(gs, "big_earl") == "tempted":
+			break
+	check(Rival.status(gs, "big_earl") == "tempted" and gs.day - int(gs.rival._last.big_earl) >= Rival.NEGLECT and str(lines).contains("DJ Kopie"),
+		"ignored for %d nights: Big Earl is talking to DJ Kopie" % (gs.day - int(gs.rival._last.big_earl)))
+	check(gs.inbox.any(func(m): return str(m.from) == "Big Earl" and str(m.text).contains("advance")), "...he DMs you (book him or pay an advance)")
+	# keep him with an advance (the phone button)
+	gs.money = 100
+	main.toggle_phone()
+	main.phone.open_thread("Big Earl")
+	var adv: Array = main.phone.find_children("*", "Button", true, false).filter(func(b): return str(b.text).begins_with("PAY ADVANCE"))
+	check(adv.size() == 1, "the chat has a PAY ADVANCE button")
+	if not adv.is_empty():
+		adv[0].pressed.emit()
+	check(Rival.status(gs, "big_earl") == "" and gs.money == 40 and int(gs.bonds.big_earl) == 35, "paid €60: he stays (+5 bond)")
+	main.toggle_phone()
+	main._set_ui_mode(false)
+	# a session also keeps them
+	Rival.morning(gs, "lil_tear")
+	Rival.on_session(gs, "lil_tear", 4, false)
+	check(Rival.status(gs, "lil_tear") == "", "a 3★+ session keeps a tempted rapper")
+	# ignore it: he's gone
+	Rival.morning(gs, "big_earl")
+	for i in Rival.DECIDE + 1:
+		lines = gs.sleep().rival
+	check(Rival.is_gone(gs, "big_earl") and int(gs.bonds.big_earl) <= 5 and str(lines).contains("signed"), "two nights, nothing: Big Earl signed with DJ Kopie")
+	check(not sess.can_book(Rappers.BIG_EARL) and not PhoneLife.unlocked_rappers(gs).any(func(r): return r.id == "big_earl"), "...you can't book him, he doesn't DM you")
+	var chart: Array = gs.charts.get("list", [])
+	check(chart.any(func(e): return str(e.artist).contains("Big Earl (prod. DJ Kopie)")), "...and his new song is in the MAAS TOP 20, against you")
+	# a way back when you've made it
+	gs.reputation = 40
+	for i in Rival.AWAY:
+		gs.sleep()
+	check(Rival.status(gs, "big_earl") == "back" and str(gs.inbox.filter(func(m): return m.from == "Big Earl")[-1].text).length() > 5, "a week later, you're big: he wants to come back")
+	check(Rival.welcome_back(gs, "big_earl") and sess.can_book(Rappers.BIG_EARL) and int(gs.bonds.big_earl) == 0, "welcome back: bookable again, as a Stranger")
+	Rival.enabled = false
 	gs.reset()
 
 

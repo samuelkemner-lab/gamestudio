@@ -56,6 +56,7 @@ static func update(gs: GameState, lines: Array) -> Dictionary:
 		var rname := str(Rappers.by_id(str(l.rapper)).get("name", "?"))
 		all.append({"artist": "%s (prod. you)" % rname, "title": str(t.get("title", "Untitled")), "streams": int(l.streams), "you": true,
 			"track": int(l.get("index", i)), "rapper": str(l.rapper)})
+	all.append_array(Rival.chart_entries(gs))  # your old rappers, now with DJ Kopie
 	all.sort_custom(func(a, b): return int(a.streams) > int(b.streams))
 	var top: Array = all.slice(0, SIZE)
 	var prev: Dictionary = {}

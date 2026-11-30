@@ -33,6 +33,7 @@ var _world: Node3D
 var _seq: Sequencer
 var _gs: GameState
 var _wait_timer := 0.0
+var _waits := 0  # "wait" lines since they got here or since the last take: two = they're getting annoyed
 
 
 func setup(world: Node3D, seq: Sequencer, gs: GameState) -> void:
@@ -160,11 +161,17 @@ func _on_take_done(r: Dictionary) -> void:
 	if stars >= 4:
 		npc.say(rapper.lines.great, 4.5)
 		npc.play("yes")
+		npc.set_mood("hyped", 5.0)
 	elif stars == 3:
 		npc.say(rapper.lines.ok, 4.5)
+		npc.set_mood("neutral")
 	else:
 		npc.say(rapper.lines.bad, 4.5)
 		npc.play("no")
+		npc.set_mood("annoyed")
+	_waits = 0
+	if takes_left <= 1 and int(best.get("stars", 0)) <= 2:
+		npc.set_mood("angry")  # one take left and still nothing: you can see it on their face
 	take_judged.emit(last)
 	if takes_left <= 0 and int(best.get("stars", 0)) <= 2:
 		_storm_out()
@@ -178,6 +185,7 @@ func _on_take_aborted() -> void:
 		return
 	npc.set_rapping(false)
 	npc.say("Yo, why'd you stop? I was in the zone.", 3.5)
+	npc.set_mood("annoyed", 4.0)
 	if takes_left <= 0 and int(best.get("stars", 0)) <= 2:
 		_storm_out()
 	else:
@@ -229,6 +237,7 @@ func finish() -> Dictionary:
 		_gs.noise = 0.0
 		buff_text = "%s puts in a good word with the neighbours: noise rises slower tonight." % rapper.name
 	npc.say(rapper.lines.pay, 3.5)
+	npc.set_mood("happy" if stars >= 3 else "neutral")
 	var summary := {
 		"rapper": rapper, "stars": stars, "score": best.score, "notes": best.notes,
 		"money": rw.money, "tip": rw.tip, "rep": rw.rep, "cred": rw.cred, "stormed_out": false,
@@ -241,6 +250,7 @@ func finish() -> Dictionary:
 
 func _storm_out() -> void:
 	npc.say(rapper.lines.angry, 4.0)
+	npc.set_mood("angry")
 	_gs.add(0, -2, 0)
 	Bond.add(_gs, rapper.id, -5)
 	var summary := {
@@ -273,6 +283,8 @@ func _on_arrived() -> void:
 	npc.face(MIC + Vector3(-1.6, 0, 1.2))  # half-turn towards the desk
 	npc.say(rapper.lines.hello, 4.5)
 	npc.play("wave")
+	npc.set_mood("happy", 4.5)
+	_waits = 0
 	_wait_timer = 25.0
 	_set_state(State.WAITING)
 
@@ -283,6 +295,9 @@ func _process(delta: float) -> void:
 		if _wait_timer <= 0.0:
 			_wait_timer = 30.0
 			npc.say(rapper.lines.wait, 3.5)
+			_waits += 1
+			if _waits >= 2:
+				npc.set_mood("annoyed")  # nearly a minute of nothing: the face says it before they do
 
 
 func _set_state(s: int) -> void:

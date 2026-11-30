@@ -457,6 +457,8 @@ func _start_hail(now: float) -> void:
 			d.ped = null
 	lead.face(main.player.global_position)
 	lead.say(Police.line("hail", now), 3.0)
+	for o in active():
+		o.set_mood("annoyed" if Police.mood_at(now) == "calm" else "angry", 12.0)
 	noticed.emit("The police want a word.")
 
 
@@ -492,6 +494,8 @@ func resolve(result: String) -> void:
 			heat = 0.0
 			reasons.clear()
 			state = "patrol"
+			for o in active():
+				o.set_mood("")
 		"walk":
 			heat = minf(heat, float(Police.mood(main.game.now()).stop_at) * 0.7)
 			state = "patrol"
@@ -509,6 +513,8 @@ func start_chase() -> void:
 	if lead == null:
 		lead = _nearest(main.player.global_position)
 	_note("run")
+	for o in active():
+		o.set_mood("angry", 30.0)
 	if lead:
 		lead.say(Police.pick(Police.LINES.chase), 2.5)
 	noticed.emit("RUN. Break their line of sight.")
@@ -546,6 +552,8 @@ func _escape() -> void:
 	heat = float(Police.mood(main.game.now()).stop_at) * 0.8  # they know your face for a while
 	if lead:
 		lead.say(Police.pick(Police.LINES.lost), 2.5)
+	for o in active():
+		o.set_mood("annoyed", 8.0)
 	lead = null
 	escaped.emit()
 

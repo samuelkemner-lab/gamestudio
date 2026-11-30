@@ -1516,6 +1516,9 @@ func _run() -> void:
 	# ---------- v0.21: police on foot ----------
 	await _test_police(main)
 
+	# ---------- v0.22 K1: drawn faces that follow the mood ----------
+	_test_faces(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -1700,7 +1703,7 @@ func _test_police(main: Node) -> void:
 func _lint_unused() -> void:
 	const CALLBACKS := ["_ready", "_process", "_physics_process", "_input", "_unhandled_input", "_draw", "_init",
 		"_notification", "_gui_input", "_get_minimum_size", "_enter_tree", "_exit_tree"]
-	const TEST_HOOKS := ["skip_ride", "max_score"]  # deliberate helpers for tests
+	const TEST_HOOKS := ["skip_ride", "max_score", "face_key"]  # deliberate helpers for tests
 	var src := {}
 	var all := ""
 	for folder in ["res://scripts", "res://scripts/daw"]:
@@ -1861,6 +1864,84 @@ func _test_roster(main: Node) -> void:
 	check(int(summary.get("stars", 0)) >= 3 and bool(gs.buffs.gift) and gs.noise == 0.0 and str(summary.buff_text).contains("neighbours"),
 		"a good session with Oma Riet: the neighbours calm down (%d stars)" % int(summary.get("stars", 0)))
 	sess.state = Session.State.IDLE
+
+
+## v0.22 K1: every person has a drawn face (decal on the head) that follows the mood, blinks and talks.
+func _test_faces(main: Node) -> void:
+	var gs: GameState = main.game
+	var seq: Sequencer = main.sequencer
+	var sess: Session = main.session
+	for st in Faces.STYLES:
+		var ok := true
+		for m in Faces.MOODS:
+			for v in ["", "talk", "blink"]:
+				ok = ok and Faces.texture(st, m, v) != null
+		check(ok, "face style %s: a texture for every mood, talking and blinking" % st)
+	for r in Rappers.all():
+		var n := NPC.new()
+		main.add_child(n)
+		n.setup(r)
+		var head := n._model.find_children("*Head*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var hidden := true
+		var skin: Material = null
+		for i in head.mesh.get_surface_count():
+			var src := head.mesh.surface_get_material(i)
+			if src and src.resource_name == "Skin":
+				skin = head.get_surface_override_material(i) if head.get_surface_override_material(i) else src
+		for i in head.mesh.get_surface_count():
+			var src := head.mesh.surface_get_material(i)
+			if src and src.resource_name in Faces.HIDE[str(r.model)]:
+				hidden = hidden and head.get_surface_override_material(i) == skin
+		check(n._face != null and n._face.texture_albedo != null and n.mood == str(r.face.base) and n.face_style == str(r.face.style)
+			and hidden and (head.layers & Faces.LAYER) != 0 and n._face.cull_mask == Faces.LAYER,
+			"%s: drawn face (%s, %s), block eyes hidden, only the head gets it" % [r.name, r.face.style, r.face.base])
+		n.queue_free()
+	var earl := NPC.new()
+	main.add_child(earl)
+	earl.setup(Rappers.BIG_EARL)
+	earl.set_mood("angry", 1.0)
+	check(earl.mood == "angry" and earl.face_key() == "angry", "set_mood: an angry face")
+	earl._blink_t = 99.0
+	earl._process(1.1)
+	check(earl.mood == "neutral", "…for a second, then back to his usual face")
+	earl._blink_t = 0.01
+	earl._process(0.02)
+	var blinked := earl.face_key() == "neutral_blink"
+	earl._process(0.2)
+	check(blinked and earl.face_key() == "neutral", "he blinks (and opens his eyes again)")
+	earl.set_rapping(true)
+	var talked := false
+	for i in 30:
+		earl._process(0.03)
+		talked = talked or earl.face_key() == "focus_talk"
+	check(earl.mood == "focus" and talked, "rapping: a focused face and the mouth moves")
+	earl.set_rapping(false)
+	earl.react("no", "Nah.", 2.5)
+	check(earl.mood == "annoyed", "a 'no' reaction shows on the face")
+	earl.queue_free()
+	# the session drives the face: arrival, waiting too long, the takes, storming out
+	gs.reset()
+	sess.book(Rappers.BIG_EARL)
+	sess._on_arrived()
+	check(sess.npc.mood == "happy", "the rapper walks in smiling")
+	for i in 70:
+		sess._process(1.0)
+	check(sess.npc.mood == "annoyed", "a minute of waiting and nothing: annoyed")
+	_ideal_beat(seq, Rappers.SPIKE)  # a rage beat for a boom bap oldhead: this goes wrong
+	_arrange(seq, [0, 0, 0, 0])
+	seq.edit(func(): seq.project.cycle.on = false)
+	seq.seek(0)
+	sess.takes_left = 1
+	sess.state = Session.State.WAITING
+	sess.record_take()
+	check(sess.npc.mood == "focus", "recording: focused")
+	for i in 16 + 64:
+		seq._process(seq.step_length() * 1.001)
+	check(sess.state == Session.State.LEAVING and sess.npc.mood == "angry", "last take, still bad: he storms out, angry (%s)" % sess.npc.mood)
+	sess.state = Session.State.IDLE
+	# people in the street and the police have faces too
+	var peds: Array = main.city.find_children("*", "NPC", true, false).filter(func(x): return x._face != null)
+	check(peds.size() >= 6, "people in the street have drawn faces (%d)" % peds.size())
 
 
 func _live_chips(ui: LooprUI) -> Array:

@@ -723,10 +723,12 @@ func _on_talk_chosen(id: String) -> void:
 			"hype":
 				session.hype = 5
 				n.play("wave")
+				n.set_mood("hyped", 4.0)
 				n.say(StreetTalk._pick(["Yeah, YEAH! Let's go!", "You right, this one's the one.", "Okay okay, I feel it now."]), 3.0)
 			"drink":
 				session.drink_given = true
 				session.takes_left += 1
+				n.set_mood("happy", 3.5)
 				n.say(StreetTalk._pick(["Ah, thanks man. Okay, one more take then.", "Cheers. I'm good for another one.", "That's what I needed."]), 3.0)
 				show_toast("+1 take (%d left)" % session.takes_left)
 			"chat":

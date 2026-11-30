@@ -16,6 +16,7 @@ extends RefCounted
 
 const BIG_EARL := {
 	"id": "big_earl",
+	"face": {"style": "m", "base": "neutral"},
 	"name": "Big Earl",
 	"style": "Boom bap",
 	"model": "casual_male",
@@ -62,6 +63,7 @@ const BIG_EARL := {
 
 const LIL_TEAR := {
 	"id": "lil_tear",
+	"face": {"style": "tear", "base": "sad"},
 	"name": "Lil Tear",
 	"style": "Emo / autotune",
 	"model": "punk_female",
@@ -107,6 +109,7 @@ const LIL_TEAR := {
 
 const GHOST := {
 	"id": "ghost",
+	"face": {"style": "m", "base": "annoyed"},
 	"name": "Ghost",
 	"style": "Drill",
 	"model": "hoodie_male",
@@ -153,6 +156,7 @@ const GHOST := {
 
 const SPIKE := {
 	"id": "spike",
+	"face": {"style": "m", "base": "hyped"},
 	"name": "Spike",
 	"style": "Rage",
 	"model": "punk_male",
@@ -200,6 +204,7 @@ const SPIKE := {
 
 const NOVA := {
 	"id": "nova",
+	"face": {"style": "f", "base": "happy"},
 	"name": "Nova Blu",
 	"style": "Afroswing",
 	"model": "casual_female",
@@ -247,6 +252,7 @@ const NOVA := {
 
 const KABAAL := {
 	"id": "kabaal",
+	"face": {"style": "m", "base": "neutral"},
 	"name": "Kabaal",
 	"style": "Phonk",
 	"model": "worker_male",
@@ -294,6 +300,7 @@ const KABAAL := {
 
 const OMA_RIET := {
 	"id": "oma_riet",
+	"face": {"style": "oma", "base": "happy"},
 	"name": "Oma Riet",
 	"style": "Lo-fi jazz",
 	"model": "suit_female",

@@ -41,6 +41,16 @@ var _paused_path: Array[Vector3] = []
 var _paused := 0.0
 var _dance := 0.0
 var _react_cd := {}
+# Face (K1): a drawn face decal that follows the mood; blinks and flaps its mouth while talking
+var face_style := "m"
+var base_mood := "neutral"
+var mood := "neutral"
+var _face: Decal
+var _face_key := ""
+var _mood_t := 0.0
+var _blink_t := 3.0
+var _blink_left := 0.0
+var _talk_left := 0.0
 
 
 func setup(d: Dictionary) -> void:
@@ -54,6 +64,7 @@ func setup(d: Dictionary) -> void:
 			anim.get_animation(ANIM[key]).loop_mode = Animation.LOOP_LINEAR
 	anim.animation_finished.connect(func(_n): play("idle"))
 	_recolor_clothes(d.get("recolor", {}))
+	_add_face(d)
 	_add_accessory(d.get("accessory", ""), d.get("accent", Color.WHITE))
 	for mi in _model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -107,6 +118,96 @@ func _recolor_clothes(map: Dictionary) -> void:
 				var m := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
 				m.albedo_color = map[src.resource_name]
 				m3.set_surface_override_material(i, m)
+
+
+## The drawn face: hide the modelled block eyes and brows (skin material on those surfaces) and project the
+## face texture onto the head mesh only (render layer Faces.LAYER).
+func _add_face(d: Dictionary) -> void:
+	var model := str(d.get("model", ""))
+	face_style = Faces.style_for(d)
+	base_mood = Faces.base_for(d)
+	mood = base_mood
+	if not Faces.has_face(model):
+		return
+	var heads := _model.find_children("*Head*", "MeshInstance3D", true, false)
+	if heads.is_empty():
+		return
+	var head := heads[0] as MeshInstance3D
+	head.layers |= Faces.LAYER
+	var hide: Array = Faces.HIDE[model]
+	var skin: Material = null
+	for i in head.mesh.get_surface_count():
+		var src := head.mesh.surface_get_material(i)
+		if src and src.resource_name == "Skin":
+			skin = head.get_surface_override_material(i) if head.get_surface_override_material(i) else src
+	if skin:
+		for i in head.mesh.get_surface_count():
+			var src := head.mesh.surface_get_material(i)
+			if src and src.resource_name in hide:
+				head.set_surface_override_material(i, skin)
+	var f: Array = Faces.fit(model)
+	_face = Decal.new()
+	_face.name = "Face"
+	_face.position = f[0]
+	_face.size = f[1]
+	_face.rotation_degrees = Vector3(90, 0, 0)  # project along -Z of the head bone: into the face
+	_face.cull_mask = Faces.LAYER
+	_face.normal_fade = 0.45
+	_face.upper_fade = 0.05
+	_face.lower_fade = 0.05
+	_face.distance_fade_enabled = true
+	_face.distance_fade_begin = 18.0
+	_face.distance_fade_length = 6.0
+	_holder("Head").add_child(_face)
+	_blink_t = randf_range(1.0, 4.0)
+	_show_face()
+
+
+## A face for a while (seconds > 0) or until the next change (0). "" = back to their usual face.
+func set_mood(m: String, seconds := 0.0) -> void:
+	if m == "":
+		m = base_mood
+	if not m in Faces.MOODS:
+		return
+	mood = m
+	_mood_t = seconds
+	_show_face()
+
+
+## What the face shows right now: "<mood>", "<mood>_talk" or "<mood>_blink".
+func face_key() -> String:
+	return _face_key
+
+
+func _show_face() -> void:
+	var v := "talk" if _talk_left > 0.0 else ("blink" if _blink_left > 0.0 and Faces.can_blink(mood) else "")
+	var key := mood + ("_" + v if v != "" else "")
+	if key == _face_key:
+		return
+	_face_key = key
+	if _face:
+		_face.texture_albedo = Faces.texture(face_style, mood, v)
+
+
+func _face_tick(delta: float) -> void:
+	if _mood_t > 0.0:
+		_mood_t -= delta
+		if _mood_t <= 0.0:
+			mood = base_mood
+	if _talk_left > 0.0:
+		_talk_left -= delta
+	elif _bob and _talk_left > -0.08 - randf() * 0.1:
+		_talk_left -= delta  # a short closed-mouth gap between syllables...
+	elif _bob:
+		_talk_left = randf_range(0.08, 0.16)  # ...then the next syllable while they rap
+	if _blink_left > 0.0:
+		_blink_left -= delta
+	else:
+		_blink_t -= delta
+		if _blink_t <= 0.0:
+			_blink_t = randf_range(2.0, 6.0)
+			_blink_left = 0.13
+	_show_face()
 
 
 ## Bone attachments live inside the armature (scale 100): props go in a 0.01-scaled holder,
@@ -339,6 +440,11 @@ func react(anim_key: String, line: String, stop := 2.5) -> void:
 	pause_route(stop)
 	if anim_key != "":
 		play(anim_key)
+	match anim_key:
+		"no", "hit":
+			set_mood("annoyed", maxf(stop, 2.5))
+		"wave", "yes":
+			set_mood("happy", maxf(stop, 2.5))
 	if line != "":
 		say(line, maxf(stop, 2.5))
 
@@ -347,6 +453,7 @@ func dance(seconds: float) -> void:
 	pause_route(seconds)
 	_dance = seconds
 	play("wave")
+	set_mood("hyped", seconds)
 
 
 ## Fist bump: reach out with the right hand, slowly.
@@ -367,6 +474,7 @@ func face(point: Vector3) -> void:
 func set_rapping(on: bool) -> void:
 	_bob = on
 	play("rap" if on else "idle")
+	set_mood("focus" if on else "")
 
 
 func say(text: String, seconds := 4.0) -> void:
@@ -380,6 +488,7 @@ func say(text: String, seconds := 4.0) -> void:
 func rap_syllable() -> void:
 	if _syllables.is_empty():
 		return
+	_talk_left = 0.1  # the mouth opens on every syllable
 	voice.stream = _syllables[randi() % _syllables.size()]
 	voice.pitch_scale = randf_range(0.95, 1.08)
 	voice.play()
@@ -387,6 +496,7 @@ func rap_syllable() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_face_tick(delta)
 	if _paused > 0.0:
 		_paused -= delta
 		if _paused <= 0.0:

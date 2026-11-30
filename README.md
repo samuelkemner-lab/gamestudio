@@ -1,4 +1,4 @@
-# Studio Grind (prototype v0.20)
+# Studio Grind (prototype v0.21)
 
 Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapkamer en bouwt beats in **LOOPR**.
 
@@ -19,7 +19,7 @@ Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapka
 | F | Zaklamp |
 | W/S/A/D op de e-step | Gas, remmen, sturen (B = bel, E of SPATIE = afstappen) |
 | Y / N | Inkomende oproep opnemen / weigeren |
-| E | Interactie: monitor = LOOPR, stoel = zitten, bed = liggen (nog een keer E = slapen), lichtknop, deur, winkels, mensen aanspreken, kat aaien, bankjes. Losse spullen (blikjes, fles, bal, doos) oppakken / neerleggen |
+| E | Interactie: monitor = LOOPR, stoel = zitten, bed = liggen (nog een keer E = slapen), lichtknop, deur, winkels, mensen aanspreken, kat aaien, bankjes. Losse spullen (blikjes, fles, bal, doos) oppakken / neerleggen. Bij een **open deur** van tram, bus of metro: instappen. Bij de taxistandplaats (Centraal): taxi nemen |
 | Linkermuis / rechtermuis | Opgepakt voorwerp gooien / neerleggen |
 | 1–4 | Keuze in een gesprek |
 | 1–8 (in LOOPR) | Clip A–H kiezen |
@@ -49,6 +49,34 @@ Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van n
 4. Klik **● RECORD** (of **R**). Na één maat aftellen rapt de rapper over 4 maten (of over de cycle) en beoordeelt hij elke maat (1–5 sterren). Elke retake kost geduld.
 5. Kies in het tabblad **Takes** per maat de beste take, en klik **FINISH** om de comp uit te brengen. Je krijgt geld, reputatie en Street Cred.
 6. Pas op met het volume: de geluidsmeter loopt op. Bij 100% belt de buurman de politie (€40 boete).
+
+## In v0.21: een stad die zonder jou draait (OV, auto's, politie)
+Zie `docs/CITY_LIFE_MASTERPROMPT.md` voor het onderzoek (Schedule I, GTA, Bully, KCD, RDR2, Mafia, Cyberpunk, Shenmue) en het hele ontwerp.
+- **Het OV rijdt op een dienstregeling.** Je wacht bij de halte of op het perron tot het voertuig er echt is en de deuren opengaan. Je komt alleen binnen via een **open deur**.
+  - Op de borden staat wanneer de volgende rit komt ("4 MARKTPLEIN 23:40 3 min") en wanneer de laatste rit van vannacht gaat.
+  - **Metro** tot ongeveer 01:00, elke 30 minuten. Bovenaan de trap staan **poortjes**: inchecken (€2) of eroverheen springen. Ga je weer naar boven zonder te rijden, dan krijg je je €2 terug. Na de laatste trein zijn de poortjes dicht.
+  - **Tram 4** tot ongeveer 00:40. Bij elke tramhalte ligt nu een perron.
+  - **Bus 38**, en na 01:30 de **nachtbus N38** (€6). Die rijdt een rondje langs alle vier de wijken, dus je strandt nooit.
+    - Voorin instappen en inchecken bij de chauffeur. Zwartrijden in de bus lukt niet, en de middendeur is alleen om uit te stappen.
+    - Bij de halte gaat de bus naar de stoep.
+  - Bij de haltes en op het perron wachten mensen, die instappen. Soms stapt er iemand uit.
+  - **Taxi** bij Centraal: vaste prijzen, de enige auto waar je in kunt.
+- **Auto's zijn van iemand anders.**
+  - Je loopt niet meer door rijdende auto's, trams of bussen heen. Sta je op de weg, dan stoppen ze en gaan ze na een tel toeteren.
+  - Geparkeerde auto's zitten op slot. Probeer je het twee keer, dan gaat het **alarm** af: mensen kijken en de politie hoort het.
+- **Politie te voet**, in duo's met zaklampen.
+  - Vóór middernacht zijn ze rustig, na middernacht strenger. Na 03:00 lopen er meer en zijn ze hard. Centraal en het Havenkwartier zijn dan risicogebied: daar fouilleren ze sneller.
+  - Ze reageren alleen op wat ze **zien of horen**. Dat is bijvoorbeeld rennen, een pils of joint op straat, dronken op de step, autodeuren proberen, over het poortje springen, na 01:00 bij ze rondhangen, of achter ze sluipen.
+  - Bovenin het scherm zie je wanneer ze je in de gaten houden. Wordt het te veel, dan roepen ze **"Hey, you!"** en lopen ze op je af. Je kunt:
+    - je ID laten zien;
+    - vragen waarom;
+    - weglopen;
+    - **rennen**.
+  - Rennen = achtervolging.
+    - Blijf lang genoeg uit hun zicht, ga naar huis of de metro in, of stap in een tram of bus waarvan de deuren dichtgaan. Dat levert +1 CRED op.
+    - Word je gepakt, dan word je gearresteerd: €150, −3 REP, twee uur kwijt, en je wordt vrijgelaten op Centraal.
+  - Ze controleren ook andere mensen op straat. Hoe later, hoe harder.
+- Bugfix: voetgangers liepen langzaam van de straat af. Hun routes stonden in de verkeerde ruimte.
 
 ## In v0.20: ontdekken wat een rapper wil, en rappers die meer van je vragen
 - **De brief verklapt het antwoord niet meer.** Bovenin LOOPR staat wat de rapper over de beat zegt (de vibe), met daaronder chips voor alles wat hij checkt: tempo, waar de snare moet, melodie, swing, mix, enzovoort.

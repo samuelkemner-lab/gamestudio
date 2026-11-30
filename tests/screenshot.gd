@@ -524,13 +524,15 @@ func _run() -> void:
 			var pp: PolicePatrol = main.city.police
 			pp.enabled = false
 			var o: Array[NPC] = pp.active()
-			o[0].position = Vector3(-21.0, 0, -9.0)
-			o[0].rotation.y = deg_to_rad(80.0)
-			o[1].position = Vector3(-21.6, 0, -8.0)
-			o[1].rotation.y = deg_to_rad(80.0)
+			for p in main.city.pedestrians:
+				p.visible = false  # just the duo in frame
+			o[0].position = Vector3(-19.0, 0, -8.9)
+			o[0].rotation.y = deg_to_rad(75.0)
+			o[1].position = Vector3(-19.4, 0, -7.8)
+			o[1].rotation.y = deg_to_rad(95.0)
 			o[0].say("Evening. Hold on a second, please.", 30.0)
-			pl.global_position = main.city.to_global(Vector3(-15.5, 0.05, -8.0))
-			pl.look_at(main.city.to_global(Vector3(-21.2, 1.25, -8.6)), Vector3.UP)
+			pl.global_position = main.city.to_global(Vector3(-15.6, 0.05, -8.0))
+			pl.look_at(main.city.to_global(Vector3(-19.2, 1.2, -8.4)), Vector3.UP)
 			pl.rotation.x = 0.0
 			pl.camera.rotation.x = deg_to_rad(-4.0)
 			await settle.call(40)

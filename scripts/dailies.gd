@@ -21,7 +21,7 @@ const POOL := [
 	{"id": "busk", "cat": "street", "text": "Busk at Centraal", "key": "busk", "target": 1, "money": 10, "xp": 20},
 	{"id": "openmic", "cat": "street", "text": "Perform at the open mic in De Kraan", "key": "openmic", "target": 1, "money": 15, "xp": 30, "needs": "track"},
 	{"id": "pigeons", "cat": "street", "text": "Feed the pigeons on the Zuidkade", "key": "pigeons", "target": 1, "money": 5, "xp": 15},
-	{"id": "rides", "cat": "street", "text": "Take 2 metro or tram rides", "key": "ride", "target": 2, "money": 8, "xp": 20},
+	{"id": "rides", "cat": "street", "text": "Take 2 rides (metro, tram or bus)", "key": "ride", "target": 2, "money": 8, "xp": 20},
 	{"id": "talk_3", "cat": "street", "text": "Talk to 3 people on the street", "key": "talk", "target": 3, "money": 8, "xp": 20},
 	{"id": "cat", "cat": "street", "text": "Pet the street cat", "key": "cat", "target": 1, "money": 5, "xp": 10},
 	{"id": "tapes", "cat": "street", "text": "Find a lost tape somewhere in the city", "key": "tape", "target": 1, "money": 10, "xp": 25, "needs": "tapes_left"},

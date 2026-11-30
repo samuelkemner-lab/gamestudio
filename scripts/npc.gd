@@ -167,13 +167,16 @@ func _add_accessory(kind: String, accent: Color) -> void:
 			# Dutch beat cop: navy peaked cap with a white band, reflective bands on the vest,
 			# radio on the shoulder, duty belt, POLITIE on the back and a flashlight at night
 			var navy := _mat(Color("16203a"), 0.7)
-			var refl := _mat(Color("dfe5ec"), 0.35, 0.2)
+			var refl := _mat(Color("e4eaf1"), 0.35, 0.2)
+			refl.emission_enabled = true  # retroreflective tape: it catches every street light
+			refl.emission = Color("e4eaf1")
+			refl.emission_energy_multiplier = 0.35
 			_part(head, _cyl(0.12, 0.075, 0.125), Vector3(0, 0.205, -0.005), navy)
 			_part(head, _cyl(0.122, 0.028, 0.122), Vector3(0, 0.178, -0.005), _mat(Color("eef1f4"), 0.6))
 			_part(head, _box(Vector3(0.17, 0.012, 0.1)), Vector3(0, 0.166, 0.1), _mat(Color("0b0d14"), 0.3))
 			_part(head, _box(Vector3(0.035, 0.038, 0.01)), Vector3(0, 0.22, 0.12), silver)
-			for by in [-0.02, 0.07]:
-				_part(chest, _box(Vector3(0.34, 0.028, 0.27)), Vector3(0, by, 0.0), refl)
+			for by in [-0.03, 0.07]:
+				_part(chest, _box(Vector3(0.34, 0.045, 0.27)), Vector3(0, by, 0.0), refl)
 			_part(chest, _box(Vector3(0.05, 0.08, 0.035)), Vector3(-0.1, 0.17, 0.11), _mat(Color("101114"), 0.5))
 			_part(chest, _box(Vector3(0.012, 0.06, 0.012)), Vector3(-0.115, 0.23, 0.11), _mat(Color("101114"), 0.5))
 			_part(chest, _box(Vector3(0.05, 0.03, 0.01)), Vector3(0.08, 0.12, 0.136), silver)

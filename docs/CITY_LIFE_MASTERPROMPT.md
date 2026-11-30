@@ -249,6 +249,8 @@ Street Cred maakt je bekender bij de politie: verdenking × (1 + cred/100). Met 
 
 ## 9. Fases
 
+Status (v0.21): C1 ✅, C2 ✅, C3 ✅, C4 ✅.
+
 - **C1 – OV:**
   - Timetable, borden en scheduled voertuigen (metro, tram).
   - Bus 38/N38 met haltes in alle vier de gebieden.

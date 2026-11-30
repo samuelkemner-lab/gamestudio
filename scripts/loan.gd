@@ -1,6 +1,6 @@
 class_name Loan
 extends RefCounted
-## Nico Nul, "0% interest*" (docs/STAKES_MASTERPROMPT.md S3). Quick cash at the side of the Lucky Stack casino
+## Nico Nul, "0% interest*" (docs/STAKES_MASTERPROMPT.md S3). Quick cash outside the Lucky Stack casino
 ## (22:00–04:00): you pay back ×1.5 within 5 nights, only to him. Late: +25% and Big Jos starts looking for you on
 ## the street. If Jos catches you he takes all your cash (−3 REP); what's still open he takes from your place the
 ## next morning, and that gear is gone for good (no pawn shop). State: GameState.loan.

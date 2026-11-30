@@ -2096,13 +2096,13 @@ func _test_debt(main: Node) -> void:
 	main._clock_acc = 0.0
 	main._tick_clock(1.0)
 	var bailiff = main.room.get_node_or_null("Bailiff")
-	check(not "sofa" in gs.furniture and not gs.placed.has("seat") and Debt.owed(gs) == 0 and int(gs.debt.stage) == Debt.Stage.SEIZED and bailiff != null,
+	check(not "sofa" in gs.furniture and not gs.placed.has("seat") and Debt.owed(gs) == 0 and int(gs.debt.stage) == Debt.Stage.CLEAR and bailiff != null,
 		"23:00: Van Dam walks in and takes the sofa (half its price pays the debt)")
 	check(Debt.pawn_list(gs).size() == 1 and int(Debt.pawn_list(gs)[0].buyback) == 338, "the sofa waits at Goud & Pand: buy back for €338")
 	if bailiff:
 		bailiff.queue_free()
-	var n4 := gs.sleep()
-	check(int(gs.debt.stage) == Debt.Stage.CLEAR and str(n4.debt.lines).contains("paid off"), "next morning the case is closed")
+	check(str(gs.debt.letters[-1].text).contains("case closed"), "the sofa covers it: case closed")
+	gs.sleep()
 	# Goud & Pand: buy back, pawn your own gear
 	check(main.districts.markt.features.has("pawn"), "Goud & Pand is on the Marktplein")
 	gs.money = 400

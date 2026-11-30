@@ -1015,13 +1015,13 @@ func _cafe_front(pos: Vector3) -> void:
 
 # ================= Casino =================
 
-## Nico Nul leans on the casino's side wall at night (Loan, S3). Gone between 04:00 and 22:00.
+## Nico Nul hangs around outside the casino at night (Loan, S3). Gone between 04:00 and 22:00.
 func _loan_shark() -> void:
 	nico = NPC.new()
 	nico.name = "Nico"
 	add_child(nico)
 	nico.setup(Loan.SHARK_DATA)
-	nico.position = Vector3(-61.2, 0, LINE - 1.1)
+	nico.position = Vector3(-55.5, 0, 7.0)  # under the casino's marquee, by the kerb: clear of the walking lines
 	nico.rotation.y = PI
 	nico.body.set_meta("label", "Talk to Nico Nul (\"0% interest*\")")
 

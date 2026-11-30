@@ -544,7 +544,7 @@ func _bills() -> void:
 		var lv := VBoxContainer.new()
 		lc.add_child(lv)
 		lv.add_child(UIKit.label("NICO NUL  ·  €%d" % int(Loan.state(_gs).owed), 16, UIKit.GOLD))
-		lv.add_child(UIKit.wrap_label(Loan.status(_gs) + "  ·  pay him in person (side of the Lucky Stack, 22:00–04:00).", 12, UIKit.TEXT, 320))
+		lv.add_child(UIKit.wrap_label(Loan.status(_gs) + "  ·  pay him in person (outside the Lucky Stack, 22:00–04:00).", 12, UIKit.TEXT, 320))
 		_screen.add_child(lc)
 	var pawn := Debt.pawn_list(_gs)
 	if not pawn.is_empty():

@@ -78,6 +78,119 @@ func _run() -> void:
 		for n in npcs:
 			n.queue_free()
 
+	if want.call("v22_room"):
+		# v0.22: a face up close, the bailiff walking in, WAVR for Artists and the Bills app
+		var g: GameState = main.game
+		g.reputation = 22
+		g.street_cred = 8
+		for i in 9:
+			g.record_track(["big_earl", "lil_tear", "kabaal"][i % 3], 3 + i % 3, 62 + (i * 7) % 33, i % 2 == 0)
+			g.sleep()
+		main.results.visible = false
+		g.upgrades = ["mic_pro", "monitors", "neon"]
+		g.furniture = ["sofa", "rug_round"]
+		g.placed = {"seat": "sofa", "rug": "rug_round"}
+		main.room.apply_upgrades(g.upgrades)
+		main.room.apply_furniture(g.placed)
+		g.money = 40
+		var dbt := Debt.state(g)
+		dbt.owed = 135
+		dbt.since = g.day - 2
+		dbt.stage = Debt.Stage.ANNOUNCED
+		dbt.visit_day = g.day
+		Debt.letter(g, Debt.AGENCY, "Reminder", "You owe €135 (incl. €15 costs). Pay within 2 nights to avoid further action.")
+		Debt.letter(g, Debt.BAILIFF, "Seizure notice", "Tomorrow night at 23:00 I'll come by for €135. Likely items: Studio sofa, Neon sign, Condenser mic.")
+		g.minutes = 22 * 60 + 40
+		main.session.book(Rappers.LIL_TEAR)
+		var tear: NPC = main.session.npc as NPC
+		tear.global_position = Session.PATH_IN.back()
+		tear._path.clear()
+		main.session._on_arrived()
+		tear.set_mood("sad")
+		main.player.position = tear.global_position + Vector3(-0.55, 0.0, 0.95)
+		main.player.look_at_point(tear.global_position + Vector3(0, 1.55, 0))
+		for i in 30:
+			await physics_frame
+		await _save(out + "/shot_v22_face.png")
+		g.minutes = 23 * 60
+		main.bailiff_visit()
+		main.player.position = Vector3(0.9, 0.05, -0.6)
+		main.player.look_at_point(Vector3(-0.6, 1.2, 1.3))
+		var t1 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t1 < 4000:
+			await process_frame
+		await _save(out + "/shot_v22_bailiff.png")
+		main.toggle_phone()
+		main.phone.open_app("wavr")
+		await _save(out + "/shot_v22_wavr.png")
+		Loan.borrow(g, 100)
+		main.phone.open_app("bills")
+		await _save(out + "/shot_v22_bills.png")
+		main.toggle_phone()
+		main.session.state = Session.State.IDLE
+
+	if want.call("v22_face"):
+		# v0.22: a drawn face up close, in the booth light
+		main.session.book(Rappers.BIG_EARL)
+		var earl: NPC = main.session.npc as NPC
+		earl.global_position = Session.PATH_IN.back()
+		earl._path.clear()
+		main.session._on_arrived()
+		earl.set_mood("angry")
+		earl.bubble.visible = false
+		var ry := earl.global_rotation.y
+		var fwd := Vector3(sin(ry), 0.0, cos(ry))
+		main.player.position = earl.global_position + fwd * 1.05 + fwd.cross(Vector3.UP) * 0.25
+		main.player.look_at_point(earl.global_position + Vector3(0, 1.5, 0))
+		for i in 30:
+			await physics_frame
+		earl.bubble.visible = false
+		await _save(out + "/shot_v22_face.png")
+		main.session.state = Session.State.IDLE
+		earl.queue_free()
+
+	if want.call("v22_street"):
+		# v0.22: Nico Nul by the casino, Big Jos coming for you, Goud & Pand on the Marktplein
+		var g2: GameState = main.game
+		var pl2 = main.player
+		main.travel(true)
+		g2.minutes = 23 * 60 + 30
+		main.city.update_hours(g2.minutes)
+		main.city.police.enabled = false
+		pl2.global_position = main.city.to_global(Vector3(-51.0, 0.05, 6.0))
+		pl2.look_at(main.city.to_global(Vector3(-55.5, 1.35, 7.0)), Vector3.UP)
+		pl2.rotation.x = 0.0
+		pl2.camera.rotation.x = deg_to_rad(-3.0)
+		main.city.nico.say("Need a little something? 0% interest*", 30.0)
+		for i in 60:
+			await process_frame
+		await _save(out + "/shot_v22_nico.png")
+		g2.loan = {"owed": 188, "principal": 100, "due": g2.day - 1, "late": true, "home_visit": -1, "done_day": -1}
+		main._jos_cd = 0.0
+		main._jos_update(0.1)
+		if main._jos:
+			main._jos.position = main.city.to_local(pl2.global_position) + Vector3(-4.5, 0, 0.6)
+			main._jos.face(pl2.global_position)
+			main._jos.say("Oi! Nico sends his regards.", 30.0)
+			main._jos.play("run")
+		pl2.look_at(main.city.to_global(main.city.to_local(pl2.global_position) + Vector3(-4.5, 1.4, 0.6)), Vector3.UP)
+		pl2.rotation.x = 0.0
+		for i in 30:
+			await process_frame
+		await _save(out + "/shot_v22_jos.png")
+		g2.loan = {}
+		main._jos_update(0.1)
+		main._activate_area("markt")
+		var dm: DistrictBuilder = main.districts.markt
+		pl2.global_position = dm.to_global(Vector3(-28.5, 0.05, 1.5))
+		pl2.look_at(dm.to_global(Vector3(-34.0, 2.6, -10.0)), Vector3.UP)
+		pl2.rotation.x = 0.0
+		pl2.camera.rotation.x = deg_to_rad(4.0)
+		for i in 60:
+			await process_frame
+		await _save(out + "/shot_v22_pawn.png")
+		main.city.police.enabled = true
+
 	if want.call("brief"):
 		# v0.20: Big Earl at Regular, Pro mode, after one take with a few mistakes
 		var sq: Sequencer = main.sequencer

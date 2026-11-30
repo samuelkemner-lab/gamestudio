@@ -139,9 +139,16 @@ static func visit(gs: GameState) -> Array:
 	var d := state(gs)
 	var taken := seize(gs, false)
 	d.stage = Stage.SEIZED
-	letter(gs, BAILIFF, "Seized", ("Taken: %s. €%d still open. Buy it back at Goud & Pand (Marktplein) within %d nights." % [
-		", ".join(taken.map(func(it): return str(it.name))), int(d.owed), PAWN_NIGHTS]) if not taken.is_empty() else
-		"Nothing worth taking. €%d still open. This doesn't end here." % int(d.owed))
+	var names := ", ".join(taken.map(func(it): return str(it.name)))
+	if taken.is_empty():
+		letter(gs, BAILIFF, "Seized", "Nothing worth taking. €%d still open. This doesn't end here." % int(d.owed))
+	elif int(d.owed) > 0:
+		letter(gs, BAILIFF, "Seized", "Taken: %s. €%d still open. Buy it back at Goud & Pand (Marktplein) within %d nights." % [names, int(d.owed), PAWN_NIGHTS])
+	else:
+		letter(gs, BAILIFF, "Seized", "Taken: %s. That covers it: case closed. Buy it back at Goud & Pand (Marktplein) within %d nights." % [names, PAWN_NIGHTS])
+		d.since = -1
+		d.stage = Stage.CLEAR
+		d.visit_day = -1
 	return taken
 
 

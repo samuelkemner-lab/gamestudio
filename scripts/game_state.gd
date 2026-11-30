@@ -168,7 +168,7 @@ func stream_base(t: Dictionary, age: int) -> float:
 		base *= 1.5
 	if age == 0 and momentum >= 1.0:
 		base *= 1.3
-	return base / (1.0 + age * (0.45 - 0.3 * q))
+	return base / (1.0 + age * (0.5 - 0.3 * q))
 
 
 func plaques() -> Array:

@@ -13,4 +13,4 @@
 
 Kits and materials obtained from the public CC0 mirror github.com/Tiddybub/3d-assets (each pack ships Kenney's own License.txt, copied next to the models).
 
-All other models, materials, shaders, sounds and UI are made in code for Studio Grind.
+All other models, materials, shaders, sounds and UI are made in code for Studio Grind. The face textures (`assets/faces`) are drawn by `tools/make_faces.py` for this project.

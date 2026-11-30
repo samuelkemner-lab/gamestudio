@@ -1,4 +1,4 @@
-# Studio Grind (prototype v0.21)
+# Studio Grind (prototype v0.22)
 
 Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapkamer en bouwt beats in **LOOPR**.
 
@@ -31,7 +31,7 @@ Een studio-producer-sim: je begint als wannabe SoundCloud-producer in je slaapka
 | U | Paraplu open/dicht |
 | E (bij het vissen) | Binnenhalen als de dobber zakt |
 | D F J K / pijltjes | Spelen op de BEAT DROP-kast |
-| TAB | Telefoon (GRIND OS): Messages, Phone, WAVR, Gear, Huisraad, Ruilmarkt, Zoef, Settings |
+| TAB | Telefoon (GRIND OS): Messages, Phone, WAVR, Top 20, Gear, Huisraad, Ruilmarkt, Zoef, Goals, Bills, Settings |
 | Ctrl+S | Project opslaan in LOOPR (beschermt tegen een pc-crash) |
 | Ctrl+Z | Ongedaan maken in LOOPR |
 | F9 | Grafische kwaliteit High/Low (Low = sneller op zwakke pc's) |
@@ -49,6 +49,45 @@ Vereist een videokaart met Vulkan-ondersteuning; dat heeft vrijwel elke pc van n
 4. Klik **● RECORD** (of **R**). Na één maat aftellen rapt de rapper over 4 maten (of over de cycle) en beoordeelt hij elke maat (1–5 sterren). Elke retake kost geduld.
 5. Kies in het tabblad **Takes** per maat de beste take, en klik **FINISH** om de comp uit te brengen. Je krijgt geld, reputatie en Street Cred.
 6. Pas op met het volume: de geluidsmeter loopt op. Bij 100% belt de buurman de politie (€40 boete).
+
+## In v0.22: rappers met een gezicht, en iets te verliezen
+Zie `docs/STAKES_MASTERPROMPT.md` voor het hele ontwerp.
+- **Elke rapper ziet er anders uit.**
+  - Iedereen heeft nu een getekend gezicht met humeuren: blij, hyped, gefocust, geïrriteerd, boos, verdrietig en geschrokken. Ze knipperen en hun mond beweegt als ze praten of rappen.
+  - Tijdens een sessie zie je het humeur van de rapper: lachend binnenkomen, geïrriteerd na een minuut wachten, gefocust achter de mic, en boos voordat hij wegstormt.
+  - Elke rapper heeft een eigen silhouet:
+    - Big Earl: lange canvasjas en werkschoenen;
+    - Lil Tear: XL-hoodie, telefoon in de hand en een traantje;
+    - Oma Riet: vest met knopen en een handtas;
+    - Kabaal: racejack en zonnebril;
+    - Nova Blu: gouden zonnebril, crossbody-tas en witte sneakers;
+    - Ghost: puffer, handschoenen en bivakmuts;
+    - Spike: enorme sneakers en een spike-choker.
+  - Elke rapper heeft ook een eigen idle: Earl knikt op de maat, Lil Tear kijkt op haar telefoon en zucht, Oma breit, Ghost veert, Nova wiegt, Kabaal geeft gas en Spike springt. Het humeur bepaalt de houding: verdrietig = ingezakt, boos = kin vooruit.
+- **Streams per dag.**
+  - Hoeveel een track streamt hangt af van de **score**, je REP, of het een heel nummer is, de leeftijd (een goede tune blijft lang lopen) en **het algoritme**.
+  - Het algoritme volgt hoe vaak je goede tracks uitbrengt in de laatste 7 nachten: COLD, WARM of HOT. Een track van ≤2★ telt maar voor 0,4.
+  - WAVR heet nu **WAVR for Artists**: een grafiek van de laatste 14 nachten, de algoritme-meter met een tip, en per track vannacht, de trend en een sparkline.
+- **De deurwaarder.**
+  - Huur die je niet kunt betalen, en boetes, worden een **achterstand**. Wat je 's ochtends hebt gaat daar automatisch naartoe.
+  - Het verloop: een aanmaning (+€15), twee nachten later de aankondiging, en de nacht daarna om **23:00 komt Van Dam**. Hij neemt je duurste spullen mee, ook als je niet thuis bent.
+  - Je spullen liggen 7 nachten bij **Goud & Pand** (Marktplein). Daar koop je ze terug voor de prijs +30%. Je kunt daar ook zelf iets belenen voor 40%.
+  - Een week later nog achter: een ontruimingsaanzegging met drie nachten de tijd. Daarna word je uitgezet:
+    - **Pro:** game over, met je carrière in cijfers.
+    - **Easy:** alles gaat mee en −5 REP, maar je mag blijven.
+    - Je kiest dit in het pauzemenu bij **Stakes**.
+  - De huisbaas verhoogt de huur als je bekender wordt: €100 → €150 → €200 → €275. Hij zegt het een week van tevoren.
+  - Nieuwe app **Bills**: wat je schuldig bent en wat er daarna gebeurt, PAY NOW, je brieven en wat er bij de pandjeszaak ligt.
+- **De woekeraar.**
+  - **Nico Nul** ("0% interest*") staat van 22:00 tot 04:00 voor het Lucky Stack-casino. Hij DM't je als je blut bent.
+  - Je leent €100, €250 of €500 (meer met REP) en betaalt ×1,5 terug binnen 5 nachten, alleen bij hem.
+  - Te laat: +25%, en **Big Jos** komt je zoeken in de straat waar je bent. Hij is sneller dan lopen en langzamer dan sprinten.
+  - Pakt hij je, dan neemt hij al je cash mee (−3 REP). De rest haalt hij de volgende ochtend bij je thuis op, en dat ben je voorgoed kwijt.
+- **DJ Kopie**, de rivaal die jouw sound kopieert.
+  - Laat je een rapper 6+ nachten links liggen, of stormde hij weg, dan kan Kopie hem verleiden. De rapper DM't je.
+  - Je hebt twee nachten om hem te houden: een sessie van 3★+ of een voorschot (**PAY ADVANCE** in zijn chat).
+  - Lukt dat niet, dan tekent hij bij Kopie. Je kunt hem niet meer boeken, hij stuurt geen DM's meer, en zijn nieuwe nummers staan tegen jou in de **MAAS TOP 20** ("prod. DJ Kopie").
+  - Ben je een week later groot genoeg, dan wil hij terug. Hij begint dan weer als Stranger.
 
 ## In v0.21: een stad die zonder jou draait (OV, auto's, politie)
 Zie `docs/CITY_LIFE_MASTERPROMPT.md` voor het onderzoek (Schedule I, GTA, Bully, KCD, RDR2, Mafia, Cyberpunk, Shenmue) en het hele ontwerp.

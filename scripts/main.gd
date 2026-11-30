@@ -3,7 +3,7 @@ extends Node3D
 ## Title screen → bedroom studio → phone DMs → rapper session in the booth → rating & payout.
 
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
-const VERSION := "v0.21 prototype"
+const VERSION := "v0.22 prototype"
 const DAWN := 30 * 60  # 06:00 the next morning
 const BOOTH_LOOK := Vector3(1.45, 1.2, -1.6)
 const CITY_ORIGIN := Vector3(0, 0, 700)  # the street lives far away from the flat interior
@@ -2242,7 +2242,7 @@ func _debt_tick() -> void:
 	if PhoneLife.enabled and not Loan.active(game) and game.day >= 2 and not bool(game.night.get("nico_dm", false)) \
 			and game.minutes >= 22 * 60 + 20 and (game.money < 30 or Debt.owed(game) > 0):
 		game.night.nico_dm = true
-		game.message(Loan.SHARK, "Short on cash? No bank, no questions. Side of the Lucky Stack, Zuidkade, after 22:00. 0%% interest*. — Nico")
+		game.message(Loan.SHARK, "Short on cash? No bank, no questions. Outside the Lucky Stack, Zuidkade, after 22:00. 0%% interest*. — Nico")
 
 
 ## 23:00 on the announced night: Van Dam takes your gear. At home you watch him do it; out, you hear about it.

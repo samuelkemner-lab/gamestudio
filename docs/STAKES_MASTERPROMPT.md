@@ -3,6 +3,8 @@
 > Lees dit document vóór elke taak aan de rappers (look, gezicht, idle), de streams, de huur, de deurwaarder,
 > de woekeraar of de rivaal-producer. Samen met `docs/ART_DIRECTION.md`, `docs/REALISM_MASTERPROMPT.md` en `CLAUDE.md`.
 > Bouw volgens de fases K1–K3 en S1–S4 (§8). Elke fase: tests groen (`tests/run.sh`), dan committen.
+>
+> **Status (v0.22):** K1 ✅ · K2 ✅ · K3 ✅ · S1 ✅ · S2 ✅ · S3 ✅ · S4 ✅
 
 ---
 
@@ -61,7 +63,7 @@ Er zijn twee sporen:
 ## 5. S1 – Streams 2.0 (elke dag zichtbaar)
 
 - **Per track per nacht:** `basis = 6000 · (score/100)^2,4 · (1 + REP/40) · song(1,5) · momentum · random(0,8–1,2) · verval`.
-  - `verval = 1 / (1 + leeftijd · k)`, met `k = 0,45 − 0,3 · score/100`. Een goede tune heeft een lange staart.
+  - `verval = 1 / (1 + leeftijd · k)`, met `k = 0,5 − 0,3 · score/100`. Een goede tune heeft een lange staart.
   - Release-radar: een track van vannacht krijgt ×1,3 als het momentum ≥ 1 is.
 - **Momentum (het algoritme):** `gs.momentum` 0,55–1,6, standaard 1,0. Elke nacht: `doel = 0,55 + 0,25 · releases_7d` (een release van ≤2★ telt als 0,4), daarna `momentum = lerp(momentum, doel, 0,5)`.
   - Labels: COLD < 0,8 ≤ WARM < 1,2 ≤ HOT.
@@ -89,7 +91,7 @@ Er zijn twee sporen:
 ## 7. S3 – Woekeraar · S4 – Rivaal-producer
 
 **Woekeraar "Nico Nul"** ("0% rente*"):
-- **Waar:** hij staat 's nachts (22:00–04:00) bij de achterdeur van het Lucky Stack-casino op de Zuidkade. Je praat met hem (E). Hij DM't je als je blut bent (geld < €30 of een gemiste huur).
+- **Waar:** hij staat 's nachts (22:00–04:00) voor het Lucky Stack-casino op de Zuidkade. Je praat met hem (E). Hij DM't je als je blut bent (geld < €30 of een gemiste huur).
 - **Lenen:** €100 / €250 / €500 (het maximum groeit met REP). Je betaalt ×1,5 terug binnen 5 nachten. Eén lening tegelijk. Aflossen doe je alleen bij hem.
 - **Te laat:** +25% boete, en **incasseerder Big Jos** verschijnt op straat:
   - hij loopt traag maar volhardend naar je toe;

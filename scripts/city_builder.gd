@@ -1368,13 +1368,16 @@ func _parked_cars() -> void:
 	for i in spots.size():
 		var x: float = spots[i][0]
 		var side: int = spots[i][1]
-		var c := _car(models[i % models.size()], Vector3(x, 0, side * 4.7), 90.0 if side == 1 else -90.0)
+		var model: String = models[i % models.size()]
+		var c := _car(model, Vector3(x, 0, side * 4.7), 90.0 if side == 1 else -90.0)
 		var sz: Vector3 = c.get_meta("size")
-		solid(Vector3(sz.z, sz.y, sz.x), Vector3(x, sz.y / 2.0, side * 4.7))
+		var b := solid(Vector3(sz.z, sz.y, sz.x), Vector3(x, sz.y / 2.0, side * 4.7), "car", "Taxi  (off duty, locked)" if model == "taxi" else "Car  (locked)")
+		b.set_meta("car", c)
 	# police car parked by the casino (watching you)
 	var p := _car("police", Vector3(-38.5, 0, 4.7), 90.0)
 	var ps: Vector3 = p.get_meta("size")
-	solid(Vector3(ps.z, ps.y, ps.x), Vector3(-38.5, ps.y / 2.0, 4.7))
+	var pb := solid(Vector3(ps.z, ps.y, ps.x), Vector3(-38.5, ps.y / 2.0, 4.7), "police_car", "Police car")
+	pb.set_meta("car", p)
 
 
 func _traffic() -> void:
@@ -1384,7 +1387,31 @@ func _traffic() -> void:
 		var lane := 1.7 if dir == 1 else -1.7  # the Netherlands: drive on the right
 		var x := _rng.randf_range(-140, 140)
 		var c := _car(models[i % models.size()], Vector3(x, 0, lane), 90.0 if dir == 1 else -90.0, true)
-		cars.append({"node": c, "dir": dir, "lane": lane, "speed": _rng.randf_range(8.0, 11.0), "cur": 9.0, "len": 4.6})
+		var entry := {"node": c, "dir": dir, "lane": lane, "speed": _rng.randf_range(8.0, 11.0), "cur": 9.0, "len": 4.6, "hw": 1.0}
+		_car_body(c, entry)
+		cars.append(entry)
+
+
+## A moving car is solid too (you can't walk through it). E on it: the driver isn't amused.
+func _car_body(c: Node3D, entry: Dictionary) -> void:
+	var sz: Vector3 = c.get_meta("size")
+	var holder := Node3D.new()
+	holder.scale = Vector3.ONE / CAR_SCALE  # the kit pivot is scaled; the body gets world metres
+	c.add_child(holder)
+	var b := StaticBody3D.new()
+	b.name = "Body"
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(sz.x * 0.96, sz.y, sz.z * 0.96)
+	col.shape = sh
+	col.position = Vector3(0, sz.y / 2.0, 0)
+	b.add_child(col)
+	b.set_meta("interact", "traffic_car")
+	b.set_meta("label", "Car")
+	b.set_meta("entry", entry)
+	b.set_meta("builder", self)
+	holder.add_child(b)
+	entry.body = b
 
 
 func _drive(delta: float) -> void:
@@ -1446,6 +1473,46 @@ func _drive(delta: float) -> void:
 	for c in cars:
 		if c.has("crowd"):
 			_crowd_tick(c, delta)
+	if not _alarms.is_empty():
+		_tick_alarms(delta)
+
+
+## Second go at a locked car: the alarm goes off for a while, its lights flash, people look round.
+func car_alarm(car: Node3D, seconds := 10.0) -> void:
+	var a: AudioStreamPlayer3D = car.get_meta("alarm") if car.has_meta("alarm") else null
+	if a == null:
+		a = AudioStreamPlayer3D.new()
+		a.stream = AmbienceSynth.alarm()
+		a.unit_size = 14.0
+		a.position = Vector3(0, 0.8, 0)
+		car.add_child(a)
+		car.set_meta("alarm", a)
+	if a.is_inside_tree():
+		a.play()
+	car.set_meta("alarm_left", seconds)
+	var pos := car.global_position
+	var people: Array = pedestrians.duplicate()
+	people.append_array(commuters)
+	for p: NPC in people:
+		if p.visible and p.global_position.distance_to(pos) < 16.0:
+			p.face(pos)
+			p.react("", StreetTalk._pick(["Ey! That's not your car!", "Yo, hands off!", "I'm calling the cops, man.", "Seriously? Right in front of everyone?"]), 3.0)
+	_alarms.append(car)
+
+
+var _alarms: Array[Node3D] = []
+
+
+func _tick_alarms(delta: float) -> void:
+	for car in _alarms.duplicate():
+		var left: float = float(car.get_meta("alarm_left", 0.0)) - delta
+		car.set_meta("alarm_left", left)
+		var bm: StandardMaterial3D = car.get_meta("brake")
+		bm.emission_energy_multiplier = 6.0 if fmod(left, 0.6) > 0.3 else 0.0
+		if left <= 0.0:
+			bm.emission_energy_multiplier = 0.0
+			(car.get_meta("alarm") as AudioStreamPlayer3D).stop()
+			_alarms.erase(car)
 
 
 func _honk(c: Dictionary) -> void:
@@ -1597,6 +1664,7 @@ func _tram_lines() -> void:
 
 # ================= Public transport on the street (docs/CITY_LIFE_MASTERPROMPT.md §4) =================
 
+var police: Node3D  # PolicePatrol: officers on foot in this place (docs/CITY_LIFE_MASTERPROMPT.md §6)
 var services := {}  # line -> its vehicle at this stop (the entries are in `cars` too): tram4, bus38
 var bus38: Dictionary
 var boards: Array = []  # [{mesh, line, footer}] departure displays, refreshed every game minute

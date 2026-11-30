@@ -582,6 +582,14 @@ func _on_interacted(target: Object) -> void:
 				_ride_menu("bus")
 		"taxi":
 			_taxi_menu()
+		"car":
+			_try_car(target)
+		"traffic_car":
+			_traffic_car(target)
+		"police_car":
+			show_toast("That's a police car. Hands off.")
+			_play_sfx(AmbienceSynth.rattle())
+			report_offense("police_car", (target as Node3D).global_position)
 		"kiosk", "busk", "station_hall", "market_hall":
 			_district_spot(str(target.get_meta("interact")))
 		"shop":
@@ -1743,6 +1751,44 @@ func _board(kind: String, dest: String, checked_in := true) -> void:
 		show_toast(("*beep* " if kind != "metro" else "") + "Next stop: %s." % Transit.station_name(dest))
 	else:
 		show_toast("You walk right past the card reader. Next stop: %s. Fingers crossed..." % Transit.station_name(dest))
+
+
+# ---------- Cars: not yours, so they stay locked ----------
+
+## E on a parked car: it's locked. Try again within 20 s and the alarm goes off (people look, police hear it).
+func _try_car(target: Object) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	var tries := int(target.get_meta("tries", 0)) if now - float(target.get_meta("tried_at", -99.0)) < 20.0 else 0
+	target.set_meta("tries", tries + 1)
+	target.set_meta("tried_at", now)
+	_play_sfx(AmbienceSynth.rattle())
+	var car: Node3D = target.get_meta("car")
+	if tries == 0:
+		show_toast("Locked. Not your car.")
+		report_offense("car", car.global_position)
+		return
+	var b: CityBuilder = builder_for(area)
+	if b:
+		b.car_alarm(car)
+	game.stats.alarms = int(game.stats.get("alarms", 0)) + 1
+	show_toast("*WEE-OO WEE-OO* The alarm goes off. Everyone's looking at you.")
+	report_offense("car_alarm", car.global_position)
+
+
+## E on a car that's stopped in traffic (because you're standing in front of it).
+func _traffic_car(target: Object) -> void:
+	var e: Dictionary = target.get_meta("entry")
+	var b: CityBuilder = target.get_meta("builder")
+	b._honk(e)
+	show_toast("The driver leans on the horn: \"Ey! Wat doe je?! Get away from my car!\"")
+	report_offense("car", (target as Node3D).global_position)
+
+
+## Something the police could see or hear (C3: PolicePatrol). Kinds: Police.OFFENSES.
+func report_offense(kind: String, where: Vector3) -> void:
+	var b := builder_for(area)
+	if b and b.police:
+		b.police.call("report", kind, where)
 
 
 # ---------- Taxi (the only car you can get into) ----------

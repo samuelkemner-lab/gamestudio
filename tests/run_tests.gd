@@ -939,6 +939,49 @@ func _run() -> void:
 	check(city.bus38.state == "dwell" and float(city.bus38.door_f) == 1.0, "arriving while the bus is at the stop: it's there, doors open")
 	city.sync_services(float(Timetable.slots("bus38", "zuidkade")[1]) + 30.0)
 	check(city.bus38.state == "away" and not (city.bus38.node as Node3D).visible, "…and 30 min later it's gone")
+	# ---------- v0.21 C2: cars are solid and locked ----------
+	var c2_moving := 0
+	for c in city.cars:
+		if not c.has("line") and c.has("body") and (c.body as StaticBody3D).collision_layer == 1:
+			c2_moving += 1
+	check(c2_moving == 4, "every car in traffic is solid (%d/4)" % c2_moving)
+	var c2_car: Dictionary = {}
+	for c in city.cars:
+		if not c.has("line") and c.dir == 1:
+			c2_car = c
+	var c2_n: Node3D = c2_car.node
+	c2_n.position.x = -40.0
+	c2_car.cur = c2_car.speed
+	pl.global_position = city.to_global(Vector3(-36.0, 0.05, c2_car.lane + 1.6))  # right next to its lane, in the road
+	city._signal_state = 0
+	for k in 80:
+		city._drive(0.05)
+	check(float(c2_car.cur) < 0.1, "a car stops when you're in the road next to / in front of it")
+	var c2_horn: AudioStreamPlayer3D = c2_n.get_meta("horn") if c2_n.has_meta("horn") else null
+	check(c2_horn != null, "…and honks after a moment")
+	await physics_frame
+	var c2_space := (main as Node3D).get_world_3d().direct_space_state
+	var c2_hit := c2_space.intersect_ray(PhysicsRayQueryParameters3D.create(c2_n.global_position + Vector3(0, 0.8, 3.0), c2_n.global_position + Vector3(0, 0.8, 0)))
+	check(c2_hit.get("collider") == c2_car.body, "you can't walk through a moving car")
+	main._on_interacted(c2_car.body)
+	check("Wat doe je" in main.toast_label.text, "E on a car in traffic: the driver shouts at you")
+	pl.global_position = city.to_global(Vector3(-42.0, 0.05, -8.4))
+	var c2_parked: StaticBody3D = null
+	for ch in city.get_children():
+		if ch is StaticBody3D and ch.get_meta("interact", "") == "car" and not c2_parked:
+			c2_parked = ch
+	check(c2_parked != null, "parked cars are locked cars")
+	var c2_ped: NPC = city.pedestrians[0]  # always out, also in the rain
+	c2_ped.global_position = c2_parked.global_position + Vector3(3.0, -c2_parked.global_position.y, 0)
+	main._on_interacted(c2_parked)
+	check("Locked" in main.toast_label.text and main.player.global_position.distance_to(city.to_global(Vector3(-42.0, 0.05, -8.4))) < 0.01, "E on a parked car: locked (you stay outside)")
+	main._on_interacted(c2_parked)
+	var c2_car_node: Node3D = c2_parked.get_meta("car")
+	check(c2_car_node.has_meta("alarm") and float(c2_car_node.get_meta("alarm_left")) > 5.0 and int(gs.stats.get("alarms", 0)) == 1, "second try: the car alarm goes off")
+	check(c2_ped.bubble.visible, "people nearby react to the alarm")
+	for k in 240:
+		city._drive(0.05)
+	check(float(c2_car_node.get_meta("alarm_left")) <= 0.0 and not city._alarms.has(c2_car_node), "the alarm stops after 10 s")
 	# home from anywhere at dawn
 	main.travel(false)
 	check(main.area == "room" and main.room.visible and not mk.visible, "travel home from a district")

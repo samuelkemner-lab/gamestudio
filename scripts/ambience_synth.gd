@@ -362,6 +362,38 @@ static func horn(length := 0.42) -> AudioStreamWAV:
 	return _wav(out, false)
 
 
+## Car alarm: the classic up-down whoop + horn chirps (loops; stop it after a while).
+static func alarm() -> AudioStreamWAV:
+	var length := 2.4
+	var n := int(RATE * length)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var seg := fmod(t, 0.6)
+		var f := 700.0 + 600.0 * (seg / 0.6) if t < 1.2 else (1300.0 if fmod(t, 0.3) < 0.15 else 0.0)
+		ph += TAU * f / RATE
+		out[i] = (0.0 if f == 0.0 else clampf(sin(ph) * 2.2, -1.0, 1.0) * 0.22)
+	return _wav(out, true)
+
+
+## Trying a locked car door: handle clack + a little rattle.
+static func rattle() -> AudioStreamWAV:
+	var n := int(RATE * 0.32)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.0
+		for k in 3:
+			var tk := t - k * 0.085
+			if tk >= 0.0:
+				v += (randf() * 2.0 - 1.0) * exp(-tk * 70.0) * (0.55 - k * 0.12) + sin(TAU * (1900.0 - k * 300.0) * tk) * exp(-tk * 90.0) * 0.25
+		out[i] = v
+	return _wav(out, false)
+
+
 static func _seam(out: PackedFloat32Array) -> PackedFloat32Array:
 	var f := int(RATE * 0.25)
 	var n := out.size()

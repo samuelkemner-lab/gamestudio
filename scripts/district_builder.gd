@@ -306,10 +306,8 @@ func _centraal() -> void:
 	for k in 3:
 		var c := _car("taxi", Vector3(14.0 + k * 6.0, 0, -4.7), -90.0)
 		var sz: Vector3 = c.get_meta("size")
-		var tb := solid(Vector3(sz.z, sz.y, sz.x), Vector3(14.0 + k * 6.0, sz.y / 2.0, -4.7))
-		if k == 0:  # first in the rank: the one that takes you
-			tb.set_meta("interact", "taxi")
-			tb.set_meta("label", "Take a taxi  (fixed prices)")
+		var tb := solid(Vector3(sz.z, sz.y, sz.x), Vector3(14.0 + k * 6.0, sz.y / 2.0, -4.7), "taxi", "Take a taxi  (fixed prices)")
+		if k == 0:
 			features["taxi"] = tb
 	# kiosk (coffee) and the busking spot
 	var kz := -(LINE + 5.0)

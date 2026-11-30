@@ -16,6 +16,8 @@ extends RefCounted
 
 const BIG_EARL := {
 	"id": "big_earl",
+	"idle": "nod",
+	"fit": [{"piece": "jacket", "color": Color("8a6b3c"), "length": "long", "width": 0.41, "collar": Color("5b4527")}, {"piece": "boots", "color": Color("c9994f")}],
 	"face": {"style": "m", "base": "neutral"},
 	"name": "Big Earl",
 	"style": "Boom bap",
@@ -63,6 +65,8 @@ const BIG_EARL := {
 
 const LIL_TEAR := {
 	"id": "lil_tear",
+	"idle": "phone",
+	"fit": [{"piece": "hoodie", "color": Color("23202e")}, {"piece": "phone"}, {"piece": "shoes", "color": Color("1b1a20"), "sole": Color("e8e4ee")}],
 	"face": {"style": "tear", "base": "sad"},
 	"name": "Lil Tear",
 	"style": "Emo / autotune",
@@ -109,6 +113,8 @@ const LIL_TEAR := {
 
 const GHOST := {
 	"id": "ghost",
+	"idle": "bounce",
+	"fit": [{"piece": "puffer", "color": Color("131318")}, {"piece": "gloves"}, {"piece": "bag", "color": Color("0f0f12")}, {"piece": "shoes", "color": Color("15151a"), "sole": Color("2a2a30")}],
 	"face": {"style": "m", "base": "annoyed"},
 	"name": "Ghost",
 	"style": "Drill",
@@ -156,6 +162,8 @@ const GHOST := {
 
 const SPIKE := {
 	"id": "spike",
+	"idle": "jump",
+	"fit": [{"piece": "shoes", "color": Color("f3f1ec"), "sole": Color("d91e36"), "accent": Color("d91e36"), "size": 1.25}, {"piece": "spikes"}, {"piece": "chains"}],
 	"face": {"style": "m", "base": "hyped"},
 	"name": "Spike",
 	"style": "Rage",
@@ -204,6 +212,8 @@ const SPIKE := {
 
 const NOVA := {
 	"id": "nova",
+	"idle": "sway",
+	"fit": [{"piece": "shades", "frame": Color("d4a84a"), "lens": Color("3a2412")}, {"piece": "bag", "color": Color("e8a33a")}, {"piece": "shoes", "color": Color("f4f2ee"), "sole": Color("f4f2ee")}],
 	"face": {"style": "f", "base": "happy"},
 	"name": "Nova Blu",
 	"style": "Afroswing",
@@ -252,6 +262,8 @@ const NOVA := {
 
 const KABAAL := {
 	"id": "kabaal",
+	"idle": "rev",
+	"fit": [{"piece": "jacket", "color": Color("15151b"), "stripes": Color("d91e36")}, {"piece": "shades"}],
 	"face": {"style": "m", "base": "neutral"},
 	"name": "Kabaal",
 	"style": "Phonk",
@@ -300,6 +312,8 @@ const KABAAL := {
 
 const OMA_RIET := {
 	"id": "oma_riet",
+	"idle": "knit",
+	"fit": [{"piece": "jacket", "color": Color("9a83b8"), "length": "long", "buttons": true}, {"piece": "handbag", "color": Color("5a3b2e")}],
 	"face": {"style": "oma", "base": "happy"},
 	"name": "Oma Riet",
 	"style": "Lo-fi jazz",

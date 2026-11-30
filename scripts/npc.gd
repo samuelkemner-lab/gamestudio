@@ -51,6 +51,7 @@ var _mood_t := 0.0
 var _blink_t := 3.0
 var _blink_left := 0.0
 var _talk_left := 0.0
+var rig: MoodRig  # posture per mood + the rapper's own idle (K3)
 
 
 func setup(d: Dictionary) -> void:
@@ -66,6 +67,12 @@ func setup(d: Dictionary) -> void:
 	_recolor_clothes(d.get("recolor", {}))
 	_add_face(d)
 	_add_accessory(d.get("accessory", ""), d.get("accent", Color.WHITE))
+	Outfit.build(self, d.get("fit", []))
+	var skel: Skeleton3D = _model.find_children("*", "Skeleton3D", true, false)[0]
+	rig = MoodRig.new()
+	rig.name = "MoodRig"
+	skel.add_child(rig)
+	rig.setup(self, str(d.get("idle", "")))
 	for mi in _model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
@@ -333,10 +340,10 @@ func _add_accessory(kind: String, accent: Color) -> void:
 			var frame := _mat(Color("6b4f9e"), 0.4)
 			for side in [-1.0, 1.0]:
 				var lens := TorusMesh.new()
-				lens.inner_radius = 0.022
-				lens.outer_radius = 0.027
-				_part(head, lens, Vector3(0.035 * side, 0.1, 0.105), frame, Vector3(90, 0, 0))
-			_part(head, _box(Vector3(0.02, 0.006, 0.006)), Vector3(0, 0.1, 0.106), frame)
+				lens.inner_radius = 0.026
+				lens.outer_radius = 0.031
+				_part(head, lens, Vector3(0.039 * side, 0.112, 0.112), frame, Vector3(90, 0, 0))
+			_part(head, _box(Vector3(0.024, 0.006, 0.006)), Vector3(0, 0.112, 0.113), frame)
 			_chain(chest, _mat(Color("f3efe6"), 0.3, 0.1), 0.1)
 
 
@@ -420,6 +427,10 @@ func resume_route() -> void:
 		_path = _paused_path.duplicate()
 		_paused_path.clear()
 		play(walk_anim)
+
+
+func is_walking() -> bool:
+	return not _path.is_empty()
 
 
 func is_busy() -> bool:
@@ -531,8 +542,8 @@ func _process(delta: float) -> void:
 		_model.position.y = absf(sin(_t * 7.3)) * 0.025
 		_model.rotation.y = sin(_t * 3.6) * 0.12
 	else:
-		_model.position.y = 0.0
-		_model.rotation.y = 0.0
+		_model.position.y = rig.body_y if rig else 0.0
+		_model.rotation.y = rig.body_yaw if rig else 0.0
 	if bubble.visible:
 		_bubble_time -= delta
 		if _bubble_time <= 0.0:

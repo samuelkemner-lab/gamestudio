@@ -1519,6 +1519,9 @@ func _run() -> void:
 	# ---------- v0.22 K1: drawn faces that follow the mood ----------
 	_test_faces(main)
 
+	# ---------- v0.22 K2/K3: silhouettes and idles ----------
+	_test_looks(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -1702,7 +1705,7 @@ func _test_police(main: Node) -> void:
 ## Catches "only works in tests" bugs: a function no game script calls (v0.10–v0.14 had four of them).
 func _lint_unused() -> void:
 	const CALLBACKS := ["_ready", "_process", "_physics_process", "_input", "_unhandled_input", "_draw", "_init",
-		"_notification", "_gui_input", "_get_minimum_size", "_enter_tree", "_exit_tree"]
+		"_notification", "_gui_input", "_get_minimum_size", "_enter_tree", "_exit_tree", "_process_modification"]
 	const TEST_HOOKS := ["skip_ride", "max_score", "face_key"]  # deliberate helpers for tests
 	var src := {}
 	var all := ""
@@ -1942,6 +1945,65 @@ func _test_faces(main: Node) -> void:
 	# people in the street and the police have faces too
 	var peds: Array = main.city.find_children("*", "NPC", true, false).filter(func(x): return x._face != null)
 	check(peds.size() >= 6, "people in the street have drawn faces (%d)" % peds.size())
+
+
+## v0.22 K2/K3: every rapper has their own silhouette (clothes on the bones) and their own idle on top of the animation.
+func _test_looks(main: Node) -> void:
+	var idles := {}
+	for r in Rappers.all():
+		var fit: Array = r.get("fit", [])
+		var known := fit.all(func(f): return str(f.piece) in Outfit.PIECES)
+		check(fit.size() >= 2 and known and str(r.get("idle", "")) in MoodRig.STYLES, "%s: %d clothes/props and an idle (%s)" % [r.name, fit.size(), str(r.get("idle", ""))])
+		idles[str(r.get("idle", ""))] = true
+		var bare := NPC.new()
+		main.add_child(bare)
+		var plain: Dictionary = (r as Dictionary).duplicate()
+		plain.erase("fit")
+		bare.setup(plain)
+		var dressed := NPC.new()
+		main.add_child(dressed)
+		dressed.setup(r)
+		var parts := func(n: NPC) -> int: return n._model.find_children("*", "MeshInstance3D", true, false).size()
+		check(parts.call(dressed) >= parts.call(bare) + 4, "%s wears it: %d → %d meshes" % [r.name, parts.call(bare), parts.call(dressed)])
+		bare.queue_free()
+		dressed.queue_free()
+	check(idles.size() == Rappers.all().size(), "seven rappers, seven different idles")
+	# Lil Tear looks down into her phone (the rig turns the head on top of the idle clip)
+	var tear := NPC.new()
+	main.add_child(tear)
+	tear.setup(Rappers.LIL_TEAR)
+	var sk := tear.rig.get_skeleton()
+	var hi := sk.find_bone("Head")
+	var arm := sk.find_bone("LowerArm.L")
+	tear.anim.advance(0.2)
+	var head0 := sk.get_bone_pose_rotation(hi)
+	var arm0 := sk.get_bone_pose_rotation(arm)
+	tear._process(1.0)
+	tear.rig._process_modification()
+	check(head0.angle_to(sk.get_bone_pose_rotation(hi)) > deg_to_rad(12.0) and arm0.angle_to(sk.get_bone_pose_rotation(arm)) > deg_to_rad(60.0),
+		"Lil Tear's idle: head down, phone up (%.0f°, %.0f°)" % [rad_to_deg(head0.angle_to(sk.get_bone_pose_rotation(hi))), rad_to_deg(arm0.angle_to(sk.get_bone_pose_rotation(arm)))])
+	tear.walk_path([tear.position + Vector3(3, 0, 0)])
+	tear.anim.advance(0.2)
+	arm0 = sk.get_bone_pose_rotation(arm)
+	tear.rig._process_modification()
+	check(not tear.rig.idling() and arm0.angle_to(sk.get_bone_pose_rotation(arm)) < deg_to_rad(2.0), "walking: no phone idle, just the walk")
+	tear.queue_free()
+	# Ghost bounces on his feet; a sad face slumps the posture
+	var ghost := NPC.new()
+	main.add_child(ghost)
+	ghost.setup(Rappers.GHOST)
+	var top := 0.0
+	for i in 40:
+		ghost._process(0.05)
+		ghost.rig._process_modification()
+		top = maxf(top, ghost._model.position.y)
+	check(top > 0.02, "Ghost bounces on his feet (%.3f m)" % top)
+	ghost.set_mood("sad")
+	for i in 40:
+		ghost._process(0.05)
+		ghost.rig._process_modification()
+	check(float(ghost.rig._post[0]) > 9.0 and float(ghost.rig._post[2]) > 5.0, "a sad face comes with a slumped posture")
+	ghost.queue_free()
 
 
 func _live_chips(ui: LooprUI) -> Array:

@@ -12,10 +12,11 @@ func _run() -> void:
 	var out := args[0] if args.size() > 0 else "/tmp/rappers.png"
 	var mood := args[1] if args.size() > 1 else ""
 	var anim_key := args[2] if args.size() > 2 else "idle"
+	var turn := float(args[3]) if args.size() > 3 else 0.0  # look from the side (degrees)
 	var list: Array = Rappers.all()
 	var cell := 300
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
-	root.size = Vector2i(cell * list.size(), cell * 2 + 40)
+	root.size = Vector2i(cell * list.size(), cell * 3 + 40)
 	DisplayServer.window_set_size(root.size)
 	var world := Node3D.new()
 	root.add_child(world)
@@ -53,6 +54,7 @@ func _run() -> void:
 		world.add_child(n)
 		n.setup(list[i])
 		n.position = Vector3(i * 1.6, 0, 0)
+		n.rotation_degrees.y = turn
 		n.play(anim_key)
 		if mood != "" and n.has_method("set_mood"):
 			n.call("set_mood", mood)
@@ -60,10 +62,11 @@ func _run() -> void:
 	for row in 2:
 		for i in list.size():
 			var svc := SubViewportContainer.new()
-			svc.custom_minimum_size = Vector2(cell, cell)
+			var hgt := cell * 2 if row == 0 else cell
+			svc.custom_minimum_size = Vector2(cell, hgt)
 			svc.stretch = true
 			var sv := SubViewport.new()
-			sv.size = Vector2i(cell, cell)
+			sv.size = Vector2i(cell, hgt)
 			sv.world_3d = root.world_3d
 			sv.msaa_3d = Viewport.MSAA_4X
 			svc.add_child(sv)
@@ -72,9 +75,9 @@ func _run() -> void:
 			sv.add_child(cam)
 			var base := Vector3(i * 1.6, 0, 0)
 			if row == 0:
-				cam.fov = 40.0
-				cam.position = base + Vector3(0.0, 1.05, 3.4)
-				cam.look_at(base + Vector3(0, 0.92, 0), Vector3.UP)
+				cam.fov = 36.0
+				cam.position = base + Vector3(0.0, 1.0, 3.0)
+				cam.look_at(base + Vector3(0, 0.88, 0), Vector3.UP)
 			else:
 				cam.fov = 22.0
 				cam.position = base + Vector3(0.1, 1.62, 1.15)
@@ -82,7 +85,7 @@ func _run() -> void:
 	for i in list.size():
 		var lbl := Label.new()
 		lbl.text = str(list[i].name)
-		lbl.position = Vector2(i * cell + 8, cell * 2 + 6)
+		lbl.position = Vector2(i * cell + 8, cell * 3 + 6)
 		lbl.add_theme_font_size_override("font_size", 22)
 		root.add_child(lbl)
 	for i in 30:

@@ -73,6 +73,12 @@ var swing_label: Label
 var click_btn: Button
 var takes_grid: LooprGrid
 var _takes_title: Label
+var _fix_btn: Button
+var _fix_key: Label
+var _fix_scale: Button
+var _fix_strength: HSlider
+var _fix_speed: HSlider
+var _fix_info: Label
 var _comp_label: Label
 var _takes_notes: VBoxContainer
 var _takes_empty: Label
@@ -1226,6 +1232,7 @@ func _build_takes() -> Control:
 	_comp_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_comp_label)
 	col.add_child(head)
+	col.add_child(_build_pitchfix())
 	_takes_empty = _dim("No takes yet. Book a rapper (TAB → phone), set the cycle over the bars to rap on (or put the playhead there) and hit ● RECORD  [R].")
 	_takes_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_takes_empty)
@@ -1248,6 +1255,85 @@ func _build_takes() -> Control:
 	_takes_notes.add_theme_constant_override("separation", 2)
 	col.add_child(_takes_notes)
 	return wrap
+
+
+const NOTE_LETTERS := ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+
+## PitchFix: pitch correction on the vocal. Key + strength + retune speed; at 100 / hard snap it is the T-Pain sound.
+func _build_pitchfix() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_fix_btn = _button("PITCHFIX: OFF", PANEL_LIGHT)
+	_fix_btn.custom_minimum_size = Vector2(150, 36)
+	_fix_btn.tooltip_text = "Pitch correction on the vocal: snaps every note to the key you pick."
+	_fix_btn.pressed.connect(func(): seq.set_tune("on", not bool(seq.project.tune.on)))
+	row.add_child(_fix_btn)
+	row.add_child(_dim("KEY"))
+	var down := _button("◀", PANEL_LIGHT)
+	down.custom_minimum_size = Vector2(32, 36)
+	down.pressed.connect(func(): seq.set_tune("root", posmod(int(seq.project.tune.root) - 1, 12)))
+	row.add_child(down)
+	_fix_key = Label.new()
+	_fix_key.custom_minimum_size.x = 34
+	_fix_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fix_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_fix_key.add_theme_color_override("font_color", TEXT)
+	row.add_child(_fix_key)
+	var up := _button("▶", PANEL_LIGHT)
+	up.custom_minimum_size = Vector2(32, 36)
+	up.pressed.connect(func(): seq.set_tune("root", posmod(int(seq.project.tune.root) + 1, 12)))
+	row.add_child(up)
+	_fix_scale = _button("minor", PANEL_LIGHT)
+	_fix_scale.custom_minimum_size = Vector2(110, 36)
+	_fix_scale.pressed.connect(func():
+		var names: Array = Takes.SCALES.keys()
+		seq.set_tune("scale", names[(names.find(str(seq.project.tune.scale)) + 1) % names.size()]))
+	row.add_child(_fix_scale)
+	row.add_child(_dim("STRENGTH"))
+	_fix_strength = _tune_slider(100, "strength")
+	row.add_child(_fix_strength)
+	row.add_child(_dim("SPEED"))
+	_fix_speed = _tune_slider(100, "speed")
+	_fix_speed.tooltip_text = "Left = hard snap (robot). Right = natural glide between notes."
+	row.add_child(_fix_speed)
+	_fix_info = _dim("")
+	row.add_child(_fix_info)
+	seq.tune_changed.connect(_sync_pitchfix)
+	_sync_pitchfix()
+	return row
+
+
+func _tune_slider(max_v: int, key: String) -> HSlider:
+	var sl := HSlider.new()
+	sl.min_value = 0
+	sl.max_value = max_v
+	sl.step = 1
+	sl.custom_minimum_size = Vector2(110, 36)
+	sl.focus_mode = Control.FOCUS_NONE
+	sl.value_changed.connect(func(v: float):
+		if not _syncing and int(v) != int(seq.project.tune.get(key, -1)):
+			seq.set_tune(key, int(v)))
+	return sl
+
+
+func _sync_pitchfix() -> void:
+	if _fix_btn == null:
+		return
+	var t: Dictionary = seq.project.tune
+	_syncing = true
+	_fix_btn.text = "PITCHFIX: ON" if bool(t.on) else "PITCHFIX: OFF"
+	_fix_btn.add_theme_stylebox_override("normal", _box(ACCENT if bool(t.on) else PANEL_LIGHT, 8))
+	_fix_key.text = NOTE_LETTERS[int(t.root)]
+	_fix_scale.text = str(t.scale)
+	_fix_strength.value = int(t.strength)
+	_fix_speed.value = int(t.speed)
+	_syncing = false
+	_fix_info.text = ("Beats are in C minor." if _easy() else "") + ("  Robot." if bool(t.on) and int(t.strength) >= 90 and int(t.speed) <= 10 else "")
+	if session != null:
+		session.refresh_best()
+		update_session()
+	_refresh_takes()
 
 
 ## The take clip the Takes tab shows: the vocal region you opened (or just recorded), else the session's, else the last one.

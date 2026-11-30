@@ -42,6 +42,33 @@ static func syllable_samples(base_hz: float, vowel: String, length := 0.11, glid
 	return buf
 
 
+## A sung syllable that slides from `hz0` to `hz1` over the first `ramp` of its length (0 = starts on hz1: a hard snap).
+## `vib` scales the natural wobble (PitchFix removes it, which is part of the robot sound).
+static func syllable_pitched(vowel: String, hz0: float, hz1: float, ramp: float, length := 0.11, vib := 1.0) -> PackedFloat32Array:
+	var f: Array = VOWELS[vowel]
+	var n := int(RATE * length)
+	var phase := 0.0
+	var peak := 0.0001
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var k := 1.0 if ramp <= 0.0 else smoothstep(0.0, 1.0, clampf(t / (ramp * length), 0.0, 1.0))
+		var hz := lerpf(hz0, hz1, k) * (1.0 + 0.02 * vib * sin(t * 38.0))
+		phase += hz / RATE
+		var s := 0.0
+		for h in range(1, 14):
+			var fk := hz * h
+			var w := exp(-pow((fk - f[0]) / 180.0, 2.0)) + 0.6 * exp(-pow((fk - f[1]) / 260.0, 2.0)) + 0.03
+			s += sin(TAU * phase * h) * w
+		var env := minf(t / 0.012, 1.0) * clampf((length - t) / 0.04, 0.0, 1.0)
+		buf[i] = s * env
+		peak = maxf(peak, absf(buf[i]))
+	for i in n:
+		buf[i] = buf[i] / peak * 0.8
+	return buf
+
+
 ## Float samples (-1..1) → a 16-bit mono stream.
 static func to_wav(buf: PackedFloat32Array) -> AudioStreamWAV:
 	var data := PackedByteArray()

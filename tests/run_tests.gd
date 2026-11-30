@@ -1525,6 +1525,7 @@ func _run() -> void:
 
 	# ---------- v0.22 S1: streams 2.0 (score, frequency, the algorithm) ----------
 	_test_streams(main)
+	_test_pitchfix(main)
 
 	# ---------- v0.22 S2: rent, the bailiff, Goud & Pand, eviction ----------
 	await _test_debt(main)
@@ -2020,6 +2021,46 @@ func _test_looks(main: Node) -> void:
 
 
 ## v0.22 S1: streams per track per night from the score, how often you release (momentum), and age; visible daily.
+func _test_pitchfix(main: Node) -> void:
+	var seq: Sequencer = main.sequencer
+	var take := {"id": 0, "n": 0, "rapper": "lil_tear", "seed": 4242, "voice": 190.0, "style": "Emo / autotune", "cents": 32.0,
+		"bars": [{"score": 70, "beat": 70, "delta": 0, "notes": []}, {"score": 60, "beat": 70, "delta": -8, "notes": []}], "thumps": []}
+	Takes.set_tune({"on": false})
+	var raw := Takes.render(take, 2, 140.0)
+	var off_miss := Takes.bar_cents(take, 0)
+	check(off_miss > 10.0, "an untuned singer misses the notes (%.0f cents)" % off_miss)
+	check(Takes.pitch_pen(take, 0) >= Takes.AUTOTUNE_PEN, "an autotune rapper is unhappy without PitchFix")
+	seq.set_tune("on", true)
+	seq.set_tune("strength", 100)
+	seq.set_tune("speed", 0)
+	check(bool(seq.project.tune.on) and Takes.tune.strength == 100, "PitchFix settings reach the take engine")
+	var fixed := Takes.render(take, 2, 140.0)
+	check(fixed.buf != raw.buf, "PitchFix changes the audio")
+	check(Takes.bar_cents(take, 0) < 3.0 and Takes.pitch_pen(take, 0) == 0, "right key at 100%%: every note lands (%.1f cents)" % Takes.bar_cents(take, 0))
+	seq.set_tune("root", 2)
+	check(Takes.bar_cents(take, 0) > 30.0 and Takes.pitch_note(take, 0).contains("wrong key"), "wrong key: it snaps to the wrong notes and the rapper says so")
+	seq.set_tune("root", 0)
+	seq.set_tune("strength", 50)
+	var half := Takes.bar_cents(take, 0)
+	check(half > 1.0 and half < off_miss, "half strength sits between (%.0f cents)" % half)
+	check(Takes.pitch_pen(take, 0) >= Takes.AUTOTUNE_PEN, "an autotune rapper wants 80+, 50 isn't enough")
+	seq.set_tune("strength", 100)
+	seq.set_tune("speed", 100)
+	check(Takes.render(take, 2, 140.0).buf != fixed.buf, "retune speed: a glide sounds different from a hard snap")
+	# undo and saves
+	var d := seq.project.to_dict()
+	var p2 := DawProject.create()
+	p2.load_dict(JSON.parse_string(JSON.stringify(d)))
+	check(bool(p2.tune.on) and int(p2.tune.strength) == 100 and int(p2.tune.speed) == 100, "PitchFix survives a JSON save")
+	seq.undo()
+	check(int(seq.project.tune.speed) == 0 and Takes.tune.speed == 0, "undo steps PitchFix back and the engine follows")
+	seq.set_tune("on", false)
+	check(Takes.render(take, 2, 140.0).buf == raw.buf, "PitchFix off = the raw take again (cached)")
+	# leave the project as we found it
+	seq.set_tune("strength", 80)
+	seq.set_tune("speed", 15)
+
+
 func _test_streams(main: Node) -> void:
 	var gs: GameState = main.game
 	gs.reset()

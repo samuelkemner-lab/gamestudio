@@ -16,6 +16,7 @@ signal pattern_changed
 signal pattern_selected(index: int)
 signal take_done(rec: Dictionary)  # a vocal take reached the end of its range
 signal take_aborted  # stopped (or crashed) mid-take
+signal tune_changed  # PitchFix touched (also by undo/redo and loading)
 
 const TRACKS: Array[String] = ["Kick", "Snare", "Hi-hat", "Clap", "808"]
 const BASS := 4  # index of the 808 track
@@ -130,6 +131,7 @@ func _ready() -> void:
 	_bind(0)
 	load_default_pattern()
 	project = DawProject.from_v06(patterns, [], current_pattern)
+	Takes.set_tune(project.tune)
 	apply_mix()
 	_undo.clear()
 	_redo.clear()
@@ -336,6 +338,18 @@ func set_swing(v: float) -> void:
 	swing = clampf(v, 0.0, 0.6)
 	patterns[current_pattern].swing = swing
 	dirty = true
+
+
+## PitchFix settings (undoable). The vocal renders pick them up through Takes.set_tune.
+func set_tune(key: String, value: Variant) -> void:
+	edit(func():
+		project.tune[key] = value
+		Takes.set_tune(project.tune)
+		for c in project.clips.values():
+			for t in c.takes:
+				Takes.refresh(t)
+		return true)
+	tune_changed.emit()
 
 
 func set_glide(on: bool) -> void:
@@ -820,7 +834,9 @@ func restore(snap: Dictionary) -> void:
 		else:
 			# a v0.6 snapshot: the 8-bar playlist becomes regions (one-time migration)
 			project = DawProject.from_v06(patterns, snap.get("playlist", []), current_pattern)
+		Takes.set_tune(project.tune)
 		apply_mix()
+		tune_changed.emit()
 	else:
 		_bind(current_pattern)
 		for t in TRACKS.size():

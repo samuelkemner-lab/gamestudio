@@ -31,6 +31,9 @@ var snap := "beat"
 var tracks: Array = []
 var next_id := 1
 var clips := {}  # vocal take clips by id (String keys, JSON-safe)
+## PitchFix (pitch correction on the Vocal track): key, strength 0–100, retune speed 0 (hard snap) – 100 (natural glide).
+const DEFAULT_TUNE := {"on": false, "root": 0, "scale": "minor", "strength": 80, "speed": 15}
+var tune: Dictionary = DEFAULT_TUNE.duplicate()
 
 
 static func create() -> DawProject:
@@ -54,7 +57,7 @@ func _new_id() -> int:
 
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "length_bars": length_bars, "cycle": cycle.duplicate(), "snap": snap,
-		"tracks": tracks.duplicate(true), "next_id": next_id, "clips": clips.duplicate(true)}
+		"tracks": tracks.duplicate(true), "next_id": next_id, "clips": clips.duplicate(true), "tune": tune.duplicate()}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -62,6 +65,9 @@ func load_dict(d: Dictionary) -> void:
 	var c: Dictionary = d.get("cycle", cycle)
 	cycle = {"on": bool(c.get("on", false)), "start": int(c.get("start", 0)), "end": int(c.get("end", 4 * TPB))}
 	snap = str(d.get("snap", "beat"))
+	var tn: Dictionary = d.get("tune", {})
+	tune = {"on": bool(tn.get("on", false)), "root": posmod(int(tn.get("root", 0)), 12), "scale": str(tn.get("scale", "minor")),
+		"strength": clampi(int(tn.get("strength", 80)), 0, 100), "speed": clampi(int(tn.get("speed", 15)), 0, 100)}
 	tracks = (d.get("tracks", []) as Array).duplicate(true)
 	next_id = int(d.get("next_id", 1))
 	# JSON turns ints into floats: make ticks ints again

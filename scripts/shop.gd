@@ -28,6 +28,10 @@ const ITEMS := [
 		"desc": "LOOPR: Saturation. Unlocks the Drill 808 preset."},
 	{"id": "fx_tune", "name": "Tune pack (PitchFix)", "price": 150, "pack": true,
 		"desc": "LOOPR: PitchFix, real autotune. Key, strength and retune speed. Autotune rappers want 80+."},
+	{"id": "sound_meme", "name": "Meme sound pack", "price": 40, "pack": true,
+		"desc": "LOOPR Sounds: airhorn, sad trombone, boom, dial-up, cat, car horn. Funny, but rappers hate them on their bars."},
+	{"id": "sound_street", "name": "Street sound pack", "price": 40, "pack": true,
+		"desc": "LOOPR Sounds: siren, tram bell, rain, crowd, doorbell. Rotterdam in your beat."},
 	{"id": "neon", "name": "Neon sign", "price": 120,
 		"desc": "Your name in lights. +1 Street Cred every session."},
 ]

@@ -156,6 +156,8 @@ func show_summary(s: Dictionary) -> void:
 		for a in s.get("asks", []):
 			var txt := ("✓  %s  (+15%% pay)" if a.ok else "✗  missed: %s  (−1 star)") % str(a.text)
 			col.add_child(UIKit.wrap_label(txt, 14, UIKit.CYAN if a.ok else UIKit.POP, 540))
+		for line in (s.get("freedom", {}) as Dictionary).get("lines", []):
+			col.add_child(UIKit.wrap_label(str(line), 14, UIKit.GOLD if (s.freedom as Dictionary).get("viral", false) else UIKit.POP, 540))
 		if str(s.get("buff_text", "")) != "":
 			col.add_child(UIKit.wrap_label(str(s.buff_text), 14, UIKit.GOLD, 540))
 

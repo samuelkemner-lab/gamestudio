@@ -148,3 +148,6 @@ Lees **docs/LOOPR_DAW_MASTERPROMPT.md** vóór elke taak aan LOOPR. Richting: Ba
 GODOT=<pad naar godot> tests/run.sh                     # moet RESULT: PASS geven en faalt ook op SCRIPT ERROR
 xvfb-run -a godot --path . --rendering-driver vulkan -s tests/screenshot.gd -- /tmp   # vereist mesa-vulkan-drivers (lavapipe)
 ```
+
+## Totaaloverzicht
+Lees **docs/GAME_MASTERPROMPT.md** voor alle spelideeën in één bestand (geld, packs, side hustles, vrijheid) en **docs/HANDOFF.md** voor de sessiestatus. Sounds/Freedom (v0.24): `scripts/daw/samples.gd`, `scripts/daw/freedom.gd`, Sounds-spoor (`DawProject.AUDIO_TYPES`), tab Sounds (index 5).

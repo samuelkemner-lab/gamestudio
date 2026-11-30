@@ -95,6 +95,10 @@ var metronome := false
 var count_in := 0  # steps of count-in left before the song starts
 var rec := {}  # the take being recorded: {start_bar, bars, take, render, pos}
 var _vocal: AudioStreamPlayer
+var _sound: AudioStreamPlayer  # the Sounds track
+var _sound_region := -1
+var _sound_on := false
+var _preview: AudioStreamPlayer
 var _vocal_on := false
 var _vocal_region := -1
 var _vocal_render := {}
@@ -108,6 +112,12 @@ func _ready() -> void:
 	_vocal = AudioStreamPlayer.new()
 	_vocal.bus = "Vocal"
 	add_child(_vocal)
+	_sound = AudioStreamPlayer.new()
+	_sound.bus = "Sounds"
+	add_child(_sound)
+	_preview = AudioStreamPlayer.new()
+	_preview.bus = "Sounds"
+	add_child(_preview)
 	_click = AudioStreamPlayer.new()
 	_click.volume_db = -4.0
 	add_child(_click)
@@ -128,7 +138,7 @@ func _ready() -> void:
 	set_instrument("keys")
 	for i in PATTERNS:
 		patterns.append(_empty_pattern())
-	for name in TRACKS + ["Keys", "Beat", "Vocal"]:
+	for name in TRACKS + ["Keys", "Beat", "Vocal", "Sounds"]:
 		levels[name] = 0.0
 	_bind(0)
 	load_default_pattern()
@@ -203,7 +213,7 @@ func _bind(i: int) -> void:
 
 func _setup_buses() -> void:
 	# "Beat" is the drum group of the Beat track: kick, snare, hat and clap send into it
-	for track_name in ["Beat"] + TRACKS + ["Keys", "Vocal"]:
+	for track_name in ["Beat"] + TRACKS + ["Keys", "Vocal", "Sounds"]:
 		var idx := AudioServer.get_bus_index(track_name)
 		if idx == -1:
 			idx = AudioServer.bus_count
@@ -1205,8 +1215,9 @@ func _advance() -> void:
 	if metronome and play_step % 4 == 0:
 		_tick_click(play_step % STEPS == 0)
 	_vocal_step(play_step)
+	_sound_step(play_step)
 	for t in project.tracks:
-		if t.type == "vocal":
+		if t.type in DawProject.AUDIO_TYPES:
 			continue
 		var src := project.source_at(t, play_step * tps)
 		if src.is_empty():
@@ -1250,6 +1261,54 @@ func _vocal_step(ps: int) -> void:
 		_play_vocal(r, at)
 		_vocal_region = int(src.region)
 	_meter("Vocal", Takes.level_at(r, at) * 0.6)
+
+
+## The Sounds track at a step: play the sample under the playhead, looped by its region.
+func _sound_step(ps: int) -> void:
+	var src := project.source_at(project.track_of_type("sound"), ps * DawProject.TPS)
+	var meta := project.sample(int(src.get("pattern", -1))) if not src.is_empty() else {}
+	var a := Samples.audio(int(meta.get("id", -1)), meta) if not meta.is_empty() else {}
+	if a.is_empty():
+		if _sound_on:
+			_sound.stop()
+			_sound_on = false
+			_sound_region = -1
+		return
+	var at := float(int(src.step)) * step_length()
+	if at >= float(a.dur):
+		return
+	if not _sound_on or int(src.region) != _sound_region or int(src.step) == 0:
+		_sound.stream = a.stream
+		_sound.play(at)
+		_sound_on = true
+		_sound_region = int(src.region)
+	_meter("Sounds", Samples.level_at(a, at) * 0.6)
+
+
+## Hear a sample without touching the timeline (Sounds tab).
+func preview_sample(a: Dictionary) -> void:
+	if a.is_empty():
+		return
+	_preview.stream = a.stream
+	_preview.play()
+
+
+## Put a sample on the Sounds track at a tick (one undo step). Returns the region id or -1.
+func add_sound(meta: Dictionary, tick: int) -> int:
+	var a := Samples.audio(int(meta.get("id", -1)), meta) if str(meta.get("src", "")) != "builtin" else Samples.builtin(str(meta.key))
+	if a.is_empty():
+		return -1
+	var tid := int(project.track_of_type("sound").id)
+	var res = edit(func():
+		var id := project.add_sample(meta)
+		var ticks := maxi(int(ceil(float(a.dur) / step_length() * DawProject.TPS)), DawProject.MIN_LEN)
+		var rid := project.add_region(tid, project.snap_tick(tick, "step"), ticks, id)
+		var r := project.region(rid)
+		if not r.is_empty():
+			r.src_len = ticks
+			r.name = str(meta.get("name", ""))
+		return rid)
+	return int(res) if res != null else -1
 
 
 func _play_vocal(r: Dictionary, at: float) -> void:
@@ -1301,7 +1360,7 @@ func bar_pattern(bar: int) -> Dictionary:
 		solo = solo or bool(t.solo)
 	for t in project.tracks:
 		var layer := str(t.type)
-		if layer == "vocal" or t.mute or (solo and not t.solo):
+		if layer in DawProject.AUDIO_TYPES or t.mute or (solo and not t.solo):
 			continue
 		var first := true
 		for s0 in STEPS:

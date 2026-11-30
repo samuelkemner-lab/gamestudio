@@ -23,7 +23,10 @@ const TRACK_DEFS := [
 	{"type": "instrument", "name": "Keys", "color": 4, "bus": "Keys", "icon": "keys"},
 	{"type": "bass", "name": "808", "color": 3, "bus": "808", "icon": "wave"},
 	{"type": "vocal", "name": "Vocal", "color": 6, "bus": "Vocal", "icon": "mic"},
+	{"type": "sound", "name": "Sounds", "color": 7, "bus": "Sounds", "icon": "wave"},
 ]
+## Tracks whose regions do not point at a pattern slot: vocal = a take clip, sound = a sample id.
+const AUDIO_TYPES := ["vocal", "sound"]
 
 var length_bars := 16
 var cycle := {"on": false, "start": 0, "end": 4 * TPB}
@@ -31,6 +34,7 @@ var snap := "beat"
 var tracks: Array = []
 var next_id := 1
 var clips := {}  # vocal take clips by id (String keys, JSON-safe)
+var samples := {}  # Sounds track: sample metadata by id (String keys, JSON-safe)
 ## PitchFix (pitch correction on the Vocal track): key, strength 0–100, retune speed 0 (hard snap) – 100 (natural glide).
 const FX_SLOTS := 4
 const FX_TYPES := ["eq", "comp", "reverb", "delay", "sat", "chorus"]
@@ -67,7 +71,7 @@ func _new_id() -> int:
 
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "length_bars": length_bars, "cycle": cycle.duplicate(), "snap": snap,
-		"tracks": tracks.duplicate(true), "next_id": next_id, "clips": clips.duplicate(true), "tune": tune.duplicate()}
+		"tracks": tracks.duplicate(true), "next_id": next_id, "clips": clips.duplicate(true), "tune": tune.duplicate(), "samples": samples.duplicate(true)}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -95,7 +99,15 @@ func load_dict(d: Dictionary) -> void:
 			clean[i] = {"type": ty if ty in FX_TYPES else "", "on": bool(fx[i].get("on", true)),
 				"p": (fx[i].get("p", [0.5, 0.5, 0.5]) as Array).map(func(x): return clampf(float(x), 0.0, 1.0))}
 		t.fx = clean
-	# saves from before F3 have no Vocal track
+	samples = {}
+	var sd: Dictionary = d.get("samples", {})
+	for k in sd.keys():
+		var sm: Dictionary = (sd[k] as Dictionary).duplicate(true)
+		sm.id = int(sm.get("id", int(k)))
+		sm.dur = float(sm.get("dur", 1.0))
+		sm.cleared = bool(sm.get("cleared", true))
+		samples[str(sm.id)] = sm
+	# saves from before F3 have no Vocal track (and from before Sounds, no Sounds track)
 	for td in TRACK_DEFS:
 		if track_of_type(str(td.type)).is_empty():
 			tracks.append(_new_track(td))
@@ -147,6 +159,24 @@ static func from_v06(patterns: Array, playlist: Array, current: int) -> DawProje
 func new_clip(bars: int, start_bar: int) -> int:
 	var id := _new_id()
 	clips[str(id)] = {"id": id, "bars": bars, "start_bar": start_bar, "takes": [], "comp": []}
+	return id
+
+
+## A sample registered in this project ({id, key, name, src builtin/mic/import, dur seconds, cleared}); region.pattern = its id.
+func sample(id: int) -> Dictionary:
+	return samples.get(str(id), {})
+
+
+## Register a sample (a built-in key is registered once). Returns its id.
+func add_sample(meta: Dictionary) -> int:
+	if str(meta.get("src", "")) == "builtin":
+		for k in samples.keys():
+			if str(samples[k].get("key", "")) == str(meta.key):
+				return int(samples[k].id)
+	var id := _new_id()
+	var m := meta.duplicate(true)
+	m.id = id
+	samples[str(id)] = m
 	return id
 
 
@@ -412,7 +442,7 @@ func arrangement(patterns: Array) -> Dictionary:
 	var bars := {}
 	var used := {}
 	for t in tracks:
-		if t.type == "vocal":
+		if t.type in AUDIO_TYPES:
 			continue
 		for r in t.regions:
 			if r.get("muted", false) or int(r.pattern) >= patterns.size() or layer_empty(patterns[int(r.pattern)], str(t.type)):

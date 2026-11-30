@@ -81,6 +81,7 @@ var _fix_speed: HSlider
 var _fix_info: Label
 var _fx_track := 3  # the project track the FX tab edits (index into project.tracks; starts on Vocal)
 var _fx_box: VBoxContainer
+var _sound_box: VBoxContainer
 var _comp_label: Label
 var _takes_notes: VBoxContainer
 var _takes_empty: Label
@@ -167,7 +168,7 @@ func setup(sequencer: Sequencer) -> void:
 	root.add_child(tabs)
 
 	# the dock: editors scroll inside it so the timeline always stays visible
-	for page in [["Beat Pad", _build_channel_rack()], ["Piano Roll", _build_piano_roll()], ["Takes", _build_takes()], ["Mixer", _build_mixer()], ["FX", _build_fx()]]:
+	for page in [["Beat Pad", _build_channel_rack()], ["Piano Roll", _build_piano_roll()], ["Takes", _build_takes()], ["Mixer", _build_mixer()], ["FX", _build_fx()], ["Sounds", _build_sounds()]]:
 		var sc := ScrollContainer.new()
 		sc.name = page[0]
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1204,6 +1205,8 @@ func _open_editor(type: String) -> void:
 			set_lane("808")
 		"vocal":
 			tabs.current_tab = 2
+		"sound":
+			tabs.current_tab = 5
 	_scroll_to_notes.call_deferred()
 	refresh_grid()
 
@@ -1309,6 +1312,86 @@ func _sync_fx_tab() -> void:
 	_fx_box.add_child(presets)
 	for slot in DawProject.FX_SLOTS:
 		_fx_box.add_child(_fx_slot_row(t, slot))
+
+
+# ---------- Sounds (samples, recording, import) ----------
+
+func _build_sounds() -> Control:
+	var wrap := _page_margin(16)
+	_sound_box = VBoxContainer.new()
+	_sound_box.add_theme_constant_override("separation", 10)
+	wrap.add_child(_sound_box)
+	seq.fx_changed.connect(_sync_sounds)
+	seq.timeline_changed.connect(_sync_sounds)
+	_sync_sounds.call_deferred()
+	return wrap
+
+
+func _sync_sounds() -> void:
+	if _sound_box == null or not is_inside_tree():
+		return
+	for n in _sound_box.get_children():
+		n.queue_free()
+	_sound_box.add_child(_dim("▶ hear it   ·   + drop it on the Sounds track at the playhead   ·   anything goes (but it can cost you)"))
+	var owned := seq.owned()
+	for cat in Samples.CATS:
+		var head := _dim(cat.to_upper())
+		_sound_box.add_child(head)
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 8)
+		flow.add_theme_constant_override("v_separation", 6)
+		for key in Samples.keys():
+			var info: Dictionary = Samples.BUILTIN[key]
+			if str(info.cat) != cat:
+				continue
+			flow.add_child(_sound_chip(key, str(info.name), Samples.unlocked(str(key), owned), str(info.pack)))
+		_sound_box.add_child(flow)
+	var mine: Array = []
+	for k in seq.project.samples.keys():
+		if str(seq.project.samples[k].get("src", "")) != "builtin":
+			mine.append(seq.project.samples[k])
+	_sound_box.add_child(_dim("MY SOUNDS"))
+	var mine_flow := HFlowContainer.new()
+	mine_flow.add_theme_constant_override("h_separation", 8)
+	for m in mine:
+		mine_flow.add_child(_user_chip(m))
+	if mine.is_empty():
+		mine_flow.add_child(_dim("Nothing yet. Record with the mic or drag a sound file into the game window."))
+	_sound_box.add_child(mine_flow)
+
+
+func _sound_chip(key: String, label: String, ok: bool, pack: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	var play := _button(("▶ " if ok else "🔒 ") + label, PANEL_LIGHT)
+	play.custom_minimum_size = Vector2(130, 34)
+	play.disabled = not ok
+	if not ok:
+		play.tooltip_text = "Part of the %s (Gear app or Wax & Wires)." % str(Shop.item(pack).get("name", "pack"))
+	play.pressed.connect(func(): seq.preview_sample(Samples.builtin(key)))
+	row.add_child(play)
+	var add := _button("+", ACCENT)
+	add.custom_minimum_size = Vector2(34, 34)
+	add.disabled = not ok
+	add.tooltip_text = "Drop on the Sounds track at the playhead"
+	add.pressed.connect(func(): seq.add_sound({"src": "builtin", "key": key, "name": label, "dur": float(Samples.builtin(key).dur), "cleared": true}, int(seq.playhead_tick())))
+	row.add_child(add)
+	return row
+
+
+func _user_chip(m: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	var play := _button("▶ " + str(m.name) + ("" if bool(m.get("cleared", true)) else " ⚠"), PANEL_LIGHT)
+	play.custom_minimum_size = Vector2(150, 34)
+	play.tooltip_text = "Uncleared: you did not make this. It can get taken down." if not bool(m.get("cleared", true)) else "Your own recording"
+	play.pressed.connect(func(): seq.preview_sample(Samples.audio(int(m.id), m)))
+	row.add_child(play)
+	var add := _button("+", ACCENT)
+	add.custom_minimum_size = Vector2(34, 34)
+	add.pressed.connect(func(): seq.add_sound(m, int(seq.playhead_tick())))
+	row.add_child(add)
+	return row
 
 
 func _fx_slot_row(t: Dictionary, slot: int) -> Control:

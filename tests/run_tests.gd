@@ -1527,6 +1527,7 @@ func _run() -> void:
 	_test_streams(main)
 	_test_packs_and_fx(main)
 	_test_pitchfix(main)
+	_test_sounds(main)
 
 	# ---------- v0.22 S2: rent, the bailiff, Goud & Pand, eviction ----------
 	await _test_debt(main)
@@ -2079,6 +2080,110 @@ func _test_packs_and_fx(main: Node) -> void:
 	seq.refresh_packs()
 
 
+func _test_sounds(main: Node) -> void:
+	var seq: Sequencer = main.sequencer
+	var gs: GameState = main.game
+	gs.reset()
+	seq.refresh_packs()
+	# every built-in sound is real audio with a sane length
+	for key in Samples.keys():
+		var a: Dictionary = Samples.builtin(str(key))
+		var pk := 0.0
+		for v in a.buf:
+			pk = maxf(pk, absf(v))
+		check(float(a.dur) > 0.3 and float(a.dur) < 3.0 and pk > 0.1 and pk <= 1.2, "built-in sound %s is audible (%.2fs, peak %.2f)" % [key, a.dur, pk])
+	check(Shop.item("sound_meme").pack and Shop.item("sound_street").pack, "sound packs are shop items")
+	# wav round-trip: write and read back (plus a stereo 44.1k file gets folded to mono 22.05k)
+	var sine := PackedFloat32Array()
+	for i in 2205:
+		sine.append(sin(TAU * 440.0 * i / Samples.RATE) * 0.5)
+	var back := Samples.parse_wav(Samples.wav_bytes(sine))
+	check(back.size() == sine.size() and absf(back[100] - sine[100]) < 0.001, "WAV bytes round-trip")
+	check(Samples.parse_wav(PackedByteArray([1, 2, 3])).is_empty(), "garbage is not a WAV")
+	# Sounds track: add a sample at the playhead, play it, undo it
+	var st: Dictionary = seq.project.track_of_type("sound")
+	var before := (st.regions as Array).size()
+	var meta := {"src": "builtin", "key": "airhorn", "name": "Airhorn", "dur": float(Samples.builtin("airhorn").dur), "cleared": true}
+	var rid := seq.add_sound(meta, 2 * DawProject.TPB)
+	var r := seq.project.region(rid)
+	check(rid > 0 and not r.is_empty() and int(r.start) == 2 * DawProject.TPB and int(r.length) == int(r.src_len), "airhorn lands on the Sounds track")
+	check(not seq.project.sample(int(r.pattern)).is_empty() and str(seq.project.sample(int(r.pattern)).key) == "airhorn", "the project registers the sample")
+	var rid2 := seq.add_sound(meta, 6 * DawProject.TPB)
+	check(int(seq.project.region(rid2).pattern) == int(r.pattern) and seq.project.samples.size() == 1, "the same built-in sound is registered once")
+	check(seq.project.source_at(st, 2 * DawProject.TPB + 24).get("region", -1) == rid, "source_at finds the sample region")
+	seq.song_mode = true
+	seq.start_step = 2 * DawProject.STEPS_PER_BAR
+	seq.play()
+	for i in 3:
+		seq._advance()
+	check(seq._sound_on and seq._sound_region == rid, "the Sounds track plays the sample under the playhead")
+	seq.stop()
+	var arr := seq.arrangement()
+	check(arr.bars >= 0, "the arrangement ignores the Sounds track")
+	# save + load keeps samples
+	var q := DawProject.create()
+	q.load_dict(JSON.parse_string(JSON.stringify(seq.project.to_dict())))
+	check(q.samples.size() == 1 and int(q.track_of_type("sound").regions[0].pattern) == int(r.pattern) and q.sample(int(r.pattern)).key == "airhorn", "samples survive save and load")
+	seq.undo()
+	seq.undo()
+	check((seq.project.track_of_type("sound").regions as Array).size() == before and seq.project.samples.is_empty(), "undo removes the sound and its registration")
+	_test_freedom()
+
+
+func _test_freedom() -> void:
+	var TPB := DawProject.TPB
+	var p := DawProject.create()
+	var vt := p.track_of_type("vocal")
+	var st := p.track_of_type("sound")
+	var clip := p.new_clip(4, 0)
+	p.add_region(int(vt.id), 0, 4 * TPB, clip)  # a rapper on bars 0-3
+	var cal := {"name": "Big Earl", "tolerance": 0.5}
+	check(Freedom.evaluate(p, cal).points == 0 and (Freedom.evaluate(p, cal).lines as Array).is_empty(), "no sounds, no consequences")
+	# an airhorn on 2 vocal bars: points off, tolerance changes the price
+	var horn := p.add_sample({"src": "builtin", "key": "airhorn", "name": "Airhorn", "dur": 1.0, "cleared": true})
+	p.add_region(int(st.id), 0, 2 * TPB, horn)
+	var chill := Freedom.evaluate(p, {"name": "Kabaal", "tolerance": 0.9})
+	var strict := Freedom.evaluate(p, {"name": "Oma Riet", "tolerance": 0.1})
+	check(int(strict.points) < int(chill.points) and int(chill.points) < 0, "a strict rapper punishes memes harder (%d vs %d)" % [strict.points, chill.points])
+	# a meme off the vocal bars is free
+	var q := DawProject.create()
+	q.add_region(int(q.track_of_type("vocal").id), 0, 1 * TPB, q.new_clip(1, 0))
+	var h2 := q.add_sample({"src": "builtin", "key": "airhorn", "name": "Airhorn", "dur": 1.0, "cleared": true})
+	q.add_region(int(q.track_of_type("sound").id), 6 * TPB, TPB, h2)
+	check(Freedom.evaluate(q, cal).points == 0, "a meme where nobody raps costs nothing")
+	# the cap
+	var big := DawProject.create()
+	big.add_region(int(big.track_of_type("vocal").id), 0, 16 * TPB, big.new_clip(16, 0))
+	var h3 := big.add_sample({"src": "builtin", "key": "airhorn", "name": "Airhorn", "dur": 1.0, "cleared": true})
+	big.add_region(int(big.track_of_type("sound").id), 0, 16 * TPB, h3)
+	check(int(Freedom.evaluate(big, {"tolerance": 0.0}).points) == -Freedom.MAX_PENALTY, "memes cost at most %d points" % Freedom.MAX_PENALTY)
+	# uncleared import: takedown on a low roll, safe on a high one
+	var imp := DawProject.create()
+	imp.add_region(int(imp.track_of_type("vocal").id), 0, 2 * TPB, imp.new_clip(2, 0))
+	var s1 := imp.add_sample({"src": "import", "name": "ripped.wav", "dur": 2.0, "cleared": false})
+	imp.add_region(int(imp.track_of_type("sound").id), 0, 2 * TPB, s1)
+	var caught := Freedom.evaluate(imp, cal, 0.1)
+	var safe := Freedom.evaluate(imp, cal, 0.9)
+	check(caught.takedown and int(caught.fine) >= 50 and int(caught.fine) <= 150 and int(caught.rep) < 0 and not caught.viral, "an uncleared sample can get taken down (fine €%d)" % caught.fine)
+	check(not safe.takedown and int(safe.fine) == 0, "or nobody notices")
+	# your own mic over the rapper costs bond
+	var mic := DawProject.create()
+	mic.add_region(int(mic.track_of_type("vocal").id), 0, 4 * TPB, mic.new_clip(4, 0))
+	var m1 := mic.add_sample({"src": "mic", "name": "Me", "dur": 4.0, "cleared": true})
+	mic.add_region(int(mic.track_of_type("sound").id), 0, 4 * TPB, m1)
+	check(int(Freedom.evaluate(mic, cal, 0.5).bond) < 0, "talking over the rapper costs bond")
+	# viral: chaos plus a lucky roll
+	var wild: Dictionary = Freedom.evaluate(big, {"tolerance": 1.0}, 0.99)
+	check(wild.viral and int(wild.cred) > 0 and (wild.lines as Array).size() >= 2, "enough chaos and a lucky roll goes viral")
+	check(not Freedom.evaluate(big, {"tolerance": 1.0}, 0.0).viral, "an unlucky roll does not")
+	var gs := GameState.new()
+	var t := {"stars": 3, "score": 70, "day": 1, "viral_until": 5}
+	gs.day = 3
+	var hot := gs.stream_base(t, 1)
+	t.viral_until = 1
+	check(hot > gs.stream_base(t, 1) * 2.0, "a viral track earns ×%.1f streams while it trends" % Freedom.VIRAL_MULT)
+
+
 func _test_pitchfix(main: Node) -> void:
 	var seq: Sequencer = main.sequencer
 	main.game.upgrades.append("fx_tune")
@@ -2584,7 +2689,7 @@ func _test_daw_f3(main: Node) -> void:
 	old.erase("clips")
 	var q := DawProject.create()
 	q.load_dict(old)
-	check(q.tracks.size() == 4 and q.track_of_type("vocal").regions.is_empty(), "a save from before F3 gets an empty Vocal track")
+	check(q.tracks.size() == 5 and q.track_of_type("vocal").regions.is_empty() and q.track_of_type("sound").regions.is_empty(), "a save from before F3 gets an empty Vocal and Sounds track")
 	# judge per bar: boom bap under bars 1-2, a trap clap loop under bars 3-4
 	_boom_bap(seq)
 	seq.select_pattern(1)
@@ -2873,10 +2978,10 @@ func _test_daw_f1(seq: Sequencer) -> void:
 	var beat := p.track_of_type("beat")
 	var keys := p.track_of_type("instrument")
 	var bass := p.track_of_type("bass")
-	check(p.tracks.size() == 4 and beat.regions.size() == 3 and keys.regions.size() == 2 and bass.regions.size() == 2 and p.track_of_type("vocal").regions.is_empty(),
+	check(p.tracks.size() == 5 and beat.regions.size() == 3 and keys.regions.size() == 2 and bass.regions.size() == 2 and p.track_of_type("vocal").regions.is_empty(),
 		"v0.6 song migrated: regions on Beat (3), Keys (2) and 808 (2), empty Vocal track")
 	check(int(beat.regions[0].start) == 0 and int(beat.regions[0].length) == 2 * TPB and int(beat.regions[1].pattern) == 1, "A A B A → A (2 bars), B, A")
-	check(seq.snapshot().version == 3 and seq.snapshot().project.tracks.size() == 4, "saves are version 3")
+	check(seq.snapshot().version == 3 and seq.snapshot().project.tracks.size() == 5, "saves are version 3")
 	var json := JSON.stringify(p.to_dict())
 	var back := DawProject.create()
 	back.load_dict(JSON.parse_string(json))

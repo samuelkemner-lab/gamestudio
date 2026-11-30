@@ -166,6 +166,8 @@ func stream_base(t: Dictionary, age: int) -> float:
 	var base := STREAM_BASE * pow(q, 2.4) * (1.0 + reputation / 40.0) * momentum
 	if t.get("song", false):
 		base *= 1.5
+	if int(t.get("viral_until", -1)) >= day:
+		base *= Freedom.VIRAL_MULT
 	if age == 0 and momentum >= 1.0:
 		base *= 1.3
 	return base / (1.0 + age * (0.5 - 0.3 * q))

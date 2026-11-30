@@ -126,7 +126,7 @@ func _fill_empty_range(start_bar: int, bars: int) -> void:
 	var a := start_bar * DawProject.TPB
 	var e := a + bars * DawProject.TPB
 	for t in p.tracks:
-		if t.type == "vocal":
+		if t.type in DawProject.AUDIO_TYPES:
 			continue
 		for r in t.regions:
 			if int(r.start) < e and DawProject.end_of(r) > a:
@@ -134,7 +134,7 @@ func _fill_empty_range(start_bar: int, bars: int) -> void:
 	var cur := _seq.current_pattern
 	_seq.edit(func():
 		for t in p.tracks:
-			if t.type != "vocal" and not DawProject.layer_empty(_seq.patterns[cur], str(t.type)):
+			if not (t.type in DawProject.AUDIO_TYPES) and not DawProject.layer_empty(_seq.patterns[cur], str(t.type)):
 				p.add_region(int(t.id), a, e - a, cur)
 		return true)
 
@@ -207,6 +207,9 @@ func refresh_best() -> void:
 
 
 ## Accept the best take: get paid, release the track.
+var free_roll := -1.0  # tests force the Freedom dice; < 0 = random
+
+
 func finish() -> Dictionary:
 	refresh_best()
 	if state != State.REVIEW or best.is_empty():
@@ -220,18 +223,29 @@ func finish() -> Dictionary:
 			met += 1
 		else:
 			stars = maxi(stars - 1, 1)
+	# the Sounds track: memes on their bars, uncleared samples, your mic over theirs (and the odd viral hit)
+	var free := Freedom.evaluate(_seq.project, rapper, randf() if free_roll < 0.0 else free_roll)
+	if int(free.points) <= -16:
+		stars = maxi(stars - 2, 1)
+	elif int(free.points) <= -8:
+		stars = maxi(stars - 1, 1)
 	var rw := Judge.reward(rapper, stars, _gs.upgrades)
 	var bonus := Furniture.pay_mult(_gs.room_stats()) + (Style.pay_mult(_gs) - 1.0) + (0.15 if hot else 0.0) + Bond.pay_bonus(_gs, rapper.id) + met * Asks.PAY_PER_ASK
 	rw.money = int(round(rw.money * bonus))
 	if hot:
 		_gs.stats.hot_sessions = int(_gs.stats.get("hot_sessions", 0)) + 1
+	rw.money = int(rw.money) - int(free.fine)
 	Bond.on_release(_gs, rapper.id, stars, hot)
+	if int(free.bond) != 0:
+		Bond.add(_gs, rapper.id, int(free.bond))
 	Rival.on_session(_gs, str(rapper.id), stars, false)
 	hot = false
 	_gs.add_xp(stars * 20)
-	_gs.add(rw.money, rw.rep, rw.cred)
+	_gs.add(rw.money, int(rw.rep) + int(free.rep), int(rw.cred) + int(free.cred))
 	var song: bool = _seq.arrangement().song
 	_gs.record_track(rapper.id, stars, best.score, song)
+	if free.viral and not _gs.tracks.is_empty():
+		_gs.tracks[_gs.tracks.size() - 1]["viral_until"] = _gs.day + Freedom.VIRAL_NIGHTS
 	var buff_text := ""
 	if str(rapper.get("reward_buff", "")) == "gift" and stars >= 3:
 		_gs.buffs.gift = true  # Oma Riet calms the building down
@@ -242,7 +256,7 @@ func finish() -> Dictionary:
 	var summary := {
 		"rapper": rapper, "stars": stars, "score": best.score, "notes": best.notes,
 		"money": rw.money, "tip": rw.tip, "rep": rw.rep, "cred": rw.cred, "stormed_out": false,
-		"takes": takes_done, "song": song, "buff_text": buff_text, "asks": asks,
+		"takes": takes_done, "song": song, "buff_text": buff_text, "asks": asks, "freedom": free,
 	}
 	_leave()
 	finished.emit(summary)

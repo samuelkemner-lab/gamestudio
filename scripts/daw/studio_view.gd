@@ -140,7 +140,7 @@ func _make_header(t: Dictionary) -> Dictionary:
 	name_l.add_theme_color_override("font_color", TEXT)
 	root.add_child(name_l)
 	var kind := Label.new()
-	kind.text = {"beat": "drum machine", "instrument": "keys · melody", "bass": "808 · bass", "vocal": "rapper · takes"}.get(str(t.type), "")
+	kind.text = {"beat": "drum machine", "instrument": "keys · melody", "bass": "808 · bass", "vocal": "rapper · takes", "sound": "samples · sounds"}.get(str(t.type), "")
 	kind.add_theme_font_size_override("font_size", 12)
 	kind.add_theme_color_override("font_color", DIM)
 	root.add_child(kind)
@@ -269,6 +269,8 @@ func _draw_meter(t: Dictionary, y: float) -> void:
 			lv = float(seq.levels.get("Keys", 0.0))
 		"vocal":
 			lv = float(seq.levels.get("Vocal", 0.0))
+		"sound":
+			lv = float(seq.levels.get("Sounds", 0.0))
 	var h := clampf(lv / 0.6, 0.0, 1.0) * (ROW_H - 8)
 	draw_rect(Rect2(HEAD_W, y + 4, METER_W, ROW_H - 8), Color(0, 0, 0, 0.4))
 	draw_rect(Rect2(HEAD_W, y + ROW_H - 4 - h, METER_W, h), Color("22c55e") if lv < 0.55 else Color("facc15"))
@@ -371,6 +373,9 @@ func _draw_region(i: int, t: Dictionary, r: Dictionary, alpha: float, rect := Re
 
 
 func _region_label(t: Dictionary, r: Dictionary) -> String:
+	if t.type == "sound":
+		var sm := project().sample(int(r.pattern))
+		return str(sm.get("name", "Sound")) + ("" if bool(sm.get("cleared", true)) else " · uncleared")
 	if t.type != "vocal":
 		return "%s %s" % [str(t.name), Sequencer.PATTERN_NAMES[int(r.pattern)]]
 	var c := project().clip(int(r.pattern))
@@ -439,6 +444,19 @@ func _draw_recording() -> void:
 
 ## Mini preview: drums as dots, notes as dashes, the 808 as a line at its pitch, a take as its waveform.
 func _draw_preview(t: Dictionary, r: Dictionary, area: Rect2, col: Color) -> void:
+	if t.type == "sound":
+		var sm := project().sample(int(r.pattern))
+		var a := Samples.audio(int(r.pattern), sm) if not sm.is_empty() else {}
+		if a.is_empty():
+			return
+		var src := int(r.src_len)
+		var k := -int(r.offset)
+		while k < int(r.length):
+			var seg := Rect2(Vector2(tick_to_x(int(r.start) + maxi(k, 0)), area.position.y), Vector2(0, area.size.y))
+			seg.end.x = minf(tick_to_x(int(r.start) + mini(k + src, int(r.length))), area.end.x)
+			_draw_wave(a.peaks, int(r.start) + k, seg, col)
+			k += src
+		return
 	if t.type == "vocal":
 		var c := project().clip(int(r.pattern))
 		if c.is_empty() or (c.takes as Array).is_empty():
@@ -482,6 +500,8 @@ func _draw_preview(t: Dictionary, r: Dictionary, area: Rect2, col: Color) -> voi
 
 
 func _linked(t: Dictionary, r: Dictionary) -> bool:
+	if t.type in DawProject.AUDIO_TYPES:
+		return false
 	for o in t.regions:
 		if int(o.id) != int(r.id) and int(o.pattern) == int(r.pattern):
 			return true
@@ -565,8 +585,8 @@ func _press(pos: Vector2, double: bool, shift: bool, alt: bool) -> void:
 				seq.seek(maxi(p.snap_tick(int(x_to_tick(pos.x)), "step"), 0))
 		"lane":
 			selected.clear()
-			if double and p.tracks[h.track_index].type == "vocal":
-				open_editor.emit("vocal")
+			if double and p.tracks[h.track_index].type in DawProject.AUDIO_TYPES:
+				open_editor.emit(str(p.tracks[h.track_index].type))
 			elif double:
 				var tid := int(p.tracks[h.track_index].id)
 				var start := maxi(_snap_floor(int(h.tick)), 0)
@@ -677,7 +697,7 @@ func _open(rid: int) -> void:
 		return
 	open_region = rid
 	var type := str(project().track_of_region(rid).type)
-	if type != "vocal":
+	if not (type in DawProject.AUDIO_TYPES):
 		seq.select_pattern(int(r.pattern))
 	open_editor.emit(type)
 
@@ -696,11 +716,11 @@ func _context(pos: Vector2) -> void:
 		_menu.add_item("Split at playhead    S", 3)
 		_menu.add_item(("Unmute" if r.get("muted", false) else "Mute") + " region    M", 4)
 		var t := project().track_of_region(int(h.id))
-		if seq.linked_count(str(t.type), int(r.pattern)) > 1:
+		if not (t.type in DawProject.AUDIO_TYPES) and seq.linked_count(str(t.type), int(r.pattern)) > 1:
 			_menu.add_item("Make Unique    U", 6)
 		_menu.add_separator()
 		_menu.add_item("Delete    Del", 5)
-	elif h.kind == "lane" and project().tracks[h.track_index].type == "vocal":
+	elif h.kind == "lane" and project().tracks[h.track_index].type in DawProject.AUDIO_TYPES:
 		return
 	elif h.kind == "lane":
 		_menu_track = int(project().tracks[h.track_index].id)

@@ -9,7 +9,7 @@ extends CityBuilder
 
 const D_MIN := -56.0
 const D_MAX := 56.0
-const D_HOURS := {"kiosk": 99999, "huisraad_store": 26 * 60, "doner": 29 * 60, "club": 29 * 60, "barber": 25 * 60, "drip": 26 * 60}
+const D_HOURS := {"kiosk": 99999, "huisraad_store": 26 * 60, "doner": 29 * 60, "club": 29 * 60, "barber": 25 * 60, "drip": 26 * 60, "pawn": 27 * 60}
 const NAMES := {"centraal": "Centraal", "markt": "Marktplein", "haven": "Havenkwartier"}
 
 var district := ""
@@ -351,7 +351,7 @@ func _centraal() -> void:
 # ================= Marktplein =================
 
 func _markt() -> void:
-	_row([[-48.0, 14.0, 5, "prewar", ""], [-34.0, 14.0, 4, "plaster", ""], [32.0, 14.0, 5, "plaster", ""], [47.0, 16.0, 6, "wederopbouw", ""]], -1)
+	_row([[-48.0, 14.0, 5, "prewar", ""], [-34.0, 14.0, 4, "plaster", "pawn"], [32.0, 14.0, 5, "plaster", ""], [47.0, 16.0, 6, "wederopbouw", ""]], -1)
 	_row([[-46.0, 18.0, 5, "wederopbouw", ""], [-26.0, 16.0, 4, "prewar", "huisraad_store"], [-10.0, 12.0, 4, "plaster", "doner"],
 		[8.0, 16.0, 5, "prewar", "barber"], [26.0, 14.0, 4, "wederopbouw", "drip"], [44.0, 18.0, 5, "plaster", ""]], 1)
 	_fill_ends(-1)
@@ -361,6 +361,7 @@ func _markt() -> void:
 	_shopfront("doner", "DONER PALACE", "DÖNER · DURUM · KAPSALON", -10.0, 1, 12.0, Color("ff5a3d"), Color("ffd0a0"))
 	_shopfront("barber", "FRESH FADES", "KNIPPEN · FADES · LINE-UPS", 8.0, 1, 16.0, Color("3ab8ff"), Color("d8f0ff"))
 	_shopfront("drip", "DRIP DEPOT", "STREETWEAR · SNEAKERS · CHAINS", 26.0, 1, 14.0, Color("ff3aa0"), Color("ffd0e8"))
+	_shopfront("pawn", "GOUD & PAND", "INKOOP · VERKOOP · BELENING", -34.0, -1, 14.0, Color("e8c547"), Color("fff0b8"))
 	_barber_pole(Vector3(8.0 + 7.2, 2.3, LINE - 0.8))
 	# market hall: a huge arch, its glass end wall glowing with the painted ceiling inside
 	var g := group("MarketHall")

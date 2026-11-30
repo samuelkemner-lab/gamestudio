@@ -112,6 +112,14 @@ func _build() -> void:
 			game.stats.dnd = not dnd
 			_build())
 		row.add_child(d)
+	if game:
+		var pro := Debt.mode(game) == "pro"
+		var m := UIKit.button("Stakes: %s" % ("PRO (eviction = game over)" if pro else "EASY (never evicted)"), UIKit.PANEL_LIGHT, 14)
+		m.pressed.connect(func():
+			game.stats.mode = "easy" if pro else "pro"
+			game.save()
+			_build())
+		row.add_child(m)
 	if session:
 		var h := UIKit.button("Beat hints: %s" % ("EASY" if session.easy_mode else "PRO"), UIKit.PANEL_LIGHT, 14)
 		h.pressed.connect(func():
@@ -120,7 +128,7 @@ func _build() -> void:
 		row.add_child(h)
 	_col.add_child(row)
 	_col.add_child(UIKit.label("HOW IT WORKS", 13, UIKit.DIM))
-	_col.add_child(UIKit.wrap_label("1  Phone (TAB): invite a rapper  ·  2  LOOPR (E at your desk): build the beat from their brief  ·  3  R: record, keep the best bars (Takes), FINISH  ·  4  Sleep before 06:00: streams and money come in. Rent: €100 every 7 nights.", 13, UIKit.TEXT, 520))
+	_col.add_child(UIKit.wrap_label("1  Phone (TAB): invite a rapper  ·  2  LOOPR (E at your desk): build the beat from their brief  ·  3  R: record, keep the best bars (Takes), FINISH  ·  4  Sleep before 06:00: streams and money come in. Rent every 7 nights: fall behind and the bailiff comes.", 13, UIKit.TEXT, 520))
 	if game:
 		var tips := UIKit.button("Show the intro and tips again", UIKit.PANEL_LIGHT, 14)
 		tips.pressed.connect(func():

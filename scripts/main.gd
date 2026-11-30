@@ -287,6 +287,7 @@ func _ready() -> void:
 	layer.add_child(results)
 	results.visible = false
 	results.closed.connect(_on_results_closed)
+	results.restart.connect(new_game)
 
 	_lpf = AudioEffectLowPassFilter.new()
 	_lpf.cutoff_hz = 20000.0
@@ -406,6 +407,7 @@ func _tick_clock(delta: float) -> void:
 		game.check_goals()
 		_vitals_tick()
 		_phone_tick()
+		_debt_tick()
 		_update_jobs()
 	game.frac = _clock_acc
 	var line := "DAY %d   ·   %s   ·   %s" % [game.day, game.clock_text(), area_title()]
@@ -419,6 +421,9 @@ func _tick_clock(delta: float) -> void:
 	var fx := Vitals.status_text(game)
 	if fx != "":
 		line += "\n" + fx
+	var owe := Debt.status(game)
+	if owe != "":
+		line += "\n" + owe
 	if not game.pending.is_empty():
 		line += "\n%s arrives at %s" % [Rappers.by_id(str(game.pending.rapper)).get("name", "?"), game.clock_text_at(int(game.pending.until))]
 	clock_label.text = line
@@ -1715,6 +1720,8 @@ func _on_menu_choice(mode: String, id: String) -> void:
 			if Style.buy_or_wear(game, id):
 				_play_sfx(AmbienceSynth.cash())
 				_drip_menu()
+		"pawn":
+			_pawn_choice(id)
 		"bouncer":
 			if id == "bribe" and game.spend(10):
 				game.stats.club_pass_day = game.day
@@ -2136,6 +2143,8 @@ func _district_shop(id: String) -> void:
 			_set_ui_mode(true)
 		"drip":
 			_drip_menu()
+		"pawn":
+			_pawn_menu()
 		"club":
 			if game.minutes < 23 * 60:
 				show_toast("De Kraan opens at 23:00. The queue is already forming.")
@@ -2207,6 +2216,96 @@ func _on_trial_finished(time: float) -> void:
 
 
 ## Drip Depot: buy a piece (it goes straight on) or swap what you wear. One piece per slot.
+# ---------- Debt (S2): the bailiff and Goud & Pand ----------
+
+func _debt_tick() -> void:
+	if Debt.visit_due(game) and not in_menu:
+		bailiff_visit()
+
+
+## 23:00 on the announced night: Van Dam takes your gear. At home you watch him do it; out, you hear about it.
+func bailiff_visit() -> Array:
+	var taken := Debt.visit(game)
+	_sync_gear()
+	var names := ", ".join(taken.map(func(it): return str(it.name)))
+	if area == "room" and not transit.is_riding():
+		var b := NPC.new()
+		b.name = "Bailiff"
+		room.add_child(b)
+		b.setup(Rappers.BAILIFF)
+		b.global_position = Session.DOOR
+		b.walk_path([Session.PATH_IN[0], Session.PATH_IN[1]] as Array[Vector3])
+		b.arrived.connect(func():
+			b.face(player.global_position)
+			b.say("Goedenavond. Van Dam, bailiff. %s" % ("I'm taking: %s." % names if not taken.is_empty() else "Nothing worth taking. I'll be back."), 6.0)
+			get_tree().create_timer(6.5).timeout.connect(func():
+				if is_instance_valid(b):
+					b.say("Goud & Pand, Marktplein. Seven nights. Goedenavond.", 4.0)
+					b.walk_path([Session.PATH_IN[0], Session.DOOR] as Array[Vector3])
+					b.arrived.connect(b.queue_free, CONNECT_ONE_SHOT)), CONNECT_ONE_SHOT)
+		if session.npc:
+			session.npc.set_mood("shock", 6.0)
+			session.npc.say("...yo. Is that a BAILIFF?", 3.0)
+		_play_sfx(AmbienceSynth.rattle())
+	show_toast("The bailiff took: %s" % names if not taken.is_empty() else "The bailiff found nothing worth taking. The debt stays.")
+	return taken
+
+
+## Gear left (or came back): the room, the e-step on the street.
+func _sync_gear() -> void:
+	room.apply_upgrades(game.upgrades)
+	room.apply_furniture(game.placed)
+	if estep and not game.estep.owned:
+		if player.riding == estep:
+			player.dismount()
+		estep.queue_free()
+		estep = null
+	elif estep == null and game.estep.owned and in_city:
+		_spawn_step()
+
+
+func _pawn_menu() -> void:
+	_talk_npc = null
+	_talk_mode = "pawn"
+	var opts := []
+	var list: Array = Debt.state(game).seized
+	for i in list.size():
+		var it: Dictionary = list[i]
+		if int(it.until) >= game.day:
+			opts.append(["Buy back %s  (€%d, until night %d)" % [it.name, int(it.buyback), int(it.until)], "buy:%d" % i, game.money >= int(it.buyback)])
+	opts.append(["Pawn your gear for cash", "sell", not Debt.seizable(game).is_empty()])
+	var sub := "you have €%d" % game.money
+	if Debt.owed(game) > 0:
+		sub += "  ·  you owe €%d" % Debt.owed(game)
+	talk_ui.open("Goud & Pand", sub, opts)
+	_set_ui_mode(true)
+
+
+func _pawn_choice(id: String) -> void:
+	if id.begins_with("buy:"):
+		if Debt.buy_back(game, int(id.get_slice(":", 1))):
+			_play_sfx(AmbienceSynth.cash())
+			_sync_gear()
+			show_toast("Bought back. It's waiting at home.")
+		_pawn_menu()
+	elif id == "sell":
+		_talk_npc = null
+		_talk_mode = "pawn"
+		var opts := []
+		for it in Debt.seizable(game):
+			opts.append(["Pawn %s  (+€%d, buy back €%d)" % [it.name, int(round(int(it.price) * Debt.PAWN_RATE)), int(ceil(int(it.price) * Debt.BUYBACK))],
+				"pawn:%s:%s" % [it.kind, it.id]])
+		talk_ui.open("Goud & Pand", "40%% of the price now, 7 nights to buy it back  ·  you have €%d" % game.money, opts)
+		_set_ui_mode(true)
+	elif id.begins_with("pawn:"):
+		var cash := Debt.pawn(game, id.get_slice(":", 1), id.get_slice(":", 2))
+		if cash > 0:
+			_play_sfx(AmbienceSynth.cash())
+			_sync_gear()
+			show_toast("+€%d. Goud & Pand keeps it for 7 nights." % cash)
+		_pawn_menu()
+
+
 func _drip_menu() -> void:
 	_talk_npc = null
 	_talk_mode = "drip"

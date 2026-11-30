@@ -21,6 +21,7 @@ const APPS := [
 	{"id": "ruilmarkt", "name": "Ruilmarkt", "color": Color("2a8bd8"), "glyph": "tag"},
 	{"id": "zoef", "name": "Zoef", "color": Color("ff3d7f"), "glyph": "bag"},
 	{"id": "goals", "name": "Goals", "color": Color("f2c14e"), "glyph": "trophy"},
+	{"id": "bills", "name": "Bills", "color": Color("d9534f"), "glyph": "letter"},
 	{"id": "settings", "name": "Settings", "color": Color("6b6880"), "glyph": "sliders"},
 ]
 
@@ -138,6 +139,8 @@ func _render() -> void:
 			_zoef()
 		"goals":
 			_goals()
+		"bills":
+			_bills()
 		"settings":
 			_settings()
 
@@ -194,6 +197,8 @@ func badge_for(id: String) -> int:
 				if not Dailies.done(jid, _gs):
 					open += 1
 			return open
+		"bills":
+			return int(Debt.state(_gs).stage)  # the case moving on = more red
 	return 0
 
 
@@ -491,6 +496,48 @@ func _last_night(t: Dictionary) -> int:
 	return int(daily[-1]) if not daily.is_empty() else 0
 
 
+# ---------- Bills (S2) ----------
+
+func _bills() -> void:
+	var d := Debt.state(_gs)
+	var nights := Debt.nights_to_rent(_gs)
+	_header("Bills", "rent €%d in %d night%s  ·  stakes: %s" % [Debt.next_rent(_gs), nights, "" if nights == 1 else "s", Debt.mode(_gs).to_upper()])
+	var owed := int(d.owed)
+	var card := _card(Color("3a1420") if owed > 0 else UIKit.PANEL)
+	var col := VBoxContainer.new()
+	card.add_child(col)
+	if owed > 0:
+		col.add_child(UIKit.label("YOU OWE €%d" % owed, 22, UIKit.POP))
+		col.add_child(UIKit.wrap_label(Debt.status(_gs), 13, UIKit.TEXT, 320))
+		var pay := UIKit.button("PAY NOW  (€%d)" % mini(_gs.money, owed), UIKit.POP, 15)
+		pay.disabled = _gs.money <= 0
+		pay.pressed.connect(func():
+			Debt.pay_now(_gs)
+			_render())
+		col.add_child(pay)
+	else:
+		col.add_child(UIKit.label("All paid up.", 16, UIKit.CYAN))
+		col.add_child(UIKit.wrap_label("Fall behind on rent (or fines) and it adds up: a reminder, then the bailiff at 23:00, then eviction.", 12, UIKit.DIM, 320))
+	_screen.add_child(card)
+	var pawn := Debt.pawn_list(_gs)
+	if not pawn.is_empty():
+		_screen.add_child(UIKit.label("AT GOUD & PAND (MARKTPLEIN)", 13, UIKit.DIM))
+		for it in pawn:
+			_screen.add_child(UIKit.label("%s  ·  buy back €%d  ·  until night %d" % [it.name, int(it.buyback), int(it.until)], 13, UIKit.GOLD))
+	var letters: Array = d.letters
+	if not letters.is_empty():
+		_screen.add_child(UIKit.label("LETTERS", 13, UIKit.DIM))
+	for i in range(letters.size() - 1, maxi(letters.size() - 7, 0) - 1, -1):
+		var l: Dictionary = letters[i]
+		var lc := _card()
+		var lv := VBoxContainer.new()
+		lc.add_child(lv)
+		lv.add_child(UIKit.label("%s  ·  night %d" % [str(l.title).to_upper(), int(l.day)], 13, UIKit.GOLD))
+		lv.add_child(UIKit.label(str(l.from), 11, UIKit.DIM))
+		lv.add_child(UIKit.wrap_label(str(l.text), 12, UIKit.TEXT, 320))
+		_screen.add_child(lc)
+
+
 # ---------- Charts ----------
 
 func _charts() -> void:
@@ -678,7 +725,7 @@ func _goals() -> void:
 	_screen.add_child(bar)
 	var next_rent := 7 - ((_gs.day - 1) % 7)
 	_screen.add_child(UIKit.label("Release streak: %d night%s  ·  algorithm %s  ·  rent €%d in %d night%s" % [
-		_gs.streak, "" if _gs.streak == 1 else "s", GameState.momentum_label(_gs.momentum), GameState.RENT, next_rent, "" if next_rent == 1 else "s"], 12, UIKit.CYAN))
+		_gs.streak, "" if _gs.streak == 1 else "s", GameState.momentum_label(_gs.momentum), Debt.next_rent(_gs), next_rent, "" if next_rent == 1 else "s"], 12, UIKit.CYAN))
 	_tonight()
 	_screen.add_child(UIKit.label("GOALS", 14, UIKit.DIM))
 	for g in Goals.active(_gs):
@@ -825,6 +872,9 @@ class AppIcon extends Control:
 				draw_rect(Rect2(c + Vector2(-11, 14), Vector2(22, 5)), w)
 				draw_arc(c + Vector2(-13, -10), 6, PI * 0.5, PI * 1.5, 10, w, 3.0)
 				draw_arc(c + Vector2(13, -10), 6, -PI * 0.5, PI * 0.5, 10, w, 3.0)
+			"letter":
+				draw_rect(Rect2(c + Vector2(-19, -13), Vector2(38, 26)), w)
+				draw_polyline(PackedVector2Array([c + Vector2(-19, -13), c + Vector2(0, 3), c + Vector2(19, -13)]), color, 3.0)
 			"bars":
 				for i in 3:
 					var hgt := 12.0 + i * 10.0

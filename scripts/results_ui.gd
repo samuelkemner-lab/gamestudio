@@ -3,6 +3,7 @@ extends Control
 ## End-of-session card: stars, score, feedback, rewards.
 
 signal closed
+signal restart  # evicted on Pro: start a new life
 
 var _panel: PanelContainer
 
@@ -53,6 +54,18 @@ func show_night(n: Dictionary) -> void:
 			col.add_child(UIKit.label("   You went quiet. Release something good tonight or the algorithm forgets you.", 13, UIKit.DIM))
 	if int(n.get("rent", 0)) > 0:
 		col.add_child(UIKit.label("Rent  −€%d" % int(n.rent), 18, UIKit.POP))
+	var dn: Dictionary = n.get("debt", {})
+	if int(dn.get("paid", 0)) > 0:
+		col.add_child(UIKit.label("Arrears paid off  −€%d" % int(dn.paid), 16, UIKit.POP))
+	for l in dn.get("lines", []):
+		col.add_child(UIKit.label(str(l), 15, UIKit.POP))
+	if not (dn.get("taken", []) as Array).is_empty():
+		col.add_child(UIKit.wrap_label("The bailiff took: %s" % ", ".join((dn.taken as Array).map(func(it): return str(it.name))), 15, UIKit.POP, 540))
+	if int(dn.get("owed", 0)) > 0 and not bool(dn.get("evicted", false)):
+		col.add_child(UIKit.label("You owe €%d  ·  Bills app" % int(dn.owed), 18, UIKit.POP))
+	if bool(dn.get("evicted", false)):
+		_evicted(col, n)
+		return
 	var chart: Dictionary = n.get("chart", {})
 	for e in (chart.get("entries", []) as Array).slice(0, 3):
 		var mv := "NEW ENTRY" if int(e.prev) == 0 else ("up from #%d" % int(e.prev) if int(e.prev) > int(e.pos) else ("down from #%d" % int(e.prev) if int(e.prev) < int(e.pos) else "holding"))
@@ -63,6 +76,26 @@ func show_night(n: Dictionary) -> void:
 	btn.pressed.connect(func():
 		visible = false
 		closed.emit())
+	col.add_child(btn)
+	visible = true
+	_panel.reset_size()
+	_panel.position = (get_viewport_rect().size - _panel.size) / 2.0
+
+
+## Pro mode, three weeks behind: the locks are changed. Your career in numbers, then a new start.
+func _evicted(col: VBoxContainer, n: Dictionary) -> void:
+	var gs: GameState = n.get("gs", null)
+	col.add_child(UIKit.label("EVICTED", 48, UIKit.POP))
+	col.add_child(UIKit.wrap_label("De Vries changed the locks. Your stuff is on the landing. Kade 17 isn't yours anymore.", 16, UIKit.TEXT, 540))
+	if gs:
+		var peak := int(gs.charts.get("peak", 0))
+		col.add_child(UIKit.label("%d nights  ·  %d tracks  ·  %d streams  ·  chart peak %s" % [gs.day - 1, gs.tracks.size(), gs.total_streams,
+			"#%d" % peak if peak > 0 else "--"], 16, UIKit.GOLD))
+	col.add_child(UIKit.label("(Easy mode never evicts you: pause menu → Stakes)", 12, UIKit.DIM))
+	var btn := UIKit.button("START OVER", UIKit.POP, 18)
+	btn.pressed.connect(func():
+		visible = false
+		restart.emit())
 	col.add_child(btn)
 	visible = true
 	_panel.reset_size()

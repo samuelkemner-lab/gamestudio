@@ -232,7 +232,7 @@ func _holder(bone: String) -> Node3D:
 
 func _add_accessory(kind: String, accent: Color) -> void:
 	# Every rapper holds a mic in the right hand (pedestrians, cops and inspectors don't)
-	if not kind in ["", "cop", "inspector", "politie"]:
+	if not kind in ["", "cop", "inspector", "politie", "bailiff"]:
 		var hand := _holder("Wrist.R")
 		_part(hand, _cyl(0.022, 0.13, 0.016), Vector3(0, 0.09, 0.03), _mat(Color("1a1a20"), 0.4))
 		var ball := SphereMesh.new()
@@ -271,6 +271,17 @@ func _add_accessory(kind: String, accent: Color) -> void:
 			var hand := _holder("Wrist.R")
 			_part(hand, _box(Vector3(0.07, 0.12, 0.025)), Vector3(0, 0.09, 0.04), _mat(Color("202228"), 0.5))
 			_part(hand, _box(Vector3(0.05, 0.04, 0.005)), Vector3(0, 0.11, 0.054), _glow(Color("3dff8a")))
+		"bailiff":
+			# grey suit, reading glasses, a clipboard and a lanyard: he's done this a thousand times
+			var clip := _holder("Wrist.L")
+			_part(clip, _box(Vector3(0.025, 0.2, 0.16)), Vector3(0.0, 0.1, 0.05), _mat(Color("8a6a44"), 0.7))
+			_part(clip, _box(Vector3(0.004, 0.17, 0.13)), Vector3(0.014, 0.1, 0.05), _mat(Color("f1efe8"), 0.9))
+			_part(clip, _box(Vector3(0.01, 0.02, 0.05)), Vector3(0.016, 0.19, 0.05), silver)
+			_part(chest, _box(Vector3(0.05, 0.07, 0.006)), Vector3(0.0, -0.02, 0.15), _mat(Color("f4f1e8"), 0.6))
+			var frame := _mat(Color("1a1a1e"), 0.3)
+			for side in [-1.0, 1.0]:
+				_part(head, _box(Vector3(0.052, 0.006, 0.006)), Vector3(0.039 * side, 0.112, 0.118), frame)
+				_part(head, _box(Vector3(0.046, 0.004, 0.006)), Vector3(0.039 * side, 0.088, 0.117), frame)
 		"politie":
 			# Dutch beat cop: navy peaked cap with a white band, reflective bands on the vest,
 			# radio on the shoulder, duty belt, POLITIE on the back and a flashlight at night

@@ -370,6 +370,19 @@ const COP := {
 }
 
 
+## The bailiff (Debt, S2): comes at 23:00 when you're behind on rent.
+const BAILIFF := {
+	"id": "bailiff",
+	"name": "Deurwaarder Van Dam",
+	"model": "business_male",
+	"accessory": "bailiff",
+	"recolor": {"Suit": Color("2b2e36")},
+	"voice_hz": 98.0,
+	"face": {"style": "m", "base": "neutral"},
+	"interact": "bailiff",
+}
+
+
 const INSPECTOR := {
 	"id": "inspector",
 	"name": "Controleur",

@@ -1525,6 +1525,9 @@ func _run() -> void:
 	# ---------- v0.22 S1: streams 2.0 (score, frequency, the algorithm) ----------
 	_test_streams(main)
 
+	# ---------- v0.22 S2: rent, the bailiff, Goud & Pand, eviction ----------
+	await _test_debt(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -2053,6 +2056,107 @@ func _test_streams(main: Node) -> void:
 	check(bars.size() >= 3, "WAVR for Artists: a chart of the last nights and a sparkline per track (%d)" % bars.size())
 	main.toggle_phone()
 	main._set_ui_mode(false)
+
+
+## v0.22 S2: fall behind on rent and it escalates: a reminder, the bailiff at 23:00 (he takes your gear), Goud & Pand
+## (buy it back for +30%), an eviction notice and eviction (Pro: game over, Easy: everything goes but you stay).
+func _test_debt(main: Node) -> void:
+	var gs: GameState = main.game
+	gs.reset()
+	if main.in_city:
+		main.travel(false)
+	check(Debt.mode(gs) == "pro" and Debt.next_rent(gs) == 100 and Debt.rent_for(35) == 150 and Debt.rent_for(200) == 275, "rent €100, the landlord raises it with your REP")
+	gs.upgrades = ["mic_pro", "monitors", "kit_dusty"]
+	gs.furniture = ["sofa"]
+	gs.placed = {"seat": "sofa"}
+	main.room.apply_furniture(gs.placed)
+	gs.money = 30
+	gs.day = 7
+	gs.reputation = 35
+	var n1 := gs.sleep()
+	check(int(n1.rent) == 100 and gs.money == 0 and Debt.owed(gs) == 70 + Debt.FEE and int(gs.debt.stage) == Debt.Stage.REMINDER,
+		"rent night with €30: €70 short + €15 costs = €%d behind, a reminder" % Debt.owed(gs))
+	check(Debt.next_rent(gs) == 150 and str(gs.inbox.map(func(m): return str(m.text))).contains("From next week the rent is €150"), "De Vries raises the rent a week ahead")
+	check(Debt.status(gs).contains("behind"), "the HUD says you're behind")
+	gs.sleep()
+	var n3 := gs.sleep()
+	check(int(gs.debt.stage) == Debt.Stage.ANNOUNCED and int(gs.debt.visit_day) == gs.day + 1 and str(gs.debt.letters[-1].text).contains("Studio sofa"),
+		"two nights later: the bailiff announces himself for tomorrow 23:00 (and what he'll take)")
+	check(not Debt.visit_due(gs), "...not tonight yet")
+	# the real loop: the clock strikes 23:00 on the night he comes
+	gs.day = int(gs.debt.visit_day)
+	gs.minutes = 22 * 60 + 59
+	main._clock_acc = 0.0
+	main._tick_clock(1.0)
+	var bailiff = main.room.get_node_or_null("Bailiff")
+	check(not "sofa" in gs.furniture and not gs.placed.has("seat") and Debt.owed(gs) == 0 and int(gs.debt.stage) == Debt.Stage.SEIZED and bailiff != null,
+		"23:00: Van Dam walks in and takes the sofa (half its price pays the debt)")
+	check(Debt.pawn_list(gs).size() == 1 and int(Debt.pawn_list(gs)[0].buyback) == 338, "the sofa waits at Goud & Pand: buy back for €338")
+	if bailiff:
+		bailiff.queue_free()
+	var n4 := gs.sleep()
+	check(int(gs.debt.stage) == Debt.Stage.CLEAR and str(n4.debt.lines).contains("paid off"), "next morning the case is closed")
+	# Goud & Pand: buy back, pawn your own gear
+	check(main.districts.markt.features.has("pawn"), "Goud & Pand is on the Marktplein")
+	gs.money = 400
+	main._district_shop("pawn")
+	check(main.talk_ui.visible and main._talk_mode == "pawn", "Goud & Pand opens")
+	main._on_talk_chosen("buy:0")
+	check("sofa" in gs.furniture and gs.placed.get("seat", "") == "sofa" and gs.money == 62, "bought the sofa back (€338)")
+	main._on_talk_chosen("pawn:upgrade:mic_pro")
+	check(not gs.has("mic_pro") and gs.money == 62 + 56 and Debt.pawn_list(gs).size() == 1, "pawn the condenser mic for €56 (buy back €182)")
+	main.talk_ui.visible = false
+	main._set_ui_mode(false)
+	gs.money = 2000  # rent keeps getting paid meanwhile
+	for i in Debt.PAWN_NIGHTS + 1:
+		gs.sleep()
+	check(Debt.pawn_list(gs).is_empty() and not gs.has("mic_pro"), "after 7 nights Goud & Pand sells it")
+	# the Bills app and PAY NOW
+	gs.debt.owed = 40
+	gs.debt.since = gs.day
+	gs.debt.stage = Debt.Stage.REMINDER
+	gs.money = 25
+	main.toggle_phone()
+	main.phone.open_app("bills")
+	var labels: Array = main.phone.find_children("*", "Label", true, false).map(func(l): return str(l.text))
+	check(labels.has("YOU OWE €40"), "Bills app: what you owe and what comes next")
+	var pay: Array = main.phone.find_children("*", "Button", true, false).filter(func(b): return str(b.text).begins_with("PAY NOW"))
+	if not pay.is_empty():
+		pay[0].pressed.emit()
+	check(gs.money == 0 and Debt.owed(gs) == 15, "PAY NOW: everything you have goes to the debt")
+	main.toggle_phone()
+	main._set_ui_mode(false)
+	# Pro: nothing to take, still behind three weeks later = evicted, game over
+	gs.reset()
+	gs.day = 7
+	var last := {}
+	for i in 14:
+		last = gs.sleep()
+		if bool(last.debt.get("evicted", false)):
+			break
+	check(bool(last.debt.get("evicted", false)) and gs.day == 18, "Pro: nothing to seize, nothing paid: evicted on night %d" % gs.day)
+	main.results.show_night(last)
+	var over: Array = main.results.find_children("*", "Button", true, false).filter(func(b): return str(b.text) == "START OVER")
+	check(not over.is_empty(), "the eviction screen: START OVER")
+	if not over.is_empty():
+		over[0].pressed.emit()
+	check(gs.day == 1 and gs.debt.is_empty(), "start over: a new life at night 1")
+	main.results.visible = false
+	main._set_ui_mode(false)
+	# Easy: they take everything, but you stay
+	gs.reset()
+	gs.stats.mode = "easy"
+	gs.upgrades = ["neon"]
+	gs.reputation = 10
+	gs.day = 7
+	for i in 14:
+		last = gs.sleep()
+		if int(gs.debt.get("stage", 0)) == Debt.Stage.NOTICE and gs.day >= int(gs.debt.evict_day) - 1:
+			gs.upgrades.append("foam")  # bought something in the meantime
+	check(not bool(last.debt.get("evicted", false)) and not gs.has("foam") and not gs.has("neon") and gs.reputation <= 5 and Debt.owed(gs) == 0,
+		"Easy: never evicted; the bailiff empties the room, −5 REP, clean slate")
+	gs.stats.mode = "pro"
+	gs.reset()
 
 
 func _live_chips(ui: LooprUI) -> Array:

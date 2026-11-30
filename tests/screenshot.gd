@@ -438,11 +438,9 @@ func _run() -> void:
 			main.travel(true)
 			main.enter_metro("zuidkade")
 			await settle.call(50)
-			tr.next_in = 0.0
-			for k in 600:
-				tr._cycle(0.05)
-				if tr.state == "dwell" and tr.door_f > 0.95:
-					break
+			main.game.minutes = 22 * 60 + 38  # the 22:37 is in, doors open
+			main.game.frac = 0.0
+			tr.sync(main.game.now())
 			tr.t = 0.0
 			if "t_platform" in tviews:
 				pl.global_position = tr.to_global(Vector3(-6.0, 0.05, 7.2))
@@ -504,14 +502,26 @@ func _run() -> void:
 			tr.skip_ride()
 			main.exit_metro()
 			await settle.call(50)
+		if "t_busstop" in tviews:
+			main.travel(true)
+			main.game.minutes = 25 * 60 + 30 + 16 + 1  # the 01:46 night bus at Zuidkade
+			main.game.frac = 0.0
+			main.city.sync_services(main.game.now())
+			main.city.update_hours(main.game.minutes)
+			main.city.set_process(false)
+			pl.global_position = main.city.to_global(Vector3(CityBuilder.BUS_STOP_X - 12.0, 0.05, -8.2))
+			pl.look_at(main.city.to_global(Vector3(CityBuilder.BUS_STOP_X - 2.0, 1.4, -4.5)), Vector3.UP)
+			pl.rotation.x = 0.0
+			pl.camera.rotation.x = deg_to_rad(-2.0)
+			await settle.call(40)
+			await _save(out + "/shot_t_busstop.png")
+			main.city.set_process(true)
 		if "t_tramstop" in tviews or "t_tram_inside" in tviews:
 			main.travel(true)
 			var e: Dictionary = main.city.tram4
-			(e.node as Node3D).position.x = main.city.tram_stop_x
-			e.served = false
-			e.dwell = 14.0
-			e.door_f = 1.0
-			RoomBuilder.set_doors(e.doors, 1.0, -1.0)
+			main.game.minutes = 22 * 60 + 56  # the 22:55 tram 4 at Zuidkade
+			main.game.frac = 0.0
+			main.city.sync_services(main.game.now())
 			main.city.set_process(false)
 			if "t_tramstop" in tviews:
 				pl.global_position = main.city.to_global(Vector3(-16.0, 0.05, 8.3))

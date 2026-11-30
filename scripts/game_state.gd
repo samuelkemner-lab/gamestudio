@@ -22,6 +22,7 @@ var noise := 0.0  # 0..100, neighbours call the cops at 100
 var persist := true
 var day := 1
 var minutes := 22 * 60  # in-game clock, starts 22:00
+var frac := 0.0  # the part of the current minute that has passed (set by main every frame; not saved)
 var upgrades: Array = []
 var booked_today: Array = []
 var total_streams := 0
@@ -350,6 +351,11 @@ func buy(upgrade: String) -> bool:
 	changed.emit()
 	save()
 	return true
+
+
+## The clock with the running minute: what timetables and patrols use (22:00 = 1320.0).
+func now() -> float:
+	return float(minutes) + frac
 
 
 func clock_text_at(m: int) -> String:

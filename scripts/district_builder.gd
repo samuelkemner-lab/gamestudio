@@ -243,6 +243,16 @@ func _shopfront(id: String, title: String, sub: String, x: float, side: int, w: 
 			features[id] = c
 
 
+## Bus 38 / N38 stop on the north kerb, with people waiting there (and at the tram platform, if there is a tram).
+## `bus_to` / `tram_to` = where people who get off walk to (a door, the metro, the station hall).
+func _street_transit(bus_x: float, stop_name: String, bus_to: Vector3, tram_to := Vector3.ZERO) -> void:
+	_bus(bus_x)
+	_bus_stop(bus_x, stop_name)
+	_crowd(bus38, [Vector3(bus_x - 7.5, 0, -6.6), Vector3(bus_x - 0.5, 0, -6.7)], bus_to, 0.0)
+	if not tram4.is_empty():
+		_crowd(tram4, [Vector3(tram_stop_x - 4.5, 0, 4.8), Vector3(tram_stop_x + 4.0, 0, 5.1)], tram_to, PI)
+
+
 # ================= Centraal =================
 
 func _centraal() -> void:
@@ -296,7 +306,11 @@ func _centraal() -> void:
 	for k in 3:
 		var c := _car("taxi", Vector3(14.0 + k * 6.0, 0, -4.7), -90.0)
 		var sz: Vector3 = c.get_meta("size")
-		solid(Vector3(sz.z, sz.y, sz.x), Vector3(14.0 + k * 6.0, sz.y / 2.0, -4.7))
+		var tb := solid(Vector3(sz.z, sz.y, sz.x), Vector3(14.0 + k * 6.0, sz.y / 2.0, -4.7))
+		if k == 0:  # first in the rank: the one that takes you
+			tb.set_meta("interact", "taxi")
+			tb.set_meta("label", "Take a taxi  (fixed prices)")
+			features["taxi"] = tb
 	# kiosk (coffee) and the busking spot
 	var kz := -(LINE + 5.0)
 	part(self, box(Vector3(3.2, 2.6, 2.2)), Vector3(22.0, 1.3, kz), mat(Color("2a3b2f"), 0.6, ""))
@@ -312,8 +326,9 @@ func _centraal() -> void:
 	metro_entrance = _metro_entrance(Vector3(-16.0, 0, -(LINE + 5.0)), 0.0, "Centraal")
 	metro_entrance.set_meta("station", "centraal")
 	tram_stop_x = 8.0
-	tram4 = _tram(tram_stop_x, -100.0, "4  MARKTPLEIN")
+	tram4 = _tram(tram_stop_x)
 	_tram_shelter(tram_stop_x, 1, "Centraal")
+	_street_transit(-30.0, "Centraal", Vector3(0, 0, -(LINE + 13.2)), Vector3(4.0, 0, -(LINE + 13.2)))  # → the station hall
 	solid(Vector3(1, 10, 16), Vector3(D_MIN - 0.5, 5, -(LINE + 7.0)))
 	solid(Vector3(1, 10, 16), Vector3(D_MAX + 0.5, 5, -(LINE + 7.0)))
 
@@ -367,8 +382,9 @@ func _markt() -> void:
 	metro_entrance = _metro_entrance(Vector3(50.0, 0, -8.2), 0.0, "Marktplein")
 	metro_entrance.set_meta("station", "markt")
 	tram_stop_x = 4.0
-	tram4 = _tram(tram_stop_x, -100.0, "4  ZUIDKADE")
+	tram4 = _tram(tram_stop_x)
 	_tram_shelter(tram_stop_x, 1, "Marktplein")
+	_street_transit(36.0, "Marktplein", Vector3(50.0, 0, -7.2), Vector3(-10.0, 0, LINE - 0.6))  # → metro / döner
 
 
 ## A spinning barber pole next to the door: glowing stripes that turn around a white cylinder.
@@ -491,3 +507,4 @@ func _haven() -> void:
 	metro_entrance = _metro_entrance(Vector3(48.0, 0, -8.2), 0.0, "Havenkwartier")
 	metro_entrance.set_meta("station", "haven")
 	tram4 = {}
+	_street_transit(10.0, "Havenkwartier", Vector3(48.0, 0, -7.2))  # → the metro

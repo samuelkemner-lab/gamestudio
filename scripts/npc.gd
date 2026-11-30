@@ -364,8 +364,9 @@ func _process(delta: float) -> void:
 			_model.rotation.y = 0.0
 			play("idle")
 	if not _path.is_empty():
+		# path points are in the parent's space (a street builder far from the origin, the room, a tram)
 		var target := _path[0]
-		var to := target - global_position
+		var to := target - position
 		to.y = 0.0
 		if to.length() < 0.05:
 			_path.pop_front()
@@ -376,7 +377,7 @@ func _process(delta: float) -> void:
 			play(walk_anim)
 		else:
 			var step := to.normalized() * speed * delta
-			global_position += step if step.length() < to.length() else to
+			position += step if step.length() < to.length() else to
 			rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 10.0 * delta)
 	if _dance > 0.0:
 		pass

@@ -40,8 +40,8 @@ var in_city := false
 var area := "room"  # room | zuidkade | centraal | markt | haven | metro
 var districts := {}  # id -> DistrictBuilder
 var transit: Transit
-var _talk_mode := ""  # "" (people) | metro | tram | food | club
-var _tram_entry := {}
+var _talk_mode := ""  # "" (people) | metro | tram | bus | checkin | gate | taxi | inspect | food | club | ...
+var _tram_entry := {}  # the tram / bus whose door you are standing at
 var _tram_builder: CityBuilder
 var _pending_ride := {}
 var umbrella_open := false
@@ -399,6 +399,7 @@ func _tick_clock(delta: float) -> void:
 		_vitals_tick()
 		_phone_tick()
 		_update_jobs()
+	game.frac = _clock_acc
 	var line := "DAY %d   ·   %s   ·   %s" % [game.day, game.clock_text(), area_title()]
 	if player and player.riding:
 		line += "\nE-STEP  %d km/h  ·  battery %d%%" % [int(round(player.riding.speed * 3.6)), int(ceil(float(game.estep.battery)))]
@@ -566,15 +567,21 @@ func _on_interacted(target: Object) -> void:
 			else:
 				go_outside()
 		"metro_in":
-			enter_metro(str(target.get_meta("station", "zuidkade")))
+			_metro_gate(str(target.get_meta("station", "zuidkade")))
 		"metro_out":
 			exit_metro()
-		"metro_board":
+		"metro_door":
 			_ride_menu("metro")
-		"tram_board":
-			_tram_entry = target.get_meta("tram")
-			_tram_builder = target.get_meta("builder")
-			_ride_menu("tram")
+		"vehicle_door", "vehicle_hull":
+			_vehicle_door(target)
+		"bus_driver":
+			var here := builder_for(area)
+			if here and not here.bus38.is_empty() and here.bus38.state == "dwell":
+				_tram_entry = here.bus38
+				_tram_builder = here
+				_ride_menu("bus")
+		"taxi":
+			_taxi_menu()
 		"kiosk", "busk", "station_hall", "market_hall":
 			_district_spot(str(target.get_meta("interact")))
 		"shop":
@@ -797,6 +804,7 @@ func _activate_area(id: String) -> void:
 		if b:
 			if b != city:
 				b.apply_weather(game.weather)
+			b.sync_services(game.now())
 			b.update_hours(game.minutes)
 	city.set_audio_active(id == "zuidkade")
 	for k in districts:
@@ -1514,21 +1522,57 @@ func fade_through(f: Callable) -> void:
 	tw2.tween_property(_fade, "color:a", 0.0, 0.45)
 
 
+## The gates at the top of the stairs: check in (€2) or jump them. After the last train: closed.
+func _metro_gate(st: String) -> void:
+	var now := game.now()
+	if Timetable.closed("metro", st, now):
+		show_toast("Metro closed. The last train left at %s. Night bus N38 stops on the street." % Timetable.clock(Timetable.last_arrival("metro", st)))
+		return
+	var nxt := Timetable.next_arrival("metro", st, now - 0.5)
+	_talk_npc = null
+	_talk_mode = "gate"
+	_pending_ride = {"station": st}
+	talk_ui.open("Metro %s" % Transit.station_name(st), "Next train %s (in %d min)  ·  last %s  ·  you have €%d" % [
+		Timetable.clock(nxt), maxi(int(ceil(nxt - now)), 0), Timetable.clock(Timetable.last_arrival("metro", st)), game.money], [
+		["Check in at the gate  (€%d)" % Transit.FARE, "gate_in", game.money >= Transit.FARE],
+		["Jump the gate  (free, €%d fine if they catch you)" % Transit.FINE, "gate_jump"]])
+	_set_ui_mode(true)
+
+
+func _gate_choice(id: String) -> void:
+	var st: String = _pending_ride.get("station", "zuidkade")
+	if id == "gate_in":
+		if not game.spend(Transit.FARE):
+			return
+		_play_sfx(AmbienceSynth.beep())
+		game.night.metro_card = {"in": st, "paid": true, "rode": false}
+	else:
+		game.night.metro_card = {"in": st, "paid": false, "rode": false}
+		game.stats.dodges = int(game.stats.get("dodges", 0)) + 1
+	enter_metro(st)
+
+
 func enter_metro(st: String) -> void:
 	if player.riding:
 		player.dismount()
 	fade_through(func():
-		_activate_area("metro")
 		transit.dress(st)
+		_activate_area("metro")
 		player.global_position = transit.to_global(Vector3(24.0, 0.05, 6.6))
 		player.rotation.y = 0.0
 		player.camera.rotation.x = 0.0
 		player.velocity = Vector3.ZERO
-		show_toast("Metro %s. Board at the open doors (€%d check-in), or take the escalator back up." % [Transit.station_name(st), Transit.FARE]))
+		var card: Dictionary = game.night.get("metro_card", {})
+		show_toast("Metro %s. %s Board at an open door when the train is in." % [Transit.station_name(st), "*beep* Checked in." if card.get("paid", false) else "Over the gate."]))
 
 
 func exit_metro() -> void:
 	var st := transit.station
+	var card: Dictionary = game.night.get("metro_card", {})
+	game.night.erase("metro_card")
+	var refund: bool = bool(card.get("paid", false)) and not bool(card.get("rode", true)) and str(card.get("in", "")) == st
+	if refund:
+		game.add(Transit.FARE, 0, 0)
 	fade_through(func():
 		_activate_area(st)
 		var b := builder_for(st)
@@ -1539,15 +1583,11 @@ func exit_metro() -> void:
 		if st == "zuidkade" and estep and game.estep.home:
 			game.estep.home = false
 			_park_step_at_home()
-		show_toast(_arrival_hint(st)))
+		show_toast(("*beep* Checked out at the same station: €%d back. " % Transit.FARE if refund else "") + _arrival_hint(st)))
 
 
-## Called by Transit under the fade when the train reaches the next station.
-func metro_arrive(_dest: String) -> void:
-	pass
-
-
-func go_tram_area(dest: String) -> CityBuilder:
+## Switch to the district a tram / bus ride ends in (Transit calls this under the fade).
+func go_street_area(dest: String) -> CityBuilder:
 	_activate_area(dest)
 	if dest == "zuidkade" and estep and game.estep.home:
 		game.estep.home = false
@@ -1573,26 +1613,59 @@ func _on_ride_finished(dest: String) -> void:
 		show_toast(_arrival_hint(dest))
 
 
+## E at an open tram / bus door (or on the closed vehicle).
+func _vehicle_door(target: Object) -> void:
+	var e: Dictionary = target.get_meta("entry")
+	if e.state != "dwell" or float(e.door_f) < 0.5:
+		show_toast("%s: the doors are closed. Wait at the stop until it stops and opens up." % e.name)
+		return
+	if target.get_meta("interact") == "vehicle_hull":
+		show_toast("Use an open door.")
+		return
+	if str(target.get_meta("role", "both")) == "exit":
+		show_toast("Exit only. On the bus you get in at the front, past the driver.")
+		return
+	_tram_entry = e
+	_tram_builder = target.get_meta("builder")
+	_ride_menu(str(e.kind))
+
+
+## Where do you want to go? (the stops ahead on this line)
 func _ride_menu(kind: String) -> void:
+	var line := "metro" if kind == "metro" else str(_tram_entry.line)
 	var here: String = transit.station if kind == "metro" else _tram_builder.station_id
+	var now := game.now()
 	var opts: Array = []
-	for id in Transit.LINE_ORDER:
-		if id == here or (kind == "tram" and not Transit.STATIONS[id].tram):
-			continue
-		var stops := transit.stops_between(here, id)
-		opts.append(["%s  (%d stop%s)" % [Transit.station_name(id), stops, "" if stops == 1 else "s"], kind + ":" + id, game.money >= Transit.FARE])
+	for id in Timetable.stops_ahead(line, here):
+		var stops := Timetable.stops_between(line, here, id)
+		opts.append(["%s  (%d stop%s)" % [Transit.station_name(id), stops, "" if stops == 1 else "s"], kind + ":" + id])
 	_talk_npc = null
 	_talk_mode = kind
-	talk_ui.open("Metro → " + transit.terminus() if kind == "metro" else "Tram 4", "Check in: €%d  ·  you have €%d" % [Transit.FARE, game.money], opts)
+	var title := "Metro → " + transit.terminus()
+	var sub := ""
+	if kind == "metro":
+		sub = "Checked in at the gate" if game.night.get("metro_card", {}).get("paid", false) else "No check-in: you came in over the gate"
+	else:
+		var fare := Timetable.fare(line, now)
+		title = "%s → %s" % ["Tram 4" if kind == "tram" else "Bus " + Timetable.label(line, now), Timetable.heading(line, here)]
+		sub = "Fare €%d%s  ·  you have €%d" % [fare, " (night bus)" if fare > Transit.FARE else "", game.money]
+	talk_ui.open(title, sub, opts)
 	_set_ui_mode(true)
 
 
 func _on_menu_choice(mode: String, id: String) -> void:
 	match mode:
-		"metro", "tram":
+		"metro":
+			var card: Dictionary = game.night.get("metro_card", {})
+			_board("metro", id.get_slice(":", 1), bool(card.get("paid", false)))
+		"tram", "bus":
 			_checkin_menu(mode, id.get_slice(":", 1))
 		"checkin":
 			_board(_pending_ride.kind, _pending_ride.dest, id == "checkin")
+		"gate":
+			_gate_choice(id)
+		"taxi":
+			_take_taxi(id)
 		"inspect":
 			_resolve_inspection(id)
 		"food":
@@ -1625,9 +1698,16 @@ func _checkin_menu(kind: String, dest: String) -> void:
 	_pending_ride = {"kind": kind, "dest": dest}
 	_talk_npc = null
 	_talk_mode = "checkin"
-	talk_ui.open("Card reader", "%s → %s  ·  you have €%d" % ["Metro" if kind == "metro" else "Tram 4", Transit.station_name(dest), game.money], [
-		["Check in  (€%d)" % Transit.FARE, "checkin", game.money >= Transit.FARE],
-		["Don't check in  (free, €%d fine if they catch you)" % Transit.FINE, "dodge"]])
+	var line := str(_tram_entry.line)
+	var fare := Timetable.fare(line, game.now())
+	if kind == "bus":
+		talk_ui.open("Bus driver", "%s → %s  ·  €%d%s  ·  you have €%d" % [Timetable.label(line, game.now()), Transit.station_name(dest), fare, " night fare" if fare > Transit.FARE else "", game.money], [
+			["Check in with the driver  (€%d)" % fare, "checkin", game.money >= fare],
+			["Walk past the driver", "dodge"]])
+	else:
+		talk_ui.open("Card reader", "Tram 4 → %s  ·  you have €%d" % [Transit.station_name(dest), game.money], [
+			["Check in  (€%d)" % fare, "checkin", game.money >= fare],
+			["Don't check in  (free, €%d fine if they catch you)" % Transit.FINE, "dodge"]])
 	_set_ui_mode(true)
 
 
@@ -1635,25 +1715,73 @@ func _board(kind: String, dest: String, checked_in := true) -> void:
 	if kind == "metro" and not (transit.state == "dwell" and transit.door_f > 0.5):
 		show_toast("Too late, the doors are closing. Wait for the next one.")
 		return
-	if kind == "tram" and float(_tram_entry.get("dwell", 0.0)) < 1.0:
-		show_toast("Too late, the tram is leaving.")
+	if kind != "metro" and (str(_tram_entry.get("state", "")) != "dwell" or float(_tram_entry.get("dwell", 0.0)) < 1.0):
+		show_toast("Too late, it's leaving. Wait for the next one.")
 		return
-	if checked_in:
-		if not game.spend(Transit.FARE):
-			show_toast("Not enough money for a ticket (€%d)." % Transit.FARE)
+	if kind == "bus" and not checked_in:
+		var drv: NPC = _tram_entry.get("driver")
+		if drv:
+			drv.say("Inchecken, of eruit. I'm not driving till you do.", 3.0)
+		show_toast("The driver won't leave with you on board without a check-in. You step back off.")
+		return
+	if kind != "metro" and checked_in:
+		var fare := Timetable.fare(str(_tram_entry.line), game.now())
+		if not game.spend(fare):
+			show_toast("Not enough money for a ticket (€%d)." % fare)
 			return
 		_play_sfx(AmbienceSynth.beep())
-	else:
+	elif not checked_in and kind != "metro":
 		game.stats.dodges = int(game.stats.get("dodges", 0)) + 1
 	game.track("ride")
 	if kind == "metro":
+		if game.night.has("metro_card"):
+			game.night.metro_card.rode = true
 		transit.board_metro(dest, checked_in)
 	else:
-		transit.board_tram(_tram_entry, _tram_builder, dest, checked_in)
-	if checked_in:
-		show_toast("*beep* Checked in (€%d). Next stop: %s." % [Transit.FARE, Transit.station_name(dest)])
+		transit.board_street(_tram_entry, _tram_builder, dest, checked_in)
+	if checked_in or kind == "metro":
+		show_toast(("*beep* " if kind != "metro" else "") + "Next stop: %s." % Transit.station_name(dest))
 	else:
 		show_toast("You walk right past the card reader. Next stop: %s. Fingers crossed..." % Transit.station_name(dest))
+
+
+# ---------- Taxi (the only car you can get into) ----------
+
+const TAXI_BASE := 12
+const TAXI_PER_STOP := 4
+
+
+func taxi_fare(dest: String) -> int:
+	var stops := Timetable.stops_between("metro", area, dest)
+	var night := 4 if game.now() >= 25 * 60 else 0
+	return TAXI_BASE + TAXI_PER_STOP * stops + night
+
+
+func _taxi_menu() -> void:
+	var opts: Array = []
+	for id in Transit.LINE_ORDER:
+		if id != area:
+			opts.append(["%s  (€%d)" % [Transit.station_name(id), taxi_fare(id)], id, game.money >= taxi_fare(id)])
+	_talk_npc = null
+	_talk_mode = "taxi"
+	talk_ui.open("Taxi", "Fixed prices from the rank%s  ·  you have €%d" % [", +€4 after 01:00" if game.now() >= 25 * 60 else "", game.money], opts)
+	_set_ui_mode(true)
+
+
+func _take_taxi(dest: String) -> void:
+	if not game.spend(taxi_fare(dest)):
+		return
+	_play_sfx(AmbienceSynth.cash())
+	if player.riding:
+		player.dismount()
+	game.minutes += 10
+	fade_through(func():
+		var b := go_street_area(dest)
+		player.global_position = b.spawn_point() if dest == "zuidkade" else b.metro_exit_point()
+		player.rotation.y = PI if dest == "zuidkade" else b.metro_exit_yaw()
+		player.camera.rotation.x = 0.0
+		player.velocity = Vector3.ZERO
+		show_toast("The taxi drops you off. " + _arrival_hint(dest)))
 
 
 # ---------- Ticket inspection ----------

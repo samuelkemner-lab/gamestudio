@@ -664,7 +664,7 @@ func _run() -> void:
 	main.results.visible = false
 	main._set_ui_mode(false)
 
-	# ---------- v0.12: metro, tram, districts ----------
+	# ---------- v0.12 + v0.21: metro, tram 4, bus 38 / N38 on the timetable ----------
 	gs.reset()
 	gs.money = 200
 	sess.state = Session.State.IDLE
@@ -672,108 +672,169 @@ func _run() -> void:
 	for id in main.districts:
 		var d: DistrictBuilder = main.districts[id]
 		check(d.metro_entrance != null and d.metro_entrance.get_meta("station") == id, "%s has a metro entrance" % id)
-	check(not main.districts.haven.tram4.is_empty() == false and not main.districts.centraal.tram4.is_empty(), "tram 4 runs in Centraal (not in the harbour)")
+	check(main.districts.haven.tram4.is_empty() and not main.districts.centraal.tram4.is_empty(), "tram 4 runs in Centraal (not in the harbour)")
+	check(not city.bus38.is_empty() and not main.districts.haven.bus38.is_empty(), "bus 38 stops in every district, the harbour too")
+	# the timetable itself
+	check(int(Timetable.slots("metro", "zuidkade")[0]) == 22 * 60 + 7 and Timetable.last_arrival("metro", "zuidkade") == 25 * 60 + 7, "metro Zuidkade: first 22:07, last 01:07")
+	check(Timetable.last_arrival("tram4", "markt") == 24 * 60 + 41, "last tram 4 at Marktplein 00:41")
+	check(Timetable.fare("bus38", 23 * 60) == 2 and Timetable.fare("bus38", 26 * 60) == 6 and Timetable.label("bus38", 26 * 60) == "N38", "night bus N38 costs €6")
+	check(Timetable.closed("metro", "haven", 26 * 60) and not Timetable.closed("bus38", "haven", 27 * 60), "02:00: the metro is closed, the night bus still runs")
+	check(Timetable.stops_ahead("bus38", "haven") == ["centraal", "markt", "zuidkade"] and Timetable.stops_between("bus38", "haven", "zuidkade") == 3, "N38 loops from the harbour to everywhere")
+	check("22:37" in Timetable.board_line("metro", "zuidkade", 22 * 60 + 30) and "7 min" in Timetable.board_line("metro", "zuidkade", 22 * 60 + 30), "board line: %s" % Timetable.board_line("metro", "zuidkade", 22 * 60 + 30))
+	# the street: no parked car on the tram platform, buses pull in to the kerb
+	var tt_blocked_platform := false
+	for c in city.get_children():
+		if c is Node3D and c.has_meta("size") and c.name in ["sedan", "taxi", "suv", "hatchback-sports", "van", "sedan-sports", "suv-luxury", "delivery"]:
+			var cx: float = (c as Node3D).position.x
+			if (c as Node3D).position.z > 3.0 and absf(cx - city.tram_stop_x) < 16.0:
+				tt_blocked_platform = true
+	check(not tt_blocked_platform, "no parking on the tram platform")
+	var tt_tick := func(n: int) -> void:
+		for i in n:
+			main._process(0.05)
+			main.transit._process(0.05)
+			var ab: CityBuilder = main.builder_for(main.area)
+			if ab:
+				ab._process(0.05)
+	# gates: check in (or jump), and back up without a ride = money back
 	main.travel(true)
-	check(main.area == "zuidkade", "outside = Zuidkade")
+	gs.minutes = 22 * 60 + 27  # the 22:07 has just gone into the tunnel, the 22:37 isn't in yet
+	gs.frac = 0.0
+	var tt_m0 := gs.money
 	main._on_interacted(city.metro_entrance)
-	check(main.area == "metro" and main.transit.visible and not city.visible and main.transit.station == "zuidkade", "go down into metro Zuidkade")
+	check(main.talk_ui.visible and main._talk_mode == "gate", "metro: the gates at the top of the stairs")
+	main.talk_ui.choose("gate_in")
 	var tr: Transit = main.transit
-	# fast-forward the train into the station
-	tr.next_in = 0.0
+	check(main.area == "metro" and gs.money == tt_m0 - Transit.FARE and bool(gs.night.metro_card.paid), "checked in at the gate (€%d)" % Transit.FARE)
+	check(tr.state == "away" and not tr.train.visible and "22:37" in (tr._board_label.mesh as TextMesh).text, "no train just because you came down: the board says 22:37 (%s, %s, %s)" % [tr.state, tr.train.visible, (tr._board_label.mesh as TextMesh).text])
+	check((tr.door_bodies[0] as StaticBody3D).collision_layer == 0, "no train, no door to step into")
+	main.exit_metro()
+	check(main.area == "zuidkade" and gs.money == tt_m0, "back up without riding: checked out, €%d back" % Transit.FARE)
+	main._on_interacted(city.metro_entrance)
+	main.talk_ui.choose("gate_in")
+	# wait on the platform with the real clock until the 22:37 train is in
+	var tt_arrived_at := -1.0
 	for k in 400:
-		tr._cycle(0.05)
+		tt_tick.call(1)
 		if tr.state == "dwell" and tr.door_f > 0.8:
+			tt_arrived_at = gs.now()
 			break
-	check(tr.state == "dwell" and tr.train.position.x == 0.0 and tr.board_body.collision_layer == 1, "train arrives, stops at the platform, doors open")
-	var fare0 := gs.money
-	main._ride_menu("metro")
-	check(main.talk_ui.visible and main._talk_mode == "metro", "destination menu at the doors")
-	main.talk_ui.choose("metro:haven")
-	check(main.talk_ui.visible and main._talk_mode == "checkin", "card reader: check in or not")
+	check(tt_arrived_at > 0.0 and absf(tt_arrived_at - (22 * 60 + 37)) < 1.5, "the train comes in on time (%s)" % Timetable.clock(tt_arrived_at))
+	check((tr.door_bodies[0] as StaticBody3D).collision_layer == 1, "doors open: you can step in")
+	var tt_moves: Array = []
+	for m in tr.crowd_entry.crowd:
+		tt_moves.append(str(m.state))
+	check("board" in tt_moves or "alight" in tt_moves, "doors open: people get on / off (%s)" % ", ".join(tt_moves))
+	var tt_fare0 := gs.money
+	main._on_interacted(tr.door_bodies[2])
+	check(main.talk_ui.visible and main._talk_mode == "metro", "destination menu at the door")
 	tr.force_inspection = 0
-	main.talk_ui.choose("checkin")
-	check(tr.is_riding() and pl.pose == "seat" and pl.pose_lock and gs.money == fare0 - Transit.FARE, "boarded: seated, checked in (€%d)" % Transit.FARE)
+	main.talk_ui.choose("metro:haven")
+	check(tr.is_riding() and pl.pose == "seat" and pl.pose_lock and gs.money == tt_fare0, "seated (already paid at the gate)")
 	main._on_interacted(city.metro_entrance)
 	check(main.area == "metro", "can't wander off while riding")
-	# let the doors close and the train pull out, then the fade switches stations
-	for k in 600:
-		tr._process(0.05)
+	for k in 800:
+		tt_tick.call(1)
 		if not tr.is_riding():
 			break
 	check(not tr.is_riding() and tr.station == "haven" and pl.pose == "" and not pl.pose_lock, "ride: depart, tunnel, arrive at Havenkwartier, step out")
 	check(tr.to_local(pl.global_position).z > 2.0, "you step out onto the platform")
+	check(str(tr.crowd_entry.crowd[0].state) != "board", "nobody is left half-way into a door")
 	main._on_interacted(tr.exit_body)
-	check(main.area == "haven" and main.districts.haven.visible and not tr.visible, "escalator up: Havenkwartier street")
+	check(main.area == "haven" and main.districts.haven.visible and not tr.visible and gs.money == tt_fare0, "escalator up: Havenkwartier (no refund after a ride)")
 	check(pl.global_position.distance_to(main.districts.haven.metro_exit_point()) < 0.5, "you come up next to the metro pavilion")
 	# club
 	gs.minutes = 23 * 60 + 30
 	gs.tracks = [{"rapper": "lil_tear", "stars": 5, "score": 95, "day": 1, "streams": 0, "song": false}]
-	var rep_c := gs.reputation
-	var score: int = main._club("openmic")
-	check(score > 0 and gs.reputation > rep_c and int(gs.stats.openmic_day) == gs.day, "open mic at De Kraan (score %d)" % score)
-	# back to Centraal by metro, then tram to Marktplein
+	var tt_rep_c := gs.reputation
+	var tt_score: int = main._club("openmic")
+	check(tt_score > 0 and gs.reputation > tt_rep_c and int(gs.stats.openmic_day) == gs.day, "open mic at De Kraan (score %d)" % tt_score)
+	# back to Centraal on the 23:55 metro
 	main._on_interacted(main.districts.haven.metro_entrance)
-	tr.state = "dwell"
-	tr.t = 0.0
-	tr.door_f = 1.0
-	tr.train.position.x = 0.0
-	tr.train.visible = true
-	main._board("metro", "centraal")
+	main.talk_ui.choose("gate_in")
+	for k in 900:
+		tt_tick.call(1)
+		if tr.state == "dwell" and tr.door_f > 0.8:
+			break
+	check(tr.state == "dwell", "a metro from the harbour (the 23:25 is still in at %s)" % Timetable.clock(gs.now()))
+	main._on_interacted(tr.door_bodies[0])
+	main.talk_ui.choose("metro:centraal")
 	tr.skip_ride()
 	main.exit_metro()
 	check(main.area == "centraal", "metro to Centraal")
 	var cen: DistrictBuilder = main.districts.centraal
-	var m_k := gs.money
+	var tt_m_k := gs.money
 	main._on_interacted(cen.features.kiosk)
-	check(gs.money == m_k - 3 and int(gs.buffs.awake) >= 30, "kiosk coffee keeps you up")
-	var t_b := gs.minutes
-	var tips: int = main.busk()
-	check(tips > 0 and gs.minutes == t_b + 30, "busking on the square: €%d in 30 min" % tips)
-	var e: Dictionary = cen.tram4
-	(e.node as Node3D).position.x = cen.tram_stop_x - 1.0
-	e.served = false
-	e.dwell = 0.0
-	for k in 100:
-		cen._drive(0.05)
-		if float(e.dwell) > 0.0 and float(e.door_f) > 0.8:
+	check(gs.money == tt_m_k - 3 and int(gs.buffs.awake) >= 30, "kiosk coffee keeps you up")
+	var tt_t_b := gs.minutes
+	var tt_tips: int = main.busk()
+	check(tt_tips > 0 and gs.minutes == tt_t_b + 30, "busking on the square: €%d in 30 min" % tt_tips)
+	# tram 4: the last one from Centraal is at 00:33. Wait for it, step in at a door.
+	gs.minutes = 24 * 60 + 15
+	gs.frac = 0.0
+	cen.sync_services(gs.now())
+	var tt_e: Dictionary = cen.tram4
+	check(tt_e.state == "away" and not (tt_e.node as Node3D).visible, "00:15: no tram at the stop yet")
+	var tt_board := ""
+	for b in cen.boards:
+		if b.line == "tram4" and not b.footer:
+			tt_board = ((b.mesh as MeshInstance3D).mesh as TextMesh).text
+	check("00:33" in tt_board and "LAST" in tt_board, "stop display: %s" % tt_board)
+	for k in 600:
+		tt_tick.call(1)
+		if tt_e.state == "approach":
 			break
-	check(float(e.dwell) > 0.0 and is_equal_approx((e.node as Node3D).position.x, cen.tram_stop_x) and (e.board as StaticBody3D).collision_layer == 1, "tram 4 stops, doors open")
-	main._on_interacted(e.board)
+	check(tt_e.state == "approach" and (tt_e.node as Node3D).visible and (tt_e.hull as StaticBody3D).collision_layer == 1, "the tram comes down the street")
+	await physics_frame
+	var tt_space := (main as Node3D).get_world_3d().direct_space_state
+	var tt_tn: Node3D = tt_e.node
+	var tt_q := PhysicsRayQueryParameters3D.create(tt_tn.global_position + Vector3(0, 1.5, 4.0), tt_tn.global_position + Vector3(0, 1.5, 0))
+	var tt_hit := tt_space.intersect_ray(tt_q)
+	check(tt_hit.get("collider") == tt_e.hull, "you can't walk through a tram")
+	main._on_interacted(tt_e.hull)
+	check(not main.talk_ui.visible, "no getting in while it's moving")
+	for k in 600:
+		tt_tick.call(1)
+		if tt_e.state == "dwell" and float(tt_e.door_f) > 0.8:
+			break
+	check(tt_e.state == "dwell" and is_equal_approx(tt_tn.position.x, cen.tram_stop_x) and (tt_e.door_bodies[0] as StaticBody3D).collision_layer == 1, "tram 4 stops, doors open (%s)" % Timetable.clock(gs.now()))
+	main._on_interacted(tt_e.door_bodies[1])
 	check(main.talk_ui.visible and main._talk_mode == "tram", "tram destination menu")
 	main.talk_ui.choose("tram:markt")
+	var tt_m_t := gs.money
 	main.talk_ui.choose("checkin")
-	check(tr.is_riding() and tr.ride.kind == "tram" and pl.pose_lock, "seated in the tram")
-	for k in 800:
-		cen._drive(0.05)
-		if main.area == "markt":
-			main.districts.markt._drive(0.05)
-		tr._ride_update(0.05)
+	check(tr.is_riding() and tr.ride.kind == "tram" and pl.pose_lock and gs.money == tt_m_t - 2, "checked in, seated in the tram")
+	for k in 900:
+		tt_tick.call(1)
 		if not tr.is_riding():
 			break
 	check(main.area == "markt" and not tr.is_riding() and pl.pose == "", "tram ride: Centraal → Marktplein, step out at the stop")
-	# Marktplein: warehouse discount + döner
 	var mk: DistrictBuilder = main.districts.markt
+	check(mk.to_local(pl.global_position).z > 3.0 and mk.to_local(pl.global_position).z < 6.5, "you get off onto the tram platform")
+	# Marktplein: warehouse discount + döner
 	gs.minutes = 23 * 60
 	main._on_interacted(mk.features.huisraad_store)
 	check(main.phone.visible and main.phone.app == "huisraad" and main.phone.store_discount > 0.0, "Huisraad warehouse opens with the store discount")
-	var m_h := gs.money
 	gs.money = 500
-	m_h = gs.money
-	check(gs.buy_furniture("poster", int(round(25 * 0.85))) and gs.money == m_h - 21, "in-store price")
+	var tt_m_h := gs.money
+	check(gs.buy_furniture("poster", int(round(25 * 0.85))) and gs.money == tt_m_h - 21, "in-store price")
 	main.toggle_phone()
 	check(main.phone.store_discount == 0.0, "discount ends when you leave")
 	main._district_shop("doner")
 	main.talk_ui.choose("doner")
 	check(int(gs.buffs.awake) >= 45, "döner keeps you up")
 	# ---------- fare dodging + ticket inspection ----------
-	var ride_metro := func(checked: bool) -> void:
-		main.enter_metro("markt")
+	var tt_ride_metro := func(checked: bool) -> void:
+		gs.minutes = 23 * 60
+		main._metro_gate("markt")
+		main.talk_ui.choose("gate_in" if checked else "gate_jump")
 		tr.state = "dwell"
 		tr.t = 0.0
 		tr.door_f = 1.0
 		tr.train.position.x = 0.0
 		tr.train.visible = true
-		main._board("metro", "centraal", checked)
+		main._ride_menu("metro")
+		main.talk_ui.choose("metro:centraal")
 		for k in 800:
 			tr._process(0.05)
 			if main._talk_mode == "inspect" or not tr.is_riding():
@@ -782,50 +843,102 @@ func _run() -> void:
 	gs.street_cred = 0
 	tr.force_inspection = 1
 	# 1) checked in: inspector scans, you ride on
-	ride_metro.call(true)
+	tt_ride_metro.call(true)
 	for k in 400:
 		tr._process(0.05)
 		if not tr.is_riding():
 			break
 	check(not tr.is_riding() and gs.money == 298 and int(gs.stats.get("fines", 0)) == 0, "checked in: inspection passes, no fine")
 	# 2) no check-in, caught, pay
-	var m_d := gs.money
-	ride_metro.call(false)
+	var tt_m_d := gs.money
+	tt_ride_metro.call(false)
 	check(main.talk_ui.visible and main._talk_mode == "inspect" and tr._inspector != null and tr.ride.hold, "no check-in: inspectors stop you")
 	main.talk_ui.choose("pay")
 	for k in 400:
 		tr._process(0.05)
 		if not tr.is_riding():
 			break
-	check(not tr.is_riding() and gs.money == m_d - Transit.FINE and tr._inspector == null, "paid the €%d fine, stepped out" % Transit.FINE)
+	check(not tr.is_riding() and gs.money == tt_m_d - Transit.FINE and tr._inspector == null, "paid the €%d fine, stepped out" % Transit.FINE)
 	# 3) run for it at the stop
-	var m_r := gs.money
-	var cred_r := gs.street_cred
-	ride_metro.call(false)
+	var tt_m_r := gs.money
+	var tt_cred_r := gs.street_cred
+	tt_ride_metro.call(false)
 	main.talk_ui.choose("run")
 	for k in 400:
 		tr._process(0.05)
 		if not tr.is_riding():
 			break
-	check(not tr.is_riding() and (gs.street_cred == cred_r + 1 or gs.money == m_r - Transit.FINE - 25), "ran for it: escaped (+CRED) or caught (€75)")
+	check(not tr.is_riding() and (gs.street_cred == tt_cred_r + 1 or gs.money == tt_m_r - Transit.FINE - 25), "ran for it: escaped (+CRED) or caught (€75)")
 	# 4) ESC on the inspector = you pay
-	var m_e := gs.money
-	ride_metro.call(false)
+	var tt_m_e := gs.money
+	tt_ride_metro.call(false)
 	main.talk_ui.close()
-	check(gs.money == m_e - Transit.FINE and not tr.ride.get("hold", true), "walking away from the inspector = fine")
+	check(gs.money == tt_m_e - Transit.FINE and not tr.ride.get("hold", true), "walking away from the inspector = fine")
 	tr.skip_ride()
-	tr.force_inspection = -1
 	# 5) no inspection: free ride
 	tr.force_inspection = 0
-	var m_f := gs.money
-	ride_metro.call(false)
+	var tt_m_f := gs.money
+	tt_ride_metro.call(false)
 	for k in 400:
 		tr._process(0.05)
 		if not tr.is_riding():
 			break
-	check(gs.money == m_f and int(gs.stats.dodges) >= 4, "not caught: free ride")
+	check(gs.money == tt_m_f and int(gs.stats.dodges) >= 4, "not caught: free ride")
 	tr.force_inspection = -1
 	main.exit_metro()
+	check(main.area == "centraal", "up at Centraal")
+	# 01:40: the metro is closed. Taxi to the harbour, night bus N38 home.
+	gs.minutes = 25 * 60 + 40
+	gs.frac = 0.0
+	main._on_interacted(cen.metro_entrance)
+	check(main.area == "centraal" and not main.talk_ui.visible, "after the last train the gates are closed")
+	gs.money = 100
+	main._on_interacted(cen.features.taxi)
+	check(main.talk_ui.visible and main._talk_mode == "taxi", "taxi rank at Centraal")
+	var tt_taxi_cost: int = main.taxi_fare("haven")
+	main.talk_ui.choose("haven")
+	check(main.area == "haven" and gs.money == 100 - tt_taxi_cost and tt_taxi_cost == 12 + 4 * 2 + 4, "taxi to the harbour (€%d, night rate)" % tt_taxi_cost)
+	var tt_hv: DistrictBuilder = main.districts.haven
+	var tt_bus: Dictionary = tt_hv.bus38
+	for k in 1400:
+		tt_tick.call(1)
+		if tt_bus.state == "dwell" and float(tt_bus.door_f) > 0.8:
+			break
+	var tt_bn: Node3D = tt_bus.node
+	check(tt_bus.state == "dwell" and absf(tt_bn.position.z - float(tt_bus.kerb)) < 0.3 and absf(gs.now() - (25 * 60 + 30 + 24)) < 1.5, "N38 at 01:54 (it's %s), pulled in to the kerb" % Timetable.clock(gs.now()))
+	check("N38" in (tt_bus.sign.mesh as TextMesh).text, "the sign says N38: %s" % (tt_bus.sign.mesh as TextMesh).text)
+	var tt_front: StaticBody3D = null
+	var tt_middle: StaticBody3D = null
+	for b in tt_bus.door_bodies:
+		if str(b.get_meta("role")) == "board":
+			tt_front = b
+		else:
+			tt_middle = b
+	main._on_interacted(tt_middle)
+	check(not main.talk_ui.visible, "the middle door is exit only")
+	main._on_interacted(tt_front)
+	main.talk_ui.choose("bus:zuidkade")
+	check(main._talk_mode == "checkin" and main.talk_ui.visible, "the driver asks you to check in")
+	main.talk_ui.choose("dodge")
+	check(not tr.is_riding(), "no check-in, no ride: the driver won't go")
+	var tt_m_b := gs.money
+	main._on_interacted(tt_front)
+	main.talk_ui.choose("bus:zuidkade")
+	main.talk_ui.choose("checkin")
+	check(tr.is_riding() and tr.ride.kind == "bus" and gs.money == tt_m_b - 6, "checked in on the night bus (€6)")
+	for k in 900:
+		tt_tick.call(1)
+		if not tr.is_riding():
+			break
+	check(main.area == "zuidkade" and not tr.is_riding() and city.to_local(pl.global_position).z < -6.0, "N38 to Zuidkade: off at the middle door onto the north sidewalk")
+	# pedestrians keep to the street (they used to wander off: their routes were in the wrong space)
+	var tt_ped: NPC = city.pedestrians[0]
+	check(absf(tt_ped.position.z) < 12.0, "pedestrians stay on the sidewalk (z %.1f)" % tt_ped.position.z)
+	# coming back later: the vehicles are where the timetable says
+	city.sync_services(float(Timetable.slots("bus38", "zuidkade")[1]) + 3.0)
+	check(city.bus38.state == "dwell" and float(city.bus38.door_f) == 1.0, "arriving while the bus is at the stop: it's there, doors open")
+	city.sync_services(float(Timetable.slots("bus38", "zuidkade")[1]) + 30.0)
+	check(city.bus38.state == "away" and not (city.bus38.node as Node3D).visible, "…and 30 min later it's gone")
 	# home from anywhere at dawn
 	main.travel(false)
 	check(main.area == "room" and main.room.visible and not mk.visible, "travel home from a district")

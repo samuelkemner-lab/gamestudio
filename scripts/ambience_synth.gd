@@ -348,6 +348,20 @@ static func cash() -> AudioStreamWAV:
 	return _wav(out, false)
 
 
+## Car horn: two detuned, slightly buzzy tones (a short honk).
+static func horn(length := 0.42) -> AudioStreamWAV:
+	var n := int(RATE * length)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var env := minf(t / 0.015, 1.0) * minf((length - t) / 0.04, 1.0)
+		var a := sin(TAU * 415.0 * t)
+		var b := sin(TAU * 523.0 * t)
+		out[i] = clampf((a + b) * 1.6, -1.0, 1.0) * 0.32 * env
+	return _wav(out, false)
+
+
 static func _seam(out: PackedFloat32Array) -> PackedFloat32Array:
 	var f := int(RATE * 0.25)
 	var n := out.size()

@@ -57,6 +57,7 @@ var fish_spots: Array[StaticBody3D] = []
 var metro_entrance: StaticBody3D
 var station_id := "zuidkade"
 var tram_stop_x := -8.0
+const BUS_STOP_X := 18.0  # where bus 38 stops (westbound, north kerb)
 var cat: StreetCat
 var flocks: Array[PigeonFlock] = []
 var _stare := {}
@@ -102,8 +103,12 @@ func build_city() -> void:
 	_parked_cars()
 	_tram_lines()
 	_traffic()
-	tram4 = _tram(-8.0, -120.0, "4  CENTRAAL")
-	_tram_shelter(-8.0, 1, "Zuidkade")
+	tram4 = _tram(tram_stop_x)
+	_tram_shelter(tram_stop_x, 1, "Zuidkade")
+	_crowd(tram4, [Vector3(tram_stop_x - 4.5, 0, 4.8), Vector3(tram_stop_x + 4.0, 0, 5.1)], Vector3(40.0, 0, 7.6), PI)  # → the metro
+	_bus(BUS_STOP_X)
+	_bus_stop(BUS_STOP_X, "Zuidkade")
+	_crowd(bus38, [Vector3(BUS_STOP_X - 7.5, 0, -6.6), Vector3(BUS_STOP_X - 0.5, 0, -6.7)], Vector3(30.0, 0, -9.6), 0.0)  # → the night shop
 	_fishing_spots([-45.0, -10.0, 26.0, 50.0], WATER_Z - 0.9, WATER_Z + 4.0)
 	metro_entrance = _metro_entrance(Vector3(40.0, 0, 8.2), 180.0, "Zuidkade")
 	metro_entrance.set_meta("station", "zuidkade")
@@ -1359,7 +1364,7 @@ func _car(model: String, pos: Vector3, rot_y: float, driving := false) -> Node3D
 func _parked_cars() -> void:
 	var models := ["sedan", "taxi", "suv", "hatchback-sports", "van", "sedan-sports", "suv-luxury", "delivery"]
 	var spots := [[-60.0, -1], [-51.5, -1], [-24.0, -1], [-5.0, -1], [40.0, -1], [52.0, -1],
-		[-30.0, 1], [-18.0, 1], [-2.0, 1], [42.0, 1], [60.0, 1]]
+		[-30.0, 1], [30.0, 1], [52.0, 1], [42.0, 1], [60.0, 1]]  # none at the tram platform (-22..6) or the bus bay (8..28)
 	for i in spots.size():
 		var x: float = spots[i][0]
 		var side: int = spots[i][1]
@@ -1384,19 +1389,36 @@ func _traffic() -> void:
 
 func _drive(delta: float) -> void:
 	var ppos := to_local(player.global_position) if player and is_instance_valid(player) else Vector3(9999, 0, 9999)
+	# vehicles never drive onto the sidewalk, and you can't block the tram you're sitting in
+	var on_road := absf(ppos.z) < ROAD_HW - 0.15 and player != null and str(player.get("pose")) == ""
 	for c in cars:
 		var n: Node3D = c.node
+		var svc: bool = c.has("line")
+		if svc and c.state == "away":
+			_service_wait(c)
+			continue
+		if svc and c.state == "dwell":
+			_service_dwell(c, delta)
+			continue
 		var half: float = c.len / 2.0
+		var cz: float = n.position.z
+		# you're in front of it or next to it on its lane: it stops (and honks after a moment)
 		var ahead: float = (ppos.x - n.position.x) * c.dir
-		var blocked := absf(ppos.z - c.lane) < 2.2 and ahead > 0.0 and ahead < half + 6.0
-		if blocked and c.has("bell") and not (c.bell as AudioStreamPlayer3D).playing:
-			(c.bell as AudioStreamPlayer3D).play()
-		# brake for the car (or tram) in front
+		var by_player := on_road and absf(ppos.z - cz) < float(c.get("hw", 1.0)) + 0.9 and ahead > -half - 0.4 and ahead < half + 6.0
+		var blocked := by_player
+		c.honk_t = float(c.get("honk_t", 0.0)) + delta if by_player else minf(float(c.get("honk_t", 0.0)), 0.0)
+		if float(c.honk_t) > 1.5:
+			c.honk_t = -3.0
+			_honk(c)
+		# brake for the car / tram / bus in front on the same lane
 		for o in cars:
-			if o != c and o.dir == c.dir:
-				var gap: float = (o.node.position.x - n.position.x) * c.dir
-				if gap > 0.0 and gap < half + o.len / 2.0 + 3.0:
-					blocked = true
+			if o == c or o.dir != c.dir or str(o.get("state", "")) == "away":
+				continue
+			if absf((o.node as Node3D).position.z - cz) > 1.6:
+				continue
+			var gap: float = ((o.node as Node3D).position.x - n.position.x) * c.dir
+			if gap > 0.0 and gap < half + o.len / 2.0 + 3.0:
+				blocked = true
 		# red light at the junction: stop before the line
 		if _signal_state != 0:
 			var stop_x: float = CROSS_X - 7.5 if c.dir == 1 else CROSS_X + 7.5
@@ -1404,14 +1426,14 @@ func _drive(delta: float) -> void:
 			if to_line > -0.5 and to_line < 14.0:
 				blocked = true
 		var target: float = 0.0 if blocked else c.speed
-		if c.has("stop_x"):
-			target = _tram_stop(c, delta, target)
+		if svc:
+			target = _service_drive(c, target)
 		c.cur = move_toward(c.cur, target, (18.0 if blocked else 5.0) * delta)
 		n.position.x += c.dir * c.cur * delta
-		if not n.has_meta("brake"):
-			if n.position.x * c.dir > 150.0:
-				n.position.x = -150.0 * c.dir
-				c.served = false
+		if svc:
+			_service_lateral(c, delta)
+			if c.state == "depart" and (n.position.x - float(c.stop_x)) * c.dir > float(c.hide_after):
+				_service_hide(c)
 			continue
 		var bm: StandardMaterial3D = n.get_meta("brake")
 		var braking: bool = c.cur < c.speed * 0.6
@@ -1421,6 +1443,26 @@ func _drive(delta: float) -> void:
 			tl.light_energy = 2.2 if braking else 0.6
 		if n.position.x * c.dir > 150.0:
 			n.position.x = -150.0 * c.dir
+	for c in cars:
+		if c.has("crowd"):
+			_crowd_tick(c, delta)
+
+
+func _honk(c: Dictionary) -> void:
+	var n: Node3D = c.node
+	if not n.is_inside_tree() or not n.visible:
+		return
+	if c.has("bell"):
+		(c.bell as AudioStreamPlayer3D).play()
+		return
+	var h: AudioStreamPlayer3D = n.get_meta("horn") if n.has_meta("horn") else null
+	if h == null:
+		h = AudioStreamPlayer3D.new()
+		h.stream = AmbienceSynth.horn()
+		h.unit_size = 10.0
+		n.add_child(h)
+		n.set_meta("horn", h)
+	h.play()
 
 
 # ================= Shops: opening hours (REALISM R4) =================
@@ -1454,6 +1496,7 @@ func update_hours(minutes: int) -> void:
 			(l as Light3D).visible = open
 		for m in st.mats:
 			(m as StandardMaterial3D).emission_energy_multiplier = (0.07 if open else 0.0)
+	_update_boards()
 
 
 # ================= Weather & ambience (REALISM R5) =================
@@ -1552,9 +1595,20 @@ func _tram_lines() -> void:
 		span.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## Articulated low-floor tram (3 hollow sections) on line 4. It stops at `stop_x`, opens the doors on the
-## sidewalk side for a while (board with E), then drives on. Returns its entry in `cars`.
-func _tram(stop_x := -8.0, start_x := -120.0, dest := "4  CENTRAAL") -> Dictionary:
+# ================= Public transport on the street (docs/CITY_LIFE_MASTERPROMPT.md §4) =================
+
+var services := {}  # line -> its vehicle at this stop (the entries are in `cars` too): tram4, bus38
+var bus38: Dictionary
+var boards: Array = []  # [{mesh, line, footer}] departure displays, refreshed every game minute
+
+
+func _now() -> float:
+	return game.now() if game else 22.0 * 60.0
+
+
+## Articulated low-floor tram (3 hollow sections) on line 4. It runs on the timetable: it comes in from the west,
+## stops at `stop_x`, opens the doors on the platform side and drives off east. You get in through an open door.
+func _tram(stop_x := -8.0) -> Dictionary:
 	var t := Node3D.new()
 	t.name = "Tram"
 	add_child(t)
@@ -1571,6 +1625,7 @@ func _tram(stop_x := -8.0, start_x := -120.0, dest := "4  CENTRAAL") -> Dictiona
 		if seg < 2:
 			part(t, box(Vector3(2.3, 2.5, 0.42)), Vector3(0, 1.62, -9.4 + seg * 9.4 + 4.7), mat(Color("15161a"), 0.9, "fabric"))  # bellows
 	# cabs with destination signs and lights
+	var dest := "4  " + Timetable.heading("tram4", station_id).to_upper()
 	for e in [-1.0, 1.0]:
 		var cz: float = e * 14.15
 		part(t, box(Vector3(2.5, 1.0, 0.5)), Vector3(0, 0.95, cz), body)
@@ -1582,7 +1637,7 @@ func _tram(stop_x := -8.0, start_x := -120.0, dest := "4  CENTRAAL") -> Dictiona
 	part(t, box(Vector3(0.1, 0.9, 1.2)), Vector3(0, 3.35, 0), mat(Color("444"), 0.4, ""), Vector3(25, 0, 0))  # pantograph
 	part(t, box(Vector3(1.4, 0.06, 0.1)), Vector3(0, 3.8, 0.2), mat(Color("444"), 0.4, ""))
 	t.rotation_degrees.y = 90.0
-	t.position = Vector3(start_x, 0, 1.7)
+	t.position = Vector3(stop_x - 90.0, 0, 1.7)
 	var hl := SpotLight3D.new()
 	t.add_child(hl)
 	hl.position = Vector3(0, 0.9, 14.5)
@@ -1600,25 +1655,150 @@ func _tram(stop_x := -8.0, start_x := -120.0, dest := "4  CENTRAAL") -> Dictiona
 	chime.unit_size = 6.0
 	chime.position = Vector3(-1.2, 1.5, 0)
 	t.add_child(chime)
-	# what you press E on to board: a thick invisible slab on the sidewalk side, only active while the doors are open
-	var board := StaticBody3D.new()
+	RoomBuilder.set_doors(doors, 0.0)
+	var entry := {"node": t, "kind": "tram", "line": "tram4", "name": "Tram 4", "dir": 1, "lane": 1.7, "speed": 7.5, "cur": 0.0,
+		"len": 28.5, "hw": 1.25, "bell": bell, "chime": chime, "stop_x": stop_x, "state": "away", "dwell": 0.0, "dwell_time": 12.0,
+		"doors": doors, "door_side": -1.0, "door_f": 0.0, "approach_dist": 90.0, "hide_after": 100.0,
+		"depart_s": 14.0, "served": -9999.0, "slot": -1.0, "seat": Vector3(0.95, 0.42, -3.2),
+		"corridor": ROAD_HW + 0.6, "door_out": Vector3(0, 0, 0.35), "exit_z": 4.6}
+	entry.hull = _hull(t, Vector3(2.5, 3.3, 28.4), entry)
+	entry.door_bodies = _door_bodies(t, doors, 1.25, 0.42, entry, {})
+	_service_hide(entry)
+	cars.append(entry)
+	services["tram4"] = entry
+	return entry
+
+
+## Bus 38 (night bus N38 after 01:30): a 12 m low-floor bus on the westbound lane. Near the stop it pulls in
+## to the kerb. You board at the front (the driver checks you in); the middle door is for getting off.
+func _bus(stop_x: float) -> Dictionary:
+	var b := Node3D.new()
+	b.name = "Bus38"
+	add_child(b)
+	var body := mat(Color("e6e9eb"), 0.35, "")
+	body.metallic = 0.25
+	var stripe := mat(Color("1d8f7a"), 0.45, "")
+	var car := carriage(b, 11.6, 2.55, 2.45, 0.38, body, stripe, [-0.6, 4.3])
+	var doors: Array = car.doors
+	var dark := mat(Color("0b0d10"), 0.05, "")
+	part(b, box(Vector3(2.45, 1.45, 0.06)), Vector3(0, 1.72, 5.84), dark)  # windscreen
+	part(b, box(Vector3(2.55, 0.6, 0.14)), Vector3(0, 0.62, 5.86), body)  # front apron
+	part(b, box(Vector3(1.9, 0.26, 0.05)), Vector3(0, 2.62, 5.88), mat(Color("0a0a0a"), 0.6, ""))
+	var sign := text3d(b, "38", Vector3(0, 2.62, 5.92), Color("ffb547"), 0.0026, Vector3.ZERO, 3.0)
+	part(b, box(Vector3(2.2, 0.9, 0.06)), Vector3(0, 1.9, -5.84), dark)  # rear window
+	for hx in [-0.95, 0.95]:
+		part(b, sphere(0.1), Vector3(hx, 0.78, 5.93), glow(Color("fff3dc"), 4.0))
+		part(b, box(Vector3(0.22, 0.34, 0.05)), Vector3(hx, 0.95, -5.86), glow(Color("ff2a1a"), 2.5))
+	part(b, box(Vector3(2.0, 0.3, 3.2)), Vector3(0, 2.98, -2.2), body)  # air-con pod
+	var wheel := mat(Color("121214"), 0.8, "")
+	for wz in [3.7, -3.5]:
+		for wx in [-1.2, 1.2]:
+			part(b, cyl(0.48, 0.3), Vector3(wx, 0.48, wz), wheel, Vector3(0, 0, 90))
+	for side in [-1.0, 1.0]:
+		text3d(b, "38", Vector3(side * 1.32, 2.12, 1.9), Color("1d8f7a"), 0.006, Vector3(0, side * 90.0, 0), 0.0)
+	var hl := SpotLight3D.new()
+	b.add_child(hl)
+	hl.position = Vector3(0, 0.8, 6.0)
+	hl.rotation_degrees = Vector3(-6, 180, 0)
+	hl.light_color = Color("fff3dc")
+	hl.light_energy = 5.0
+	hl.spot_range = 22.0
+	hl.spot_angle = 30.0
+	var chime := AudioStreamPlayer3D.new()
+	chime.stream = AmbienceSynth.chime()
+	chime.unit_size = 6.0
+	chime.position = Vector3(-1.1, 1.5, 4.3)
+	b.add_child(chime)
+	# the driver, sitting behind the windscreen
+	var driver := NPC.new()
+	driver.name = "Driver"
+	b.add_child(driver)
+	driver.setup({"model": "casual_male", "recolor": {"Red_Dark": Color("24364f")}, "voice_hz": 105.0, "accessory": "", "name": "", "interact": "bus_driver"})
+	driver.position = Vector3(0.72, -0.06, 4.75)
+	b.rotation_degrees.y = -90.0
+	b.position = Vector3(stop_x + 100.0, 0, -1.7)
+	RoomBuilder.set_doors(doors, 0.0)
+	var entry := {"node": b, "kind": "bus", "line": "bus38", "name": "Bus 38", "dir": -1, "lane": -1.7, "kerb": -(ROAD_HW - 1.6),
+		"speed": 9.0, "cur": 0.0, "len": 11.8, "hw": 1.28, "chime": chime, "stop_x": stop_x, "state": "away", "dwell": 0.0,
+		"dwell_time": 12.0, "doors": doors, "door_side": -1.0, "door_f": 0.0, "approach_dist": 100.0,
+		"hide_after": 100.0, "depart_s": 13.0, "served": -9999.0, "slot": -1.0, "sign": sign, "driver": driver,
+		"seat": Vector3(0.95, 0.38, -2.6), "corridor": -(ROAD_HW + 0.6), "door_out": Vector3(0, 0, -0.35), "exit_z": -(ROAD_HW + 0.8)}
+	entry.hull = _hull(b, Vector3(2.55, 3.1, 11.7), entry)
+	entry.door_bodies = _door_bodies(b, doors, 1.28, 0.38, entry, {4.3: "board", -0.6: "exit"})
+	_service_hide(entry)
+	cars.append(entry)
+	services["bus38"] = entry
+	bus38 = entry
+	return entry
+
+
+## The vehicle body you can't walk through. E on it says what to do ("wait for the doors").
+func _hull(vehicle: Node3D, size: Vector3, entry: Dictionary) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	b.name = "Hull"
 	var col := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
-	sh.size = Vector3(1.6, 2.6, 26.0)
+	sh.size = size
 	col.shape = sh
-	board.add_child(col)
-	board.position = Vector3(-2.0, 1.3, 0)
-	board.collision_layer = 0
-	board.set_meta("interact", "tram_board")
-	board.set_meta("label", "Board tram 4")
-	t.add_child(board)
-	RoomBuilder.set_doors(doors, 0.0)
-	var entry := {"node": t, "dir": 1, "lane": 1.7, "speed": 7.0, "cur": 7.0, "len": 28.5, "bell": bell,
-		"stop_x": stop_x, "dwell": 0.0, "served": false, "doors": doors, "door_f": 0.0, "board": board, "chime": chime, "dwell_time": 14.0}
-	board.set_meta("tram", entry)
-	board.set_meta("builder", self)
-	cars.append(entry)
-	return entry
+	col.position = Vector3(0, size.y / 2.0, 0)
+	b.add_child(col)
+	b.collision_layer = 0
+	b.set_meta("interact", "vehicle_hull")
+	b.set_meta("label", "%s (doors closed)" % entry.name)
+	b.set_meta("entry", entry)
+	b.set_meta("builder", self)
+	vehicle.add_child(b)
+	return b
+
+
+## One thin interaction slab outside each door on the kerb side, only solid while that door is open.
+## `roles` maps a door's position along the vehicle to "board" / "exit" (default: both ways).
+func _door_bodies(vehicle: Node3D, doors: Array, hw: float, floor_y: float, entry: Dictionary, roles: Dictionary) -> Array:
+	var out: Array = []
+	var side: float = entry.door_side
+	for d in doors:
+		if float(d[3]) != side:
+			continue
+		# the door's position in the vehicle's own space (carriages sit in holders)
+		var xf := Transform3D.IDENTITY
+		var n: Node = (d[0] as Node3D).get_parent()
+		while n != null and n != vehicle:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var b := StaticBody3D.new()
+		b.name = "Door"
+		var col := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = Vector3(0.3, 2.1, 1.3)
+		col.shape = sh
+		b.add_child(col)
+		b.position = xf * Vector3(side * (hw + 0.22), floor_y + 1.05, float(d[2]))
+		b.collision_layer = 0
+		var role: String = roles.get(float(d[2]), "both")
+		b.set_meta("interact", "vehicle_door")
+		b.set_meta("role", role)
+		b.set_meta("label", "Exit only. Board at the front" if role == "exit" else "Step in  (%s)" % entry.name)
+		b.set_meta("entry", entry)
+		b.set_meta("builder", self)
+		vehicle.add_child(b)
+		out.append(b)
+	return out
+
+
+## Where the player stands after getting off (the platform / kerb next to the nearest exit door), in this builder's space.
+func exit_point(entry: Dictionary) -> Vector3:
+	var n: Node3D = entry.node
+	var best := Vector3(float(entry.stop_x), 0.05, float(entry.exit_z))
+	var bd := INF
+	for b in entry.door_bodies:
+		if str((b as Node3D).get_meta("role", "both")) == "board":
+			continue
+		var p := (n.transform * (b as Node3D).transform).origin
+		var d := absf(p.x - float(entry.stop_x))
+		if d < bd:
+			bd = d
+			best = Vector3(p.x, 0.05, float(entry.exit_z))
+	return best
 
 
 ## Places at the railing where you can fish (E with a rod). `water` = where the bobber lands (local).
@@ -1631,10 +1811,26 @@ func _fishing_spots(xs: Array, stand_z: float, water_z: float) -> void:
 		fish_spots.append(b)
 
 
-## Tram stop shelter ("abri") with a timetable plate and the line number.
+## Tram stop shelter ("abri") with the line number and a live departure display.
 func _tram_shelter(x: float, side: int, stop_name: String) -> void:
+	_shelter(x, side, stop_name, "4", Color("d6302a"), "tram4")
+	_tram_platform(x)
+
+
+## Bus stop on the north side: shelter, "38 / N38" plate, yellow kerb line and BUS on the road.
+func _bus_stop(x: float, stop_name: String) -> void:
+	var board_x: float = x - 3.8
+	_shelter(board_x, -1, stop_name, "38", Color("1d8f7a"), "bus38")
+	var g := group("BusBay", Vector3(x, 0, 0))
+	var yellow := mat(Color("e0b43a"), 0.45, "")
+	_paint(g, Vector3(18.0, 0.004, 0.14), Vector3(0, 0.024, -(ROAD_HW - 3.0)), yellow)
+	var t := text3d(g, "BUS", Vector3(-1.0, 0.03, -(ROAD_HW - 1.6)), Color("e8e8e8"), 0.02, Vector3(-90, 0, 0), 0.0)
+	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _shelter(x: float, side: int, stop_name: String, number: String, num_col: Color, line: String) -> Node3D:
 	var g := Node3D.new()
-	g.name = "TramStop"
+	g.name = "Stop_" + line
 	g.position = Vector3(x, 0, side * (ROAD_HW + 1.6))
 	add_child(g)
 	var frame := mat(Color("2b2d33"), 0.35, "")
@@ -1650,15 +1846,208 @@ func _tram_shelter(x: float, side: int, stop_name: String) -> void:
 	part(g, box(Vector3(4.5, 0.1, 1.5)), Vector3(0, 2.5, back * 0.5), frame)
 	part(g, box(Vector3(4.3, 0.06, 1.3)), Vector3(0, 2.44, back * 0.5), glow(Color("e8f0ff"), 1.2))
 	part(g, box(Vector3(2.6, 0.08, 0.4)), Vector3(0, 0.5, back * 0.75), mat(Color("6b6f78"), 0.5, ""))
-	# advertising light box on one end + stop pole
+	# advertising light box on one end + stop pole with the line number
 	part(g, box(Vector3(0.12, 1.7, 1.1)), Vector3(2.25, 1.2, back * 0.5), glow(Color("ffe8c8"), 0.9))
 	part(g, cyl(0.05, 3.0), Vector3(-2.6, 1.5, 0), frame)
 	part(g, box(Vector3(0.6, 0.6, 0.06)), Vector3(-2.6, 2.75, 0), mat(Color("f4f4f4"), 0.5, ""))
 	var face := Vector3(0, 180 if side > 0 else 0, 0)  # towards the road
-	text3d(g, "4", Vector3(-2.6, 2.75, -0.04 * side), Color("d6302a"), 0.01, face, 0.0)
-	text3d(g, "4", Vector3(-2.6, 2.75, 0.04 * side), Color("d6302a"), 0.01, face + Vector3(0, 180, 0), 0.0)
+	text3d(g, number, Vector3(-2.6, 2.75, -0.04 * side), num_col, 0.01 if number.length() < 2 else 0.0075, face, 0.0)
+	text3d(g, number, Vector3(-2.6, 2.75, 0.04 * side), num_col, 0.01 if number.length() < 2 else 0.0075, face + Vector3(0, 180, 0), 0.0)
 	text3d(g, stop_name.to_upper(), Vector3(0, 2.62, back * 0.5 - side * 0.76), Color("f4f4f4"), 0.0028, face, 1.0)
+	# departure display hanging under the roof, facing the road
+	var fz := back * 0.5 - side * 0.66
+	part(g, box(Vector3(3.7, 0.36, 0.05)), Vector3(0, 2.2, fz), mat(Color("060608"), 0.5, ""))
+	var main_t := text3d(g, "", Vector3(0, 2.27, fz - side * 0.03), Color("ffb547"), 0.0021, face, 2.2)
+	var foot := text3d(g, "", Vector3(0, 2.12, fz - side * 0.03), Color("d98a2b"), 0.0012, face, 1.6)
+	boards.append({"mesh": main_t, "line": line, "footer": false})
+	boards.append({"mesh": foot, "line": line, "footer": true})
 	solid(Vector3(4.2, 2.3, 0.2), g.position + Vector3(0, 1.15, back))
+	return g
+
+
+## The kerb at the tram stop is a raised platform up to the track: no parking, yellow edge, tactile strip.
+func _tram_platform(stop_x: float) -> void:
+	var g := group("TramPlatform", Vector3(stop_x, 0, 0))
+	var z0 := 1.7 + 1.5  # just clear of the tram's side
+	var w := ROAD_HW - z0
+	part(g, box(Vector3(29.0, 0.12, w)), Vector3(0, 0.06, z0 + w / 2.0), pbr("PavingStones128", 2.4, Color(0.74, 0.73, 0.76), 0.35, 0.7))
+	part(g, box(Vector3(29.0, 0.16, 0.2)), Vector3(0, 0.08, z0 + 0.1), pbr("Concrete034", 2.0, Color(0.7, 0.7, 0.72), 0.0, 0.4, 0.5))
+	part(g, box(Vector3(29.0, 0.006, 0.12)), Vector3(0, 0.125, z0 + 0.32), mat(Color("e3c02e"), 0.5, ""))
+	part(g, box(Vector3(29.0, 0.008, 0.36)), Vector3(0, 0.125, z0 + 0.7), mat(Color("b9b8b4"), 0.8, ""))
+
+
+## Refresh every departure display in this place (every game minute + when you arrive).
+func _update_boards() -> void:
+	var now := _now()
+	for b in boards:
+		var txt: String = Timetable.board_footer(b.line, station_id) if b.footer else Timetable.board_line(b.line, station_id, now)
+		var tm := (b.mesh as MeshInstance3D).mesh as TextMesh
+		if tm.text != txt:
+			tm.text = txt
+
+
+# ---------- the vehicle at the stop: away → approach → dwell → depart → away ----------
+
+func _service_wait(c: Dictionary) -> void:
+	var now := _now()
+	var nxt := Timetable.next_arrival(c.line, station_id, maxf(now - 0.5, float(c.served) + 1.0))
+	if nxt >= 0.0 and nxt - now <= run_in_time(c, float(c.approach_dist)):
+		_service_spawn(c, nxt, run_in_dist(c, nxt - now))
+
+
+## Seconds a vehicle needs to cover the last `d` metres to its stop: cruise, then the brake curve
+## v = √(2·1.4·d) that `_service_drive` follows.
+static func run_in_time(c: Dictionary, d: float) -> float:
+	var v: float = c.speed
+	var d_b := v * v / 2.8
+	if d <= d_b:
+		return 2.0 * sqrt(d) / sqrt(2.8)
+	return (d - d_b) / v + 2.0 * sqrt(d_b) / sqrt(2.8)
+
+
+## The inverse: how far out it has to be to stop in `tau` seconds (so it arrives on time).
+static func run_in_dist(c: Dictionary, tau: float) -> float:
+	var v: float = c.speed
+	var d_b := v * v / 2.8
+	var t_b := 2.0 * sqrt(d_b) / sqrt(2.8)
+	if tau <= t_b:
+		return pow(maxf(tau, 0.0) * sqrt(2.8) / 2.0, 2.0)
+	return minf(d_b + (tau - t_b) * v, float(c.approach_dist))
+
+
+## Put the vehicle `dist` metres before its stop, running in for arrival `slot`.
+func _service_spawn(c: Dictionary, slot: float, dist: float) -> void:
+	var n: Node3D = c.node
+	n.position = Vector3(float(c.stop_x) - c.dir * dist, 0, c.lane)
+	n.rotation = Vector3(0, deg_to_rad(90.0 * c.dir), 0)
+	c.cur = c.speed
+	c.state = "approach"
+	c.slot = slot
+	c.door_f = 0.0
+	RoomBuilder.set_doors(c.doors, 0.0)
+	if c.has("sign"):
+		var tm := (c.sign as MeshInstance3D).mesh as TextMesh
+		tm.text = "%s  %s" % [Timetable.label(c.line, slot), Timetable.heading(c.line, station_id).to_upper()]
+	_service_show(c, true)
+
+
+func _service_show(c: Dictionary, on: bool) -> void:
+	(c.node as Node3D).visible = on
+	(c.hull as StaticBody3D).collision_layer = 1 if on else 0
+	(c.hull as StaticBody3D).set_meta("label", "%s (doors closed)" % c.name)
+	for b in c.door_bodies:
+		(b as StaticBody3D).collision_layer = 0
+
+
+func _service_hide(c: Dictionary) -> void:
+	c.state = "away"
+	c.cur = 0.0
+	c.dwell = 0.0
+	c.door_f = 0.0
+	RoomBuilder.set_doors(c.doors, 0.0)
+	_service_show(c, false)
+
+
+func _service_drive(c: Dictionary, target: float) -> float:
+	if c.state != "approach":
+		return target
+	var n: Node3D = c.node
+	var to_stop: float = (float(c.stop_x) - n.position.x) * c.dir
+	if to_stop < 0.3:
+		n.position.x = c.stop_x
+		c.cur = 0.0
+		c.state = "dwell"
+		c.dwell = c.dwell_time
+		c.served = c.slot
+		(c.hull as StaticBody3D).set_meta("label", "%s · step in at an open door" % c.name)
+		if n.is_inside_tree():
+			(c.chime as AudioStreamPlayer3D).play()
+		_crowd_arrive(c)
+		return 0.0
+	if to_stop < 42.0:
+		return minf(target, maxf(sqrt(2.0 * 1.4 * to_stop), 0.7))
+	return target
+
+
+func _service_dwell(c: Dictionary, delta: float) -> void:
+	c.dwell = float(c.dwell) - delta
+	var was := float(c.door_f)
+	c.door_f = move_toward(was, 1.0 if float(c.dwell) > 1.4 else 0.0, delta * 1.5)
+	RoomBuilder.set_doors(c.doors, c.door_f, c.door_side)
+	if was == 0.0 and float(c.door_f) > 0.0:
+		_vehicle_fx(c, AmbienceSynth.pssht())
+	var open: bool = float(c.door_f) > 0.6 and float(c.dwell) > 1.6
+	for b in c.door_bodies:
+		(b as StaticBody3D).collision_layer = 1 if open else 0
+	if float(c.dwell) <= 0.0:
+		c.door_f = 0.0
+		RoomBuilder.set_doors(c.doors, 0.0)
+		c.state = "depart"
+		c.cur = 0.0
+		(c.hull as StaticBody3D).set_meta("label", "%s (doors closed)" % c.name)
+
+
+## The bus pulls in to the kerb near its stop and back out after it.
+func _service_lateral(c: Dictionary, delta: float) -> void:
+	if not c.has("kerb"):
+		return
+	var n: Node3D = c.node
+	var to_stop: float = (float(c.stop_x) - n.position.x) * c.dir
+	var want: float = c.kerb if c.state == "approach" and to_stop < 40.0 else c.lane
+	var z0 := n.position.z
+	n.position.z = move_toward(z0, want, 0.32 * float(c.cur) * delta)
+	var lat := (n.position.z - z0) / maxf(delta, 0.0001)
+	if float(c.cur) > 0.2:
+		n.rotation.y = lerp_angle(n.rotation.y, atan2(c.dir * float(c.cur), lat), clampf(8.0 * delta, 0.0, 1.0))
+
+
+func _vehicle_fx(c: Dictionary, stream: AudioStream) -> void:
+	var n: Node3D = c.node
+	if not n.is_inside_tree():
+		return
+	var p: AudioStreamPlayer3D = n.get_meta("fx") if n.has_meta("fx") else null
+	if p == null:
+		p = AudioStreamPlayer3D.new()
+		p.unit_size = 7.0
+		p.position = Vector3(-1.2, 1.4, 0)
+		n.add_child(p)
+		n.set_meta("fx", p)
+	p.stream = stream
+	p.play()
+
+
+## You arrive here (or the place wakes up again): put every vehicle where the timetable says it is right now.
+## There is no extra train for the player: if the tram left two minutes ago, you wait for the next one.
+func sync_services(now: float) -> void:
+	for line in services:
+		var c: Dictionary = services[line]
+		var n: Node3D = c.node
+		var prev := Timetable.prev_arrival(line, station_id, now)
+		var nxt := Timetable.next_arrival(line, station_id, now + 0.001)
+		var dwell: float = c.dwell_time
+		if prev >= 0.0 and now - prev < dwell - 1.6:
+			_service_spawn(c, prev, 0.0)
+			c.state = "dwell"
+			c.cur = 0.0
+			c.dwell = dwell - (now - prev)
+			c.served = prev
+			c.door_f = 1.0
+			RoomBuilder.set_doors(c.doors, 1.0, c.door_side)
+			if c.has("kerb"):
+				n.position.z = c.kerb
+			(c.hull as StaticBody3D).set_meta("label", "%s · step in at an open door" % c.name)
+		elif nxt >= 0.0 and nxt - now <= run_in_time(c, float(c.approach_dist)):
+			_service_spawn(c, nxt, run_in_dist(c, nxt - now))
+		elif prev >= 0.0 and now - prev < dwell + float(c.depart_s):
+			_service_spawn(c, prev, 0.0)
+			c.state = "depart"
+			c.served = prev
+			n.position.x = float(c.stop_x) + c.dir * clampf(now - prev - dwell, 0.0, float(c.depart_s)) * float(c.speed) * 0.6
+			c.cur = float(c.speed) * 0.8
+		else:
+			_service_hide(c)
+			c.served = prev if prev >= 0.0 else -9999.0
+	_update_boards()
 
 
 ## Metro entrance pavilion: glass box with an escalator going down and a big "M" on a pole.
@@ -1694,6 +2083,9 @@ func _metro_entrance(pos: Vector3, rot_y: float, station: String) -> StaticBody3
 	text3d(g, "M", Vector3(2.3, 4.28, 1.57), Color.WHITE, 0.012, Vector3.ZERO, 2.0)
 	text3d(g, "M", Vector3(2.3, 4.28, 1.43), Color.WHITE, 0.012, Vector3(0, 180, 0), 2.0)
 	text3d(g, "METRO  " + station.to_upper(), Vector3(0, 3.12, 1.76), Color.WHITE, 0.003, Vector3.ZERO, 1.5)
+	# next train / "closed" display over the opening
+	part(g, box(Vector3(3.0, 0.26, 0.04)), Vector3(0, 2.62, 1.66), mat(Color("060608"), 0.5, ""))
+	boards.append({"mesh": text3d(g, "", Vector3(0, 2.62, 1.69), Color("ffb547"), 0.0017, Vector3.ZERO, 2.2), "line": "metro", "footer": false})
 	var l := OmniLight3D.new()
 	l.position = Vector3(0, 2.4, 0.4)
 	l.light_color = Color("e8eeff")
@@ -1710,33 +2102,6 @@ func _metro_entrance(pos: Vector3, rot_y: float, station: String) -> StaticBody3
 		g.add_child(w)
 		w.position = Vector3(ex, 1.4, 0)
 	return body
-
-
-## Line 4 stop logic: brake smoothly to the stop, doors open (sidewalk side), wait, close, go.
-func _tram_stop(c: Dictionary, delta: float, target: float) -> float:
-	var n: Node3D = c.node
-	if c.dwell > 0.0:
-		c.dwell -= delta
-		c.cur = 0.0
-		c.door_f = move_toward(c.door_f, 1.0 if c.dwell > 1.4 else 0.0, delta * 1.5)
-		RoomBuilder.set_doors(c.doors, c.door_f, -1.0)
-		(c.board as StaticBody3D).collision_layer = 1 if c.dwell > 1.6 else 0
-		if c.dwell <= 0.0:
-			c.served = true
-			c.door_f = 0.0
-			RoomBuilder.set_doors(c.doors, 0.0)
-		return 0.0
-	var to_stop: float = (c.stop_x - n.position.x) * c.dir
-	if not c.served and to_stop > -0.3 and to_stop < 32.0:
-		if to_stop < 0.3:
-			c.cur = 0.0
-			n.position.x = c.stop_x
-			c.dwell = c.dwell_time
-			if n.is_inside_tree():
-				(c.chime as AudioStreamPlayer3D).play()
-			return 0.0
-		return minf(target, maxf(sqrt(2.0 * 1.4 * to_stop), 0.7))
-	return target
 
 
 func _traffic_lights() -> void:
@@ -1820,6 +2185,7 @@ func _reactions(dt: float) -> void:
 	var fwd := -cam.global_transform.basis.z
 	var hspeed := Vector2(player.velocity.x, player.velocity.z).length()
 	var people: Array = pedestrians.duplicate()
+	people.append_array(commuters)
 	if _bouncer:
 		people.append(_bouncer)
 	for p: NPC in people:

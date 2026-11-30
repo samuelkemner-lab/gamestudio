@@ -1,14 +1,15 @@
 class_name Transit
 extends RoomBuilder
-## Public transport: one underground metro line with 4 stations and tram line 4 on the street.
+## Public transport: the underground metro (4 stations) and the rides on tram 4 and bus 38 / N38.
+## Everything runs on the timetable (Timetable, docs/CITY_LIFE_MASTERPROMPT.md §4).
 ##
 ## Metro: one platform set is built once and re-dressed per station (name boards, accent colour,
-## departure board). Trains run on a timer: arrive from the west tunnel, doors open, dwell, close,
-## leave east. Board with E at the open doors → pick a stop → you sit down, the doors close, the
-## train pulls out, the tunnel lights rush past; a short fade later you roll into the next station
-## and step out onto the platform.
-## Tram: the line-4 tram stops at each street stop (CityBuilder._tram_stop). Board → sit → it drives
-## off down the street → fade → the tram of the destination district pulls into its stop.
+## departure board). A train comes in from the west tunnel at the times on the board (not when you
+## arrive), opens its doors for a while and leaves east. Walk up to an open door, E → pick a stop →
+## you sit down, the doors close, the train pulls out, the tunnel lights rush past; a short fade later
+## you roll into the next station and step out onto the platform. After the last train: no more trains.
+## Tram / bus: the vehicle at the street stop (CityBuilder service) opens its doors; E at an open door →
+## sit → it drives off down the street → fade → the same line's vehicle pulls into the destination stop.
 
 signal ride_started(dest: String)
 signal ride_finished(dest: String)
@@ -20,30 +21,34 @@ const STATIONS := {
 	"haven": {"name": "Havenkwartier", "accent": Color("2f7de1"), "tram": false},
 }
 const LINE_ORDER := ["zuidkade", "centraal", "markt", "haven"]
-const FARE := 2
+const FARE := 2  # metro gate / tram card reader / day bus (the night bus costs more: Timetable.fare)
 const PLAT_HALF := 32.0  # platform runs x -32..32
 const TRAIN_HALF := 19.8
 const V_IN := 16.0  # m/s entering the station
 const DECEL := 2.0
 const ACCEL := 2.3
-const DWELL := 16.0
+const DWELL := 12.0
+const APPROACH := 9.5  # seconds from the tunnel mouth to standing still at the platform
 const FINE := 50
-const INSPECT_CHANCE := {"metro": 0.3, "tram": 0.22}  # chance a ride gets a ticket inspection
+const INSPECT_CHANCE := {"metro": 0.3, "tram": 0.22, "bus": 0.0}  # the bus driver already checked you
 
 var main: Node  # main.gd
 var station := "zuidkade"  # which station the platform is dressed as
 var train: Node3D
 var train_doors: Array = []
-var board_body: StaticBody3D
+var door_bodies: Array = []  # one E-slab per door on the platform side, solid only while the doors are open
 var exit_body: StaticBody3D
 var state := "away"  # away | arriving | dwell | departing
 var t := 0.0
-var next_in := 6.0
+var slot := -1.0  # the timetable arrival this train is running for
+var served := -9999.0  # the last arrival that has been served at this platform
 var door_f := 0.0
+var crowd_entry := {}  # the train as a vehicle entry for the people waiting on the platform
 var ride := {}  # {kind: metro|tram, dest, phase, ...}
 var _accent_mats: Array[StandardMaterial3D] = []
 var _name_labels: Array[MeshInstance3D] = []
 var _board_label: MeshInstance3D
+var _board_foot: MeshInstance3D
 var _train_dest: MeshInstance3D
 var _rumble: AudioStreamPlayer3D
 var _chime: AudioStreamPlayer3D
@@ -59,6 +64,7 @@ func build_station() -> void:
 	_platform()
 	_tunnels()
 	_train()
+	_crowd(crowd_entry, [Vector3(-10.0, 0, 4.4), Vector3(13.0, 0, 3.9)], Vector3(26.0, 0, 8.2), PI)
 	dress("zuidkade")
 
 
@@ -130,7 +136,8 @@ func _platform() -> void:
 	part(g, box(Vector3(5.2, 0.9, 0.12)), Vector3(0, 3.55, 4.2), mat(Color("0a0a0c"), 0.5, ""))
 	for hx in [-2.2, 2.2]:
 		part(g, cyl(0.02, 0.6), Vector3(hx, 4.1, 4.2), mat(Color("444"), 0.4, ""))
-	_board_label = text3d(g, "", Vector3(0, 3.55, 4.28), Color("ffb547"), 0.0032, Vector3.ZERO, 3.0)
+	_board_label = text3d(g, "", Vector3(0, 3.62, 4.28), Color("ffb547"), 0.0024, Vector3.ZERO, 3.0)
+	_board_foot = text3d(g, "", Vector3(0, 3.38, 4.28), Color("d98a2b"), 0.0014, Vector3.ZERO, 2.0)
 	# exit: escalator up through the back wall + check-in poles
 	var ex := 26.0
 	part(g, box(Vector3(2.4, 0.12, 6.5)), Vector3(ex, 2.0, 11.6), mat(Color("6c7078"), 0.3, ""), Vector3(36, 0, 0))
@@ -219,18 +226,25 @@ func _train() -> void:
 	train.position = Vector3(-400, -1.15, 0)
 	train.visible = false
 	set_doors(train_doors, 0.0)
-	# E at the open doors (platform side = world +Z = local -X)
-	board_body = StaticBody3D.new()
-	var col := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = Vector3(1.4, 2.4, 38.0)
-	col.shape = sh
-	board_body.add_child(col)
-	board_body.position = Vector3(-2.1, 2.35, 0)
-	board_body.collision_layer = 0
-	board_body.set_meta("interact", "metro_board")
-	board_body.set_meta("label", "Board the metro")
-	train.add_child(board_body)
+	# E at an open door (platform side = world +Z = local -X), just in front of the safety wall
+	for d in train_doors:
+		if float(d[3]) != -1.0:
+			continue
+		var holder: Node3D = (d[0] as Node3D).get_parent().get_parent()
+		var b := StaticBody3D.new()
+		b.name = "Door"
+		var col := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = Vector3(0.3, 2.1, 1.3)
+		col.shape = sh
+		b.add_child(col)
+		b.position = Vector3(-2.1, 1.15 + 1.05, holder.position.z + float(d[2]))
+		b.collision_layer = 0
+		b.set_meta("interact", "metro_door")
+		b.set_meta("label", "Step in  (metro)")
+		train.add_child(b)
+		door_bodies.append(b)
+	crowd_entry = {"node": train, "line": "metro", "door_bodies": door_bodies, "door_out": Vector3(0, 0, 0.5), "corridor": 4.4}
 	_rumble = AudioStreamPlayer3D.new()
 	_rumble.stream = AmbienceSynth.rumble()
 	_rumble.unit_size = 14.0
@@ -256,6 +270,8 @@ func terminus() -> String:
 
 func dress(id: String) -> void:
 	station = id
+	for b in door_bodies:
+		(b as StaticBody3D).set_meta("label", "Step in  (metro → %s)" % terminus())
 	var acc: Color = STATIONS[id].accent
 	for m in _accent_mats:
 		m.albedo_color = acc
@@ -266,25 +282,70 @@ func dress(id: String) -> void:
 
 
 func _update_board() -> void:
-	var txt := ""
+	var now := _now()
+	var txt := Timetable.board_line("metro", station, now)
 	match state:
-		"away":
-			txt = "%s     %d min" % [terminus().to_upper(), maxi(int(ceil(next_in / 10.0)), 1)]
 		"arriving":
-			txt = "%s     ARRIVING" % terminus().to_upper()
+			txt = "→ %s     ARRIVING" % terminus().to_upper()
 		"dwell":
-			txt = "%s     BOARDING" % terminus().to_upper()
-		"departing":
-			txt = "%s     DEPARTED" % terminus().to_upper()
+			txt = "→ %s     BOARDING · DOORS OPEN" % terminus().to_upper()
+	if state == "away" and Timetable.closed("metro", station, now):
+		txt = "NO MORE TRAINS TONIGHT"
 	(_board_label.mesh as TextMesh).text = txt
+	(_board_foot.mesh as TextMesh).text = Timetable.board_footer("metro", station)
 
 
-## The player just came down the escalator: make sure a train shows up soon.
+func _now() -> float:
+	return main.game.now() if main and main.game else 22.0 * 60.0
+
+
+## The player just came down the escalator: show the platform as the timetable says it is right now.
+## (No train appears just because you arrived: if it left a minute ago, you wait for the next one.)
 func player_arrived() -> void:
-	if state == "away":
-		next_in = minf(next_in, 6.0)
+	sync(_now())
 	if is_inside_tree():
 		_hum.play()
+
+
+func sync(now: float) -> void:
+	if is_riding():
+		return
+	var prev := Timetable.prev_arrival("metro", station, now)
+	var nxt := Timetable.next_arrival("metro", station, now + 0.001)
+	door_f = 0.0
+	set_doors(train_doors, 0.0)
+	_set_doors_active(false)
+	if prev >= 0.0 and now - prev < DWELL - 1.6:
+		train.visible = true
+		train.position.x = 0.0
+		state = "dwell"
+		t = now - prev
+		door_f = 1.0
+		set_doors(train_doors, 1.0, -1.0)
+		served = prev
+	elif nxt >= 0.0 and nxt - now <= APPROACH:
+		_start_arrival(1)
+		slot = nxt
+		var e := APPROACH - (nxt - now)
+		if e < 1.5:
+			train.position.x = _arrive_from + V_IN * e
+			t = e
+		else:
+			_arr_phase = "brake"
+			t = e - 1.5
+			var tb := minf(t, V_IN / DECEL)
+			train.position.x = -64.0 + V_IN * tb - 0.5 * DECEL * tb * tb
+	elif prev >= 0.0 and now - prev < DWELL + 7.0:
+		train.visible = true
+		state = "departing"
+		t = now - prev - DWELL
+		train.position.x = 0.5 * ACCEL * t * t
+		served = prev
+	else:
+		train.visible = false
+		state = "away"
+		served = maxf(prev, served)
+	_update_board()
 
 
 func player_left() -> void:
@@ -292,7 +353,12 @@ func player_left() -> void:
 
 
 func stops_between(a: String, b: String) -> int:
-	return absi(LINE_ORDER.find(a) - LINE_ORDER.find(b))
+	return Timetable.stops_between("metro", a, b)
+
+
+func _set_doors_active(on: bool) -> void:
+	for b in door_bodies:
+		(b as StaticBody3D).collision_layer = 1 if on else 0
 
 
 # ================= Metro cycle =================
@@ -306,9 +372,12 @@ func _cycle(delta: float) -> void:
 	t += delta
 	match state:
 		"away":
-			next_in -= delta
-			if next_in <= 0.0 and (ride.is_empty() or ride.kind != "metro"):
-				_start_arrival(1)
+			if ride.is_empty() or ride.kind != "metro":
+				var now := _now()
+				var nxt := Timetable.next_arrival("metro", station, maxf(now - 0.5, served + 1.0))
+				if nxt >= 0.0 and nxt - now <= APPROACH:
+					_start_arrival(1)
+					slot = nxt
 		"arriving":
 			# cruise through the tunnel, then brake into the platform
 			var v := V_IN
@@ -327,8 +396,10 @@ func _cycle(delta: float) -> void:
 					train.position.x = 0.0
 					state = "dwell"
 					t = 0.0
+					served = slot
 					if train.is_inside_tree():
 						_chime.play()
+					_crowd_arrive(crowd_entry)
 			_set_rumble(v)
 		"dwell":
 			var dwell: float = DWELL if ride.is_empty() else (3.0 if ride.get("phase", "") == "seated" else DWELL)
@@ -336,23 +407,25 @@ func _cycle(delta: float) -> void:
 				t = minf(t, 2.0)  # the doors stay open while the inspector is talking to you
 			door_f = move_toward(door_f, 1.0 if t < dwell - 1.6 else 0.0, delta * 1.3)
 			set_doors(train_doors, door_f, -1.0)
-			board_body.collision_layer = 1 if door_f > 0.6 and t < dwell - 1.6 else 0
+			_set_doors_active(door_f > 0.6 and t < dwell - 1.6)
 			_set_rumble(0.0)
 			if absf(t - (dwell - 1.6)) < delta and train.is_inside_tree():
 				_chime.play()
 			if t >= dwell:
 				door_f = 0.0
 				set_doors(train_doors, 0.0)
+				_set_doors_active(false)
 				state = "departing"
 				t = 0.0
 		"departing":
 			train.position.x = 0.5 * ACCEL * t * t
 			_set_rumble(ACCEL * t)
-			if t > 10.0:
+			if t > 7.0:
 				train.visible = false
 				state = "away"
-				next_in = randf_range(14.0, 24.0)
 				_set_rumble(0.0)
+	if crowd_entry.has("crowd"):
+		_crowd_tick(crowd_entry, delta)
 	if Engine.get_process_frames() % 15 == 0:
 		_update_board()
 
@@ -393,14 +466,15 @@ func board_metro(dest: String, checked_in := true) -> void:
 	ride_started.emit(dest)
 
 
-## Sit down in a line-4 tram standing at its stop.
-func board_tram(entry: Dictionary, builder: CityBuilder, dest: String, checked_in := true) -> void:
+## Sit down in the tram / bus standing at its street stop (`entry` = its CityBuilder service).
+func board_street(entry: Dictionary, builder: CityBuilder, dest: String, checked_in := true) -> void:
 	var p = main.player
-	var tram: Node3D = entry.node
-	var seat_local := Vector3(0.95, 0.42, -3.2)
-	ride = {"kind": "tram", "dest": dest, "phase": "seated", "entry": entry, "builder": builder, "seat": seat_local, "start_x": tram.position.x, "t": 0.0, "checked_in": checked_in}
+	var v: Node3D = entry.node
+	var seat_local: Vector3 = entry.seat
+	ride = {"kind": entry.kind, "line": entry.line, "dest": dest, "phase": "seated", "entry": entry, "builder": builder,
+		"seat": seat_local, "start_x": v.position.x, "t": 0.0, "checked_in": checked_in}
 	entry.dwell = minf(float(entry.dwell), 2.4)
-	p.enter_pose("seat", tram.to_global(seat_local), _yaw_facing(tram.global_basis * Vector3(-1, 0, 0)), 1.15)
+	p.enter_pose("seat", v.to_global(seat_local), _yaw_facing(v.global_basis * Vector3(-1, 0, 0)), 1.15)
 	p.pose_lock = true
 	ride_started.emit(dest)
 
@@ -425,22 +499,22 @@ func _ride_update(delta: float) -> void:
 				_maybe_inspect(train, ride.seat + Vector3(-0.9, 0.0, 1.2))
 				if state == "dwell" and door_f > 0.85 and not ride.get("hold", false):
 					_metro_step_out()
-		"tram":
+		_:
 			var e: Dictionary = ride.entry
-			var tram: Node3D = e.node
-			p.global_position = tram.to_global(ride.seat)
-			p.rotation.y = _yaw_facing(tram.global_basis * Vector3(-1, 0, 0))
+			var v: Node3D = e.node
+			p.global_position = v.to_global(ride.seat)
+			p.rotation.y = _yaw_facing(v.global_basis * Vector3(-1, 0, 0))
 			ride.t = float(ride.t) + delta
-			if ride.phase == "seated" and (absf(tram.position.x - float(ride.start_x)) > 48.0 or float(ride.t) > 16.0):
+			if ride.phase == "seated" and (absf(v.position.x - float(ride.start_x)) > 48.0 or float(ride.t) > 16.0):
 				ride.phase = "switching"
-				main.fade_through(_tram_switch)
+				main.fade_through(_street_switch)
 			elif ride.phase == "arriving":
 				ride.at = float(ride.get("at", 0.0)) + delta
-				_maybe_inspect(tram, ride.seat + Vector3(-0.9, 0.0, 1.1))
-				if ride.get("hold", false) and float(e.dwell) > 0.0:
-					e.dwell = maxf(float(e.dwell), 3.0)  # the tram waits until you're done with the inspector
-				if float(e.dwell) > 0.0 and float(e.door_f) > 0.85 and not ride.get("hold", false):
-					_tram_step_out()
+				_maybe_inspect(v, ride.seat + Vector3(-0.9, 0.0, 1.1))
+				if ride.get("hold", false) and e.state == "dwell":
+					e.dwell = maxf(float(e.dwell), 3.0)  # it waits until you're done with the inspector
+				if e.state == "dwell" and float(e.door_f) > 0.85 and not ride.get("hold", false):
+					_street_step_out()
 
 
 # ================= Ticket inspection =================
@@ -483,8 +557,11 @@ func _remove_inspector() -> void:
 func _metro_switch() -> void:
 	var stops: int = maxi(int(ride.stops), 1)
 	dress(ride.dest)
-	main.metro_arrive(ride.dest)
 	_start_arrival(stops)
+	# this train counts as the scheduled one at the destination (no second train right behind it)
+	var now := _now()
+	var near := Timetable.nearest_arrival("metro", ride.dest, now)
+	slot = near if near >= 0.0 else now
 	ride.phase = "arriving"
 	ride.at = 0.0
 	_roll_inspection()
@@ -507,31 +584,32 @@ func _metro_step_out() -> void:
 	ride_finished.emit(dest)
 
 
-func _tram_switch() -> void:
+## Under the fade: the same line's vehicle in the destination district rolls into its stop with you on it.
+func _street_switch() -> void:
 	var dest: String = ride.dest
-	var b: CityBuilder = main.go_tram_area(dest)
-	var e: Dictionary = b.tram4
-	var tram: Node3D = e.node
-	tram.position.x = b.tram_stop_x - 46.0
+	var b: CityBuilder = main.go_street_area(dest)
+	var e: Dictionary = b.services[ride.line]
+	var v: Node3D = e.node
+	var now := _now()
+	var near := Timetable.nearest_arrival(ride.line, dest, now)
+	b._service_spawn(e, near if near >= 0.0 else now, 46.0)
 	e.cur = 6.0
-	e.dwell = 0.0
-	e.served = false
 	ride.entry = e
 	ride.builder = b
 	ride.phase = "arriving"
 	ride.at = 0.0
 	_roll_inspection()
-	main.player.global_position = tram.to_global(ride.seat)
+	main.player.global_position = v.to_global(ride.seat)
 
 
-func _tram_step_out() -> void:
+func _street_step_out() -> void:
 	var p = main.player
 	var b: CityBuilder = ride.builder
 	var dest: String = ride.dest
 	p.pose_lock = false
-	p._pose_exit = b.to_global(Vector3(b.tram_stop_x + 2.0, 0.05, CityBuilder.ROAD_HW + 1.2))
+	p._pose_exit = b.to_global(b.exit_point(ride.entry))
 	p.leave_pose()
-	p.rotation.y = PI
+	p.rotation.y = 0.0 if float(ride.entry.lane) < 0.0 else PI
 	var ran: bool = ride.get("run", false)
 	ride = {}
 	_remove_inspector()
@@ -566,10 +644,11 @@ func skip_ride() -> void:
 		_metro_step_out()
 	else:
 		if ride.phase == "seated":
-			_tram_switch()
+			_street_switch()
 			ride.hold = false
 		var e: Dictionary = ride.entry
-		(e.node as Node3D).position.x = ride.builder.tram_stop_x
+		(e.node as Node3D).position.x = e.stop_x
+		e.state = "dwell"
 		e.dwell = 10.0
 		e.door_f = 1.0
-		_tram_step_out()
+		_street_step_out()

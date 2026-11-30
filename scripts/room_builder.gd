@@ -419,6 +419,103 @@ static func set_doors(doors: Array, f: float, side_filter := 0.0) -> void:
 		(d[1] as Node3D).position.z = z + 0.325 + f * 0.62
 
 
+# ================= People waiting for a tram / bus / metro =================
+
+var commuters: Array[NPC] = []
+const COMMUTERS := [
+	{"model": "worker_female", "name": "Anouk", "persona": "nightshift", "voice_hz": 215.0},
+	{"model": "hoodie_male", "name": "Thijs", "persona": "student", "voice_hz": 140.0},
+	{"model": "casual_female", "name": "Priya", "persona": "student", "voice_hz": 235.0},
+	{"model": "business_male", "name": "Dennis", "persona": "business", "voice_hz": 120.0},
+	{"model": "worker_male", "name": "Ruud", "persona": "nightshift", "voice_hz": 112.0},
+	{"model": "punk_female", "name": "Samira", "persona": "local", "voice_hz": 225.0},
+]
+
+## Two people wait at the stop. When the doors open they get in; sometimes someone gets off and walks away.
+## A while later new people are waiting again. `c` is a vehicle entry with node, line, door_bodies,
+## door_out (offset from a door to where you stand) and corridor (the free strip they walk along, z).
+func _crowd(c: Dictionary, waits: Array, exit_to: Vector3, face_yaw: float) -> void:
+	var crowd: Array = []
+	for i in waits.size():
+		var d: Dictionary = (COMMUTERS[(i + absi(hash(str(c.line) + str(name)))) % COMMUTERS.size()] as Dictionary).duplicate()
+		d["recolor"] = {}
+		d["accessory"] = ""
+		var p := NPC.new()
+		p.name = "Commuter_%s_%d" % [c.line, i]
+		add_child(p)
+		p.setup(d)
+		p.speed = randf_range(1.15, 1.4)
+		p.position = waits[i]
+		p.rotation.y = face_yaw
+		commuters.append(p)
+		var m := {"npc": p, "wait": waits[i], "state": "wait", "t": 0.0, "yaw": face_yaw}
+		crowd.append(m)
+		p.arrived.connect(_on_commuter_arrived.bind(m, c))
+	c.crowd = crowd
+	c.crowd_exit = exit_to
+
+
+func _commuter_show(p: NPC, on: bool) -> void:
+	p.visible = on
+	p.body.collision_layer = 1 if on else 0
+
+
+func _crowd_arrive(c: Dictionary) -> void:
+	if not c.has("crowd"):
+		return
+	var n: Node3D = c.node
+	var doors: Array = []
+	for b in c.door_bodies:
+		if str((b as Node3D).get_meta("role", "both")) != "exit":
+			var p := (n.transform * (b as Node3D).transform).origin
+			doors.append(Vector3(p.x, 0, p.z) + (c.door_out as Vector3))
+	for m in c.crowd:
+		var p: NPC = m.npc
+		if (m.state == "wait" or m.state == "return") and not doors.is_empty():
+			var best: Vector3 = doors[0]
+			for d in doors:
+				if (d as Vector3).distance_to(p.position) < best.distance_to(p.position):
+					best = d
+			m.state = "board"
+			var path: Array[Vector3] = [best]
+			p.walk_path(path)
+		elif m.state == "inside" and randf() < 0.6 and not doors.is_empty():
+			m.state = "alight"
+			p.position = doors[randi() % doors.size()]
+			_commuter_show(p, true)
+			var away: Array[Vector3] = [Vector3(p.position.x, 0, float(c.corridor)), c.crowd_exit]
+			p.walk_path(away)
+
+
+func _on_commuter_arrived(m: Dictionary, _c: Dictionary) -> void:
+	var p: NPC = m.npc
+	match str(m.state):
+		"board":
+			m.state = "inside"
+			_commuter_show(p, false)
+		"alight":
+			m.state = "gone"
+			m.t = randf_range(25.0, 60.0)
+			_commuter_show(p, false)
+		"return":
+			m.state = "wait"
+			p.rotation.y = m.yaw
+
+
+func _crowd_tick(c: Dictionary, delta: float) -> void:
+	for m in c.crowd:
+		if m.state != "gone":
+			continue
+		m.t = float(m.t) - delta
+		if float(m.t) <= 0.0:
+			var p: NPC = m.npc
+			m.state = "return"
+			p.position = c.crowd_exit
+			_commuter_show(p, true)
+			var path: Array[Vector3] = [Vector3((m.wait as Vector3).x, 0, float(c.corridor)), m.wait]
+			p.walk_path(path)
+
+
 # ================= Environment =================
 
 func _environment() -> void:

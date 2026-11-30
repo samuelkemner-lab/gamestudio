@@ -126,6 +126,8 @@ static func status(gs: GameState) -> String:
 	var l := state(gs)
 	if not active(gs):
 		return ""
+	if bool(l.late) and int(l.home_visit) >= 0:
+		return "Nico: €%d LATE · Big Jos comes to your place in the morning" % int(l.owed)
 	if bool(l.late):
 		return "Nico: €%d LATE · Big Jos is looking for you" % int(l.owed)
 	return "Nico: €%d by night %d" % [int(l.owed), int(l.due)]

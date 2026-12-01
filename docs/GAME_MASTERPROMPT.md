@@ -137,3 +137,9 @@ Ja, dat kan, en het is verstandig: één chat met zoveel geschiedenis wordt traa
 5. M4–M7 (side hustles, auto, balans), V3–V6, G3–G5.
 6. N1 doorlopend; N2+ pas na het enkelspeler-geheel.
 **Open vragen aan Sam:** referentiebeelden voor graphics · coöp of Remote Rapper · wil je de speler zelf laten rappen of blijft hij producer met een optreden-laag · welke werkstroom start als eerste in een eigen chat.
+
+## 19. Besluiten van Sam (1 dec 2026)
+- Eerste werkstroom in eigen chat: **Geld & progressie (M1–M3)**.
+- Speler = producer, **mag zelf rappen als optie** (Stage-laag, geen verplichting).
+- Multiplayer = **tot 4 spelers in één studio** (co-op), niet Remote Rapper. Gevolg: N2/N3 zijn het doel; host-client via ENet, host is autoriteit, rollen producer/rapper/gast. N1 (state serialiseerbaar, één autoriteit) wordt dus een harde eis voor alle nieuwe code.
+- Graphics: nog geen referenties; Claude stelt 3 richtingen voor.

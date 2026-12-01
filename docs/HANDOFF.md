@@ -74,3 +74,5 @@ Doel van dit bestand: een nieuwe chat kan hiermee direct verder. Lees dit, dan `
 - Gebouwd: Sounds-spoor, sample-bibliotheek, Freedom-gevolgen (v0.24, commit 2a74508). S1b (mic + slepen) klaar in v0.25.
 - Nieuwe wensen (zie `docs/GAME_MASTERPROMPT.md` Deel 2): graphics 2.0 (G1–G5), verhaal + leven als rapper (V1–V6), uitgebreide muziekwinkel (W1–W4), multiplayer (N1–N4, advies: Remote Rapper eerst), werk splitsen over chats (`docs/CHAT_PROMPTS.md`).
 - 1 dec avond: kernrichting vastgelegd in `GAME_MASTERPROMPT.md` §20 (vier studio-tiers, doel = beste producer van stad/land, label klein, co-op opnemen als clip-motor, lokaal opnemen + WAV uploaden). Droomlijst in `FINANCE_MASTERPROMPT.md` moet hierop worden aangepast (studio-tiers i.p.v. label).
+
+- 2 dec: M1a klaar. `cash`+`bank` in GameState (`money` = som, setter: inkomen lost eerst rood af, kosten nemen eerst cash), `Bank` (pay/withdraw/deposit/kaarten/morning), streams → bank, casino cash-only, ATM in de Nachtwinkel. Nog open: menu's die `game.money >= prijs` checken moeten naar `game.can_pay()`; grote aankopen (`money -= cost` in game_state) omzeilen nog pinlimieten.

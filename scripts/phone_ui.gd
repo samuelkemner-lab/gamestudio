@@ -178,7 +178,7 @@ func _header(title: String, sub := "") -> void:
 
 
 func _stats_line() -> String:
-	return "€%d  ·  REP %d  ·  CRED %d" % [_gs.money, _gs.reputation, _gs.street_cred]
+	return "cash €%d  ·  bank €%d  ·  REP %d  ·  CRED %d" % [_gs.cash, _gs.bank, _gs.reputation, _gs.street_cred]
 
 
 func badge_for(id: String) -> int:

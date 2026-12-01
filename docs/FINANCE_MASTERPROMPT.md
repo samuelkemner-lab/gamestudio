@@ -1,6 +1,6 @@
 # FINANCE & PROGRESSION MASTERPROMPT – cash, bank, doelen en side hustles
 
-Status: **ontwerp, nog niets gebouwd** (nov 2026). Eigenaar: Sam. Bouwvolgorde: fases M1–M7 (§9), na elke fase tests + commit.
+Status: **M1a ✅ (cash/bank, `scripts/bank.gd`, kaarten, ATM bij de Nachtwinkel, savemigratie)**; M1b (RAKET-varianten, Pietje, kluis, ATM Centraal, UI-menu's op `can_pay`) en M2–M7 open. Eigenaar: Sam. Bouwvolgorde: fases M1–M7 (§9), na elke fase tests + commit.
 Lees ook: `docs/PROGRESSION_MASTERPLAN.md` (P1–P6, de basis), `docs/STAKES_MASTERPROMPT.md` (Debt, Loan, Rival; de spelregels voor straffen gelden hier ook).
 
 ## 0. Wat Sam vroeg

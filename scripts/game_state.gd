@@ -17,7 +17,25 @@ const PLAQUES := [[25000, "gold"], [100000, "platinum"], [500000, "diamond"]]
 
 const SAVE_PATH := "user://studio_grind_save.json"
 
-var money := 50
+var cash := 50
+var bank := 0  # may go negative up to the card's overdraft (Bank)
+var daily_pin := 0
+var daily_atm := 0
+var card := "basic"
+## Total of both pots. Legacy callers add/subtract this: gains land in cash, costs take cash first.
+var money: int:
+	get:
+		return cash + bank
+	set(v):
+		var d := v - (cash + bank)
+		if d >= 0:
+			var repay := mini(d, maxi(-bank, 0))  # income pays off the overdraft first
+			bank += repay
+			cash += d - repay
+		else:
+			var take := mini(-d, maxi(cash, 0))
+			cash -= take
+			bank -= -d - take
 var reputation := 0
 var street_cred := 0
 var sessions := 0
@@ -361,10 +379,13 @@ func buy_at(upgrade: String, price: int) -> bool:
 	return true
 
 
-func spend(amount: int) -> bool:
-	if money < amount:
+func can_pay(amount: int, method: String = "auto") -> bool:
+	return Bank.can_pay(self, amount, method)
+
+
+func spend(amount: int, method: String = "auto") -> bool:
+	if not Bank.pay(self, amount, method).ok:
 		return false
-	money -= amount
 	changed.emit()
 	save()
 	return true
@@ -433,7 +454,7 @@ func sleep() -> Dictionary:
 		streams_night += s
 		lines.append({"rapper": t.rapper, "stars": t.stars, "streams": s, "euros": euros, "leaked": i == leak, "index": i,
 			"title": str(t.get("title", "Untitled"))})
-	money += earned
+	bank += earned  # streaming royalties are paid into the bank
 	total_streams += streams_night
 	stream_log.append({"day": day, "streams": streams_night, "euros": earned, "momentum": snappedf(momentum, 0.01), "releases": releases})
 	if stream_log.size() > 30:
@@ -446,6 +467,9 @@ func sleep() -> Dictionary:
 		rent = Debt.rent_day(self)
 	var short := money < 0
 	var debt_night := Debt.morning(self)
+	var bank_line := Bank.morning(self)  # after Debt: arrears have left the account by then
+	if bank_line != "":
+		message("Kadebank", bank_line)
 	var loan_night := Loan.morning(self)
 	var rival_lines := Rival.morning(self)
 	minutes = 22 * 60
@@ -476,7 +500,11 @@ func sleep() -> Dictionary:
 
 
 func reset() -> void:
-	money = 50
+	cash = 50
+	bank = 0
+	daily_pin = 0
+	daily_atm = 0
+	card = "basic"
 	reputation = 0
 	street_cred = 0
 	sessions = 0
@@ -528,7 +556,7 @@ func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({
-			"money": money, "reputation": reputation, "street_cred": street_cred,
+			"money": money, "cash": cash, "bank": bank, "daily_pin": daily_pin, "daily_atm": daily_atm, "card": card, "reputation": reputation, "street_cred": street_cred,
 			"sessions": sessions, "tracks": tracks, "day": day, "upgrades": upgrades,
 			"booked_today": booked_today, "total_streams": total_streams,
 			"buffs": buffs, "casino_net": casino_net, "weather": weather,
@@ -546,7 +574,16 @@ func load_game() -> void:
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if d is Dictionary:
-		money = int(d.get("money", money))
+		var total := int(d.get("money", money))
+		if d.has("cash"):
+			cash = int(d.cash)
+			bank = int(d.get("bank", total - cash))
+		else:  # saves from before M1: the old total goes to the bank, €50 of it in cash
+			cash = clampi(total, 0, 50)
+			bank = total - cash
+		daily_pin = int(d.get("daily_pin", 0))
+		daily_atm = int(d.get("daily_atm", 0))
+		card = str(d.get("card", "basic"))
 		reputation = int(d.get("reputation", 0))
 		street_cred = int(d.get("street_cred", 0))
 		sessions = int(d.get("sessions", 0))

@@ -2129,6 +2129,7 @@ func _test_sounds(main: Node) -> void:
 	check((seq.project.track_of_type("sound").regions as Array).size() == before and seq.project.samples.is_empty(), "undo removes the sound and its registration")
 	_test_mic_and_import(main)
 	_test_freedom()
+	_test_bank()
 
 
 ## S1b: mic over the beat (fake input), dragging files in.
@@ -3181,3 +3182,66 @@ func _test_daw_f1(seq: Sequencer) -> void:
 		kd.pressed = true
 		check(sv.handle_key(kd) and seq.project.track_of_type("beat").regions.size() == n0 + 1, "Ctrl+D duplicates the selected region")
 	seq.restore(seq._saved)
+
+
+## M1: cash/bank split, pin and ATM limits, overdraft, cards, save migration.
+func _test_bank() -> void:
+	var gs := GameState.new()
+	gs.persist = false
+	gs.reset()
+	check(gs.cash == 50 and gs.bank == 0 and gs.money == 50, "new game: €50 cash, empty bank")
+	gs.money += 100
+	check(gs.cash == 150 and gs.money == 150, "legacy income lands in cash")
+	gs.money -= 30
+	check(gs.cash == 120, "legacy costs take cash first")
+	# deposit and withdraw
+	check(Bank.deposit(gs, 100) and gs.cash == 20 and gs.bank == 100, "deposit moves cash to the bank")
+	check(not Bank.deposit(gs, 500), "cannot deposit more than you carry")
+	check(Bank.withdraw(gs, 40) and gs.cash == 60 and gs.bank == 60 and Bank.atm_left(gs) == 210, "ATM withdraws within the daily limit")
+	check(not Bank.withdraw(gs, 300), "ATM refuses above the daily limit")
+	# pin limit
+	gs.bank = 1000
+	gs.cash = 0
+	check(gs.spend(100), "auto pays by pin under the limit")
+	check(gs.bank == 900 and gs.daily_pin == 100 and Bank.pin_left(gs) == 50, "pin use counts against the day")
+	check(not gs.spend(80, "pin") and Bank.note.contains("LIMIT"), "pin over the daily limit is refused with a message")
+	check(gs.spend(80, "transfer") and gs.bank == 820, "a transfer ignores the pin limit")
+	gs.cash = 80
+	check(gs.spend(80) and gs.cash == 0 and gs.bank == 820, "auto falls back to cash when pin is over the limit")
+	check(not gs.spend(80, "cash"), "cash needs cash")
+	# overdraft
+	gs.bank = 100
+	gs.cash = 0
+	check(gs.spend(300, "transfer") and gs.bank == -200, "transfer may go into the red (Basic: -€250)")
+	check(not gs.spend(100, "transfer"), "and not beyond the overdraft")
+	gs.bank = -200
+	var line := Bank.morning(gs)
+	check(gs.bank == -202 and line.contains("interest") and gs.daily_pin == 0 and gs.daily_atm == 0, "morning: overdraft interest and fresh limits")
+	# card upgrades
+	gs.bank = 2000
+	gs.reputation = 30
+	gs.stats.rich_nights = 2
+	Bank.morning(gs)
+	check(gs.card == "plus", "Plus card after REP 30 and 3 nights with €1.000+")
+	check(Bank.pin_left(gs) == 400, "Plus raises the pin limit")
+	check(not Bank.eligible(gs, "black"), "Black is not for the bedroom studio")
+	# streams go to the bank
+	gs.reset()
+	check(gs.card == "basic" and gs.bank == 0, "reset gives a clean slate")
+	# save migration: a pre-M1 save has only `money`
+	var f := GameState.new()
+	f.persist = true
+	var path := GameState.SAVE_PATH
+	var backup := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+	var w := FileAccess.open(path, FileAccess.WRITE)
+	w.store_string(JSON.stringify({"money": 400, "reputation": 5}))
+	w.close()
+	f.load_game()
+	check(f.money == 400 and f.cash == 50 and f.bank == 350, "old save: total kept, €50 in cash, the rest in the bank")
+	f.persist = false
+	if backup != "":
+		var b := FileAccess.open(path, FileAccess.WRITE)
+		b.store_string(backup)
+		b.close()
+	else:
+		DirAccess.remove_absolute(path)

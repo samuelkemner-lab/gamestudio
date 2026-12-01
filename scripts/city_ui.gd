@@ -201,6 +201,34 @@ func _music() -> void:
 
 # ---------- Coffeeshop / snackbar / night shop ----------
 
+## The cash machine by the night shop door: withdraw within today's limit, deposit without one.
+func _atm() -> void:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	for amount in [50, 100, 250]:
+		var w := UIKit.button("€%d" % amount, Color("2f6b9a"), 15)
+		w.disabled = amount > Bank.atm_left(game) or game.bank < amount
+		w.pressed.connect(func():
+			if Bank.withdraw(game, amount):
+				message.emit("Withdrew €%d." % amount)
+			else:
+				message.emit(Bank.note)
+			game.changed.emit()
+			open(shop_id, game))
+		box.add_child(w)
+	var dep := UIKit.button("DEPOSIT ALL", Color("2f6b9a"), 15)
+	dep.disabled = game.cash <= 0
+	dep.pressed.connect(func():
+		var n := game.cash
+		if Bank.deposit(game, n):
+			message.emit("Deposited €%d." % n)
+		game.changed.emit()
+		open(shop_id, game))
+	box.add_child(dep)
+	_row("ATM  ·  cash €%d  ·  bank €%d" % [game.cash, game.bank],
+		"%s card: €%d left to withdraw today, pin €%d left. Withdraw cash for cash-only places; the bank pays out streams and keeps it safe from Big Jos." % [Bank.spec(game).name, Bank.atm_left(game), Bank.pin_left(game)], box)
+
+
 func _menu(m: Dictionary) -> void:
 	_col.add_child(UIKit.wrap_label(str(m.get("intro", "")), 14, UIKit.DIM, 620))
 	for it in m.get("items", []):
@@ -215,7 +243,7 @@ func _menu(m: Dictionary) -> void:
 				b.text += "  (%d)" % have
 		elif maxed:
 			b.text = "HAVE IT"
-		b.disabled = maxed or game.money < int(it.price)
+		b.disabled = maxed or not game.can_pay(int(it.price))
 		b.pressed.connect(func():
 			if game.spend(int(it.price)):
 				if it.has("item"):
@@ -228,6 +256,8 @@ func _menu(m: Dictionary) -> void:
 					message.emit(_buff_text(it))
 				open(shop_id, game))
 		_row(str(it.name), str(it.desc), b)
+	if shop_id == "nightshop":
+		_atm()
 	if shop_id == "snackbar" and Vitals.count(game, "vis") > 0:
 		var n := Vitals.count(game, "vis")
 		var sell := UIKit.button("SELL  €%d" % (n * FISH_PRICE), Color("2f6b9a"), 15)
@@ -401,7 +431,7 @@ func _net_text() -> String:
 
 
 func spin_slots(bet: int) -> Dictionary:
-	if _spinning or not game.spend(bet):
+	if _spinning or not game.spend(bet, "cash"):
 		return {}
 	var res := Casino.spin_slots(_rng, bet)
 	_spinning = true
@@ -427,7 +457,7 @@ func spin_slots(bet: int) -> Dictionary:
 
 func spin_roulette(choice: String) -> Dictionary:
 	var bet := _roul_bet
-	if _spinning or not game.spend(bet):
+	if _spinning or not game.spend(bet, "cash"):
 		return {}
 	var res := Casino.spin_roulette(_rng, bet, choice)
 	_spinning = true

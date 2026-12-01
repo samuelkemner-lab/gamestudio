@@ -2607,7 +2607,7 @@ func show_toast(text: String) -> void:
 
 
 func _update_stats() -> void:
-	stats_label.text = "€ %d     REP %d     CRED %d" % [game.money, game.reputation, game.street_cred]
+	stats_label.text = "CASH €%d   BANK €%d     REP %d     CRED %d" % [game.cash, game.bank, game.reputation, game.street_cred]
 
 
 # ---------- Title screen ----------

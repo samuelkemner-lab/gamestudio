@@ -74,3 +74,66 @@ Volgende stappen: screenshots LOOPR-tabs → F4c (automation, master) → Financ
 | Geld, doelen, hustles | `docs/FINANCE_MASTERPROMPT.md`, `docs/PROGRESSION_MASTERPLAN.md` |
 | Stadsleven | `docs/CITY_LIFE_MASTERPROMPT.md` |
 | Code: sounds/vrijheid | `scripts/daw/samples.gd`, `scripts/daw/freedom.gd`, `scripts/session.gd` |
+
+---
+
+# DEEL 2 – Uitbreidingen (1 dec 2026)
+
+Nieuwe wensen van Sam: betere graphics, verhaallijn met het leven van een rapper, multiplayer, een uitgebreide muziekwinkel, en het werk splitsen over meerdere chats. Per onderdeel: doel, ontwerp, fases, risico's. Fases hebben eigen letters zodat chats ze los kunnen oppakken.
+
+## 13. Graphics 2.0 (fases G1–G5)
+**Doel:** de game moet er in een screenshot uitzien als een echte indie, niet als een prototype. Richting blijft *grounded stylized realism, natte nacht in Rotterdam, neon als accent* (`docs/ART_DIRECTION.md` + `REALISM_MASTERPROMPT.md` blijven leidend).
+- **G1 Slaapkamer als hero-scene.** Dit is waar de speler 80% van de tijd zit. Fotografie-niveau licht (key/fill/rim per lamp, monitorgloed, volumetrische mist door het raam), PBR op alle grote vlakken, decals (vlekken, kabels, stickers), rommel-props met karakter, dieptescherpte en subtiele bewegingsonscherpte in LOOPR-focus.
+- **G2 Personages.** Rappers van "Kenney-blokjes" naar Quaternius-proporties met eigen gezicht, kleding en animaties (zie STAKES: gezichten, outfits, idles). Lip-sync, oogcontact, kleine reacties op je beat.
+- **G3 Stad.** Gevels 2.0 en skyline zijn er; nu straatniveau: natte straatstenen met reflecties, rook, stoom uit putdeksels, neonreflecties, drukte per tijdstip, verlichte etalages. Performance-budget per gebied bewaken (`tools/audit_scene.gd`).
+- **G4 UI en LOOPR-look.** Eigen LOOPR-identiteit (geen BandLab/FL-kopie): consistente iconen, animaties op knoppen, meters met glow, duidelijke typografie. Zelfde stijl voor telefoon (GRIND OS) en winkelpanelen.
+- **G5 Post-processing en kwaliteit.** Kwaliteitsniveaus Low/High (F9), AgX-tonemapping, SSAO/SSR/SDFGI waar het kan, filmkorrel en vignet subtiel; instelbaar. Doel: 60 fps op middenklasse-pc op High in de kamer.
+- **Werkwijze:** vóór elke visuele taak ART_DIRECTION lezen; elke wijziging met screenshot toetsen aan de checklist (SDFGI-screenshots duren ±3 min op lavapipe: losse views renderen). **Ik vraag Sam om 3–5 referentiebeelden** (games/films/foto's) zodat "beter" concreet is. Zonder referentie gokt Claude op smaak.
+- **Risico:** grafische ambitie kost snel tijd zonder gameplay-winst. Advies: G1 en G2 eerst (grootste effect), G3–G5 daarna.
+
+## 14. Verhaallijn en het leven van een rapper (fases V1–V6, doc: `docs/STORY_MASTERPROMPT.md` te schrijven)
+**Doel:** een rode draad die de systemen (rappers, geld, schulden, stad) verbindt, zonder de vrijheid af te nemen. Verhaal = **hoofdstukken met doelen en keuzes**, geen lineaire cutscene-game. Toon: grappig, rauw, Rotterdams.
+**Structuur (5 bedrijven):**
+1. **Slaapkamer.** SoundCloud-nobody, eerste rapper (Big Earl), huur betalen, eerste release. Doel: eerste 1.000 streams.
+2. **De Buurt.** Eerste track die aanslaat, Nico en schulden, rivaal DJ Kopie verschijnt, eerste feature. Doel: REP 10, eerste hit in de WAVR-charts.
+3. **De Scene.** Clubs, optredens, labelscouts, beef, leaks. Je moet kiezen: meebewegen met de rappers of je eigen sound bouwen.
+4. **De Industrie.** Labeldeal (geld + controle kwijt) of onafhankelijk (arm + vrij). Eigen label oprichten (Droomlijst: label €30k). Rivaal wordt vijand of partner.
+5. **Legacy.** Platina, Vonk GT, studio-pand, eigen artiesten ontdekken. Meerdere eindes volgens keuzes (cred vs. geld vs. loyaliteit).
+**Het leven van een rapper (de speler wordt zelf artiest):** na bedrijf 2 ontgrendelt "Studio → Stage": je neemt je eigen stem op (de mic-opname uit S1b is hier de basis), speelt optredens (korte ritme-/timingspelletjes zoals BEAT DROP), doet interviews, social media, merch, beef en comebacks. **Advies:** maak dit een *tweede laag* naast de producerscarrière, geen tweede volledige game. Eerst de producerloop verhaalsmatig sluiten (V1–V3), dan Stage (V4–V5).
+**Fases:** V1 hoofdstukkenstructuur + missielogboek (telefoon-app) + het vaste personeel van NPC's met eigen lijnen · V2 bedrijf 1–2 uitgeschreven met keuzes · V3 rivaal, labels, scouts · V4 Stage: eigen opnames + optredens · V5 merch, interviews, social · V6 eindes en New Game+.
+**Regels:** elke keuze heeft een zichtbaar gevolg (zelfde STAKES-regels: voorzienbaar, herstelbaar, zichtbaar, zelf veroorzaakt, grappig). Geen echte artiesten of merken; fictieve namen.
+
+## 15. Uitgebreide muziekwinkel (fases W1–W4)
+**Doel:** de plek waar je geld heen brengt en waar progressie voelbaar wordt. Maas Sound (nu een stub) wordt een **winkel met meerdere afdelingen** en eigen personeel.
+- **Afdelingen:** Keys & synths · Drums & pads · Microfoons & interfaces (beïnvloedt `mic_pro`, take-kwaliteit) · Monitors & akoestiek · Sound-packs en sample-cd's (de LOOPR-packs: meme, street, later drill, boom bap, lofi, vocal chops) · Vinyl-bak / Crate (loops en samples, deels *ongecleared* = risico) · Tweedehands-hoek (flippen, onderhandelen) · Reparatie (kapotte apparatuur) · Lessen (XP, bond).
+- **Proefhokjes:** je kunt een pack of instrument eerst beluisteren (preview in de winkel, zelfde `Samples`/`Shop`-API) voordat je koopt.
+- **Personeel:** een vaste verkoper met persoonlijkheid die je leert kennen (korting bij bond, tips over rappers), plus een rivaliserende klant.
+- **Voorraad en prijzen:** wekelijkse rotatie, aanbiedingen, uitverkocht, tweedehands met slijtage. Alles via `Shop.ITEMS` zodat Gear-app en Wax & Wires automatisch meedoen. Geld via het financiële systeem (cash/pin; afbetalen via Kadebank).
+- **Effect op gameplay:** hardware = stats (mic, monitors = +score, akoestiek), packs = LOOPR-functies, instrumenten = nieuwe geluiden. Alles heeft een concreet voordeel of grappig nadeel.
+- **Fases:** W1 winkelinterieur als gebied (gebouw, personeel, kassa) + afdelingen met huidige items · W2 proefhokjes en voorraadrotatie · W3 tweedehands, flippen, reparatie · W4 lessen, uitverkopen, seizoensacties. Ontwerp-doc te schrijven: `docs/MUSIC_STORE_MASTERPROMPT.md`.
+
+## 16. Multiplayer (fases N1–N4) – **eerst eerlijk advies**
+Multiplayer is het grootste risico in dit project: de hele simulatie (GameState, rappers, Takes, sequencer) is single-player en save-gebaseerd. Een wereld die voor meerdere spelers klopt is een herbouw, geen feature.
+**Advies:** niet nu bouwen. Eerst het enkelspeler-deel af (financiën, verhaal, winkel). Daarna een **kleine, goedkope coöp-variant** in plaats van een online wereld:
+- **N1 Voorbereiding (kan nu al goedkoop).** State serialiseerbaar houden (is bijna zo: `DawProject` is pure dictionaries/JSON, `GameState` heeft save), geen globale toestand in nieuwe code, besluiten via één plek (autoriteit). Alles wat nieuw wordt gebouwd blijft deterministisch of geseed.
+- **N2 Studio Duo (lokaal/direct).** Twee spelers in dezelfde kamer: één producer (LOOPR), één rapper (mic, takes). Godot high-level multiplayer (ENet), host + gast, directe verbinding via IP. Kosten: €0. Beperking: poort doorsturen of VPN.
+- **N3 Gedeelde LOOPR-sessie.** Project-snapshots/diffs repliceren (project is JSON; edit() is al één undo-stap = één bericht). De sequencer speelt lokaal, host is autoriteit voor klok en bewerkingen.
+- **N4 Online zonder eigen server.** Alleen met een gratis relay of signalling (bijv. Supabase Realtime binnen het gratis plan) of WebRTC; **betaalde relay/server pas na akkoord en kostenoverzicht van Sam**. Alternatief: asynchroon "Remote Rapper": stuur je beat, vriend neemt op, stuurt de WAV terug (bestand/Supabase Storage), past in de Sounds-laag.
+- **Niet doen:** persistente online wereld, matchmaking, ranglijsten met anti-cheat, in-game aankopen met echt geld. Dat is een live-service en past niet bij dit budget.
+- **Beslissing voor Sam:** coöp-duo (N2/N3) of liever asynchroon Remote Rapper? Mijn voorkeur: Remote Rapper eerst (goedkoop, werkt over het internet), coöp later.
+
+## 17. Werk splitsen over meerdere chats
+Ja, dat kan, en het is verstandig: één chat met zoveel geschiedenis wordt traag en vergeet details. Een chat begint altijd koud; de voortzetting zit in de repo. Daarom:
+- **Eén bron van waarheid:** `CLAUDE.md` (regels/structuur), `docs/GAME_MASTERPROMPT.md` (visie), `docs/HANDOFF.md` (status), plus één doc per werkstroom.
+- **Werkstromen (elk eigen chat):** A LOOPR en audio · B Geld en progressie · C Graphics en wereld · D Verhaal en personages · E Winkel · F Multiplayer (later). Eigen bestanden en branch per stroom, zodat ze elkaar niet breken. Kant-en-klare startprompts staan in `docs/CHAT_PROMPTS.md`.
+- **Integratie:** één chat (of Sam) voegt branches samen; altijd `tests/run.sh` → `RESULT: PASS` vóór mergen. Gedeelde bestanden (`main.gd`, `game_state.gd`, `shop.gd`) alleen in kleine, snelle commits wijzigen en direct pushen om conflicten te voorkomen.
+- **Gelijktijdig werken:** drie chats tegelijk is prima als ze andere bestanden raken. Hoe meer ze `game_state.gd` en `main.gd` delen, hoe groter het conflictrisico.
+
+## 18. Aangepaste volgorde (advies)
+1. S1b (mic-opname + slepen): basis voor Stage en Remote Rapper.
+2. M1–M3 (cash/bank, Kadebank, Droomlijst): geeft het spel een doel.
+3. G1–G2 (slaapkamer en personages): grootste visuele winst.
+4. W1–W2 (winkelinterieur) en V1–V2 (hoofdstukken 1–2): verhaal en winkel samen, ze voeden elkaar.
+5. M4–M7 (side hustles, auto, balans), V3–V6, G3–G5.
+6. N1 doorlopend; N2+ pas na het enkelspeler-geheel.
+**Open vragen aan Sam:** referentiebeelden voor graphics · coöp of Remote Rapper · wil je de speler zelf laten rappen of blijft hij producer met een optreden-laag · welke werkstroom start als eerste in een eigen chat.

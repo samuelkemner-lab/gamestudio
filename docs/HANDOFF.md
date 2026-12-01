@@ -69,3 +69,7 @@ Doel van dit bestand: een nieuwe chat kan hiermee direct verder. Lees dit, dan `
 | Takes/vocal/PitchFix | `scripts/daw/takes.gd`, `scripts/voice_synth.gd` |
 | Audiokern + FX | `scripts/sequencer.gd`, `scripts/daw/project.gd` |
 | Shop/packs | `scripts/shop.gd` |
+
+## 9. Update 1 dec 2026
+- Gebouwd: Sounds-spoor, sample-bibliotheek, Freedom-gevolgen (v0.24, commit 2a74508). S1b (mic + slepen) nog open.
+- Nieuwe wensen (zie `docs/GAME_MASTERPROMPT.md` Deel 2): graphics 2.0 (G1–G5), verhaal + leven als rapper (V1–V6), uitgebreide muziekwinkel (W1–W4), multiplayer (N1–N4, advies: Remote Rapper eerst), werk splitsen over chats (`docs/CHAT_PROMPTS.md`).

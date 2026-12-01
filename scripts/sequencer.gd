@@ -18,6 +18,11 @@ signal take_done(rec: Dictionary)  # a vocal take reached the end of its range
 signal take_aborted  # stopped (or crashed) mid-take
 signal fx_changed  # an insert effect, a preset or a pack changed
 signal tune_changed  # PitchFix touched (also by undo/redo and loading)
+signal mic_changed(active: bool, result: Dictionary)  # a mic recording started, or stopped with {ok, region, msg}
+
+const MIC_BUS := "Mic"
+const MIC_INPUT_LATENCY := 0.04  # seconds the interface adds on top of the output latency
+const MIC_MAX_SECONDS := 60.0
 
 const TRACKS: Array[String] = ["Kick", "Snare", "Hi-hat", "Clap", "808"]
 const BASS := 4  # index of the 808 track
@@ -99,6 +104,9 @@ var _sound: AudioStreamPlayer  # the Sounds track
 var _sound_region := -1
 var _sound_on := false
 var _preview: AudioStreamPlayer
+var mic_fake := PackedFloat32Array()  # tests: what the "microphone" hears (empty = the real one)
+var _mic := {}  # a mic recording in progress: {tick, fx}
+var _mic_player: AudioStreamPlayer
 var _vocal_on := false
 var _vocal_region := -1
 var _vocal_render := {}
@@ -1120,6 +1128,8 @@ func play() -> void:
 
 
 func stop() -> void:
+	if not _mic.is_empty():
+		stop_mic(false)
 	playing = false
 	_pending.clear()
 	count_in = 0
@@ -1294,14 +1304,22 @@ func preview_sample(a: Dictionary) -> void:
 
 
 ## Put a sample on the Sounds track at a tick (one undo step). Returns the region id or -1.
-func add_sound(meta: Dictionary, tick: int) -> int:
-	var a := Samples.audio(int(meta.get("id", -1)), meta) if str(meta.get("src", "")) != "builtin" else Samples.builtin(str(meta.key))
-	if a.is_empty():
+## A sample that is already in the project (it has an id) is reused. New audio comes along as `buf` (mic, WAV)
+## or `file` {ext, bytes} (OGG/MP3) and is stored under the new id.
+func add_sound(meta: Dictionary, tick: int, buf := PackedFloat32Array(), file := {}) -> int:
+	var dur := float(Samples.builtin(str(meta.key)).dur) if str(meta.get("src", "")) == "builtin" else float(meta.get("dur", 0.0))
+	if dur <= 0.0:
 		return -1
 	var tid := int(project.track_of_type("sound").id)
 	var res = edit(func():
-		var id := project.add_sample(meta)
-		var ticks := maxi(int(ceil(float(a.dur) / step_length() * DawProject.TPS)), DawProject.MIN_LEN)
+		var id := int(meta.get("id", -1))
+		if project.sample(id).is_empty():
+			id = project.add_sample(meta)
+			if not buf.is_empty():
+				Samples.store(id, buf)
+			elif not file.is_empty():
+				Samples.store_bytes(id, str(file.ext), file.bytes)
+		var ticks := maxi(int(ceil(dur / step_length() * DawProject.TPS)), DawProject.MIN_LEN)
 		var rid := project.add_region(tid, project.snap_tick(tick, "step"), ticks, id)
 		var r := project.region(rid)
 		if not r.is_empty():
@@ -1309,6 +1327,132 @@ func add_sound(meta: Dictionary, tick: int) -> int:
 			r.name = str(meta.get("name", ""))
 		return rid)
 	return int(res) if res != null else -1
+
+
+# ---------- your own sound: mic and files ----------
+
+func mic_available() -> bool:
+	return not mic_fake.is_empty() or (bool(ProjectSettings.get_setting("audio/driver/enable_input", false)) and AudioServer.get_input_device_list().size() > 0)
+
+
+func recording_mic() -> bool:
+	return not _mic.is_empty()
+
+
+## Seconds of mic recorded so far (for the button).
+func mic_seconds() -> float:
+	return 0.0 if _mic.is_empty() else float(Time.get_ticks_msec() - int(_mic.t0)) / 1000.0
+
+
+## Record the mic over the beat: the transport starts from the playhead and the recording lands there. False = no mic or busy.
+func start_mic() -> bool:
+	if not _mic.is_empty() or not rec.is_empty() or not mic_available():
+		return false
+	var fx: AudioEffectRecord = null
+	if mic_fake.is_empty():
+		fx = _mic_effect()
+		_mic_player.play()
+		fx.set_recording_active(true)
+	song_mode = true
+	if not playing:
+		play()
+	_mic = {"tick": (play_step if play_step >= 0 else start_step) * DawProject.TPS, "fx": fx, "t0": Time.get_ticks_msec()}
+	mic_changed.emit(true, {})
+	return true
+
+
+## Stop the mic and put what it heard on the Sounds track where it started (latency-corrected).
+## Returns {ok, region, msg}; `msg` is for the player when nothing came out.
+func stop_mic(stop_transport := true) -> Dictionary:
+	if _mic.is_empty():
+		return {"ok": false, "region": -1, "msg": ""}
+	var m := _mic
+	_mic = {}
+	var buf := PackedFloat32Array()
+	if m.fx != null:
+		var fx: AudioEffectRecord = m.fx
+		fx.set_recording_active(false)
+		_mic_player.stop()
+		buf = Samples.from_recording(fx.get_recording())
+	else:
+		buf = mic_fake
+	if playing and stop_transport:
+		stop()
+	var lag := 0.0 if m.fx == null else AudioServer.get_output_latency() + MIC_INPUT_LATENCY
+	buf = Samples.trim_start(buf, lag)
+	if buf.size() > int(MIC_MAX_SECONDS * Samples.RATE):
+		buf.resize(int(MIC_MAX_SECONDS * Samples.RATE))
+	if Samples.peak(buf) < 0.01:
+		var quiet := {"ok": false, "region": -1, "msg": "The mic heard nothing. Check your input device."}
+		mic_changed.emit(false, quiet)
+		return quiet
+	var n := 1
+	for k in project.samples:
+		if str(project.samples[k].get("src", "")) == "mic":
+			n += 1
+	var meta := {"src": "mic", "name": "Mic %d" % n, "dur": float(buf.size()) / Samples.RATE, "cleared": true}
+	var rid := add_sound(meta, int(m.tick), buf)
+	var done := {"ok": rid > 0, "region": rid, "msg": ""}
+	mic_changed.emit(false, done)
+	return done
+
+
+## A file dropped on the window: WAV (read here), OGG or MP3 (played as is). It is not yours, so `cleared` is false.
+## Returns {ok, region, msg}.
+func import_file(path: String, tick: int) -> Dictionary:
+	var ext := path.get_extension().to_lower()
+	var base := path.get_file()
+	if ext not in Samples.IMPORT_EXT:
+		return {"ok": false, "region": -1, "msg": "%s: LOOPR plays WAV, OGG and MP3." % base}
+	if not FileAccess.file_exists(path) or FileAccess.get_file_as_bytes(path).size() > Samples.MAX_IMPORT_BYTES:
+		return {"ok": false, "region": -1, "msg": "%s is missing or too big (max 25 MB)." % base}
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var meta := {"src": "import", "name": base.get_basename().left(24), "cleared": false}
+	var rid := -1
+	if ext == "wav":
+		var buf := Samples.parse_wav(bytes)
+		if buf.is_empty():
+			return {"ok": false, "region": -1, "msg": "%s is not a WAV LOOPR can read (PCM only)." % base}
+		if float(buf.size()) / Samples.RATE > Samples.MAX_IMPORT_SECONDS:
+			return {"ok": false, "region": -1, "msg": "%s is longer than %d s." % [base, int(Samples.MAX_IMPORT_SECONDS)]}
+		meta.dur = float(buf.size()) / Samples.RATE
+		rid = add_sound(meta, tick, buf)
+	else:
+		var tmp := "user://_import_check.%s" % ext
+		var f := FileAccess.open(tmp, FileAccess.WRITE)
+		if f == null:
+			return {"ok": false, "region": -1, "msg": "Could not read %s." % base}
+		f.store_buffer(bytes)
+		f.close()
+		var st := Samples.load_compressed(tmp)
+		DirAccess.remove_absolute(tmp)
+		if st == null or st.get_length() <= 0.0:
+			return {"ok": false, "region": -1, "msg": "%s is not a file LOOPR can play." % base}
+		if st.get_length() > Samples.MAX_IMPORT_SECONDS:
+			return {"ok": false, "region": -1, "msg": "%s is longer than %d s." % [base, int(Samples.MAX_IMPORT_SECONDS)]}
+		meta.dur = st.get_length()
+		meta.ext = ext
+		rid = add_sound(meta, tick, PackedFloat32Array(), {"ext": ext, "bytes": bytes})
+	return {"ok": rid > 0, "region": rid, "msg": "" if rid > 0 else "Could not add %s." % base}
+
+
+## The Mic bus (muted: you hear yourself through the room, not through the game) with its recorder.
+func _mic_effect() -> AudioEffectRecord:
+	var idx := AudioServer.get_bus_index(MIC_BUS)
+	if idx == -1:
+		idx = AudioServer.bus_count
+		AudioServer.add_bus(idx)
+		AudioServer.set_bus_name(idx, MIC_BUS)
+		AudioServer.set_bus_mute(idx, true)
+		var fx := AudioEffectRecord.new()
+		fx.format = AudioStreamWAV.FORMAT_16_BITS
+		AudioServer.add_bus_effect(idx, fx)
+	if _mic_player == null:
+		_mic_player = AudioStreamPlayer.new()
+		_mic_player.stream = AudioStreamMicrophone.new()
+		_mic_player.bus = MIC_BUS
+		add_child(_mic_player)
+	return AudioServer.get_bus_effect(idx, 0) as AudioEffectRecord
 
 
 func _play_vocal(r: Dictionary, at: float) -> void:

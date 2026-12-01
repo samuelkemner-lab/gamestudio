@@ -1,6 +1,6 @@
 # LOOPR Sounds, opnemen en vrijheid (masterprompt)
 
-Status: ontwerp ✅ · S1a (bibliotheek, Sounds-spoor, tab, packs) ✅ · S1b (mic-opname + slepen) ⏳ · S2 (Freedom) ✅
+Status: ontwerp ✅ · S1a (bibliotheek, Sounds-spoor, tab, packs) ✅ · S1b (mic-opname + slepen) ✅ (v0.25) · S2 (Freedom) ✅
 
 ## Doel
 1. **Gebruiksvriendelijk** (BandLab-gevoel): een Sounds-tab waar je alles hoort, aanklikt en op de tijdlijn zet. Geen handleiding nodig.

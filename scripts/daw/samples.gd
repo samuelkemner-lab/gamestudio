@@ -27,6 +27,10 @@ const BUILTIN := {
 	"doorbell": {"name": "Doorbell", "cat": "Street", "pack": "sound_street", "tags": ""},
 }
 const CATS := ["Basics", "Meme", "Street"]
+const COMPRESSED := ["ogg", "mp3"]  # imports we play as they are
+const IMPORT_EXT := ["wav", "ogg", "mp3"]
+const MAX_IMPORT_BYTES := 25_000_000
+const MAX_IMPORT_SECONDS := 120.0
 
 static var _cache := {}  # key or "u<id>" → {buf, stream, peaks, dur}
 
@@ -61,6 +65,14 @@ static func audio(id: int, meta: Dictionary) -> Dictionary:
 	var ck := "u%d" % id
 	if _cache.has(ck):
 		return _cache[ck]
+	var ext := str(meta.get("ext", "wav"))
+	if ext in COMPRESSED:
+		var cs := load_compressed("%s/%d.%s" % [DIR, id, ext])
+		if cs == null:
+			return {}
+		var co := {"buf": PackedFloat32Array(), "stream": cs, "peaks": PackedFloat32Array(), "dur": cs.get_length()}
+		_cache[ck] = co
+		return co
 	var buf := load_wav("%s/%d.wav" % [DIR, id])
 	if buf.is_empty():
 		return {}
@@ -84,6 +96,61 @@ static func store(id: int, buf: PackedFloat32Array) -> void:
 	f.store_buffer(wav_bytes(buf))
 	f.close()
 	_cache.erase("u%d" % id)
+
+
+## Keep an OGG/MP3 file as it is (no waveform): copied to user://samples/<id>.<ext>.
+static func store_bytes(id: int, ext: String, bytes: PackedByteArray) -> bool:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var f := FileAccess.open("%s/%d.%s" % [DIR, id, ext], FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_buffer(bytes)
+	f.close()
+	_cache.erase("u%d" % id)
+	return true
+
+
+## An OGG or MP3 file as a stream (null = not understood).
+static func load_compressed(path: String) -> AudioStream:
+	if not FileAccess.file_exists(path):
+		return null
+	match path.get_extension().to_lower():
+		"ogg":
+			return AudioStreamOggVorbis.load_from_file(path)
+		"mp3":
+			var s := AudioStreamMP3.new()
+			s.data = FileAccess.get_file_as_bytes(path)
+			return s if s.get_length() > 0.0 else null
+	return null
+
+
+## What AudioEffectRecord captured (16-bit, mono or stereo, any rate) as mono floats at RATE.
+static func from_recording(w: AudioStreamWAV) -> PackedFloat32Array:
+	if w == null or w.format != AudioStreamWAV.FORMAT_16_BITS or w.data.size() < 4:
+		return PackedFloat32Array()
+	var ch := 2 if w.stereo else 1
+	var frames := w.data.size() / (2 * ch)
+	var mono := PackedFloat32Array()
+	mono.resize(frames)
+	for i in frames:
+		var acc := 0.0
+		for c in ch:
+			acc += float(w.data.decode_s16((i * ch + c) * 2)) / 32768.0
+		mono[i] = acc / ch
+	return _resample(mono, w.mix_rate)
+
+
+## Drop the first `seconds` (the latency between playing the beat and hearing yourself back).
+static func trim_start(buf: PackedFloat32Array, seconds: float) -> PackedFloat32Array:
+	var n := mini(int(seconds * RATE), buf.size())
+	return buf.slice(n) if n > 0 else buf
+
+
+static func peak(buf: PackedFloat32Array) -> float:
+	var m := 0.0
+	for v in buf:
+		m = maxf(m, absf(v))
+	return m
 
 
 static func _wav(buf: PackedFloat32Array) -> AudioStreamWAV:

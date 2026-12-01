@@ -82,6 +82,8 @@ var _fix_info: Label
 var _fx_track := 3  # the project track the FX tab edits (index into project.tracks; starts on Vocal)
 var _fx_box: VBoxContainer
 var _sound_box: VBoxContainer
+var _mic_btn: Button
+var _sound_note := ""  # last thing the Sounds tab has to say (a recording, an import, a refusal)
 var _comp_label: Label
 var _takes_notes: VBoxContainer
 var _takes_empty: Label
@@ -1323,8 +1325,48 @@ func _build_sounds() -> Control:
 	wrap.add_child(_sound_box)
 	seq.fx_changed.connect(_sync_sounds)
 	seq.timeline_changed.connect(_sync_sounds)
+	seq.mic_changed.connect(_on_mic_changed)
 	_sync_sounds.call_deferred()
+	_hook_drop.call_deferred()
 	return wrap
+
+
+func _hook_drop() -> void:
+	if is_inside_tree():
+		get_tree().root.files_dropped.connect(_on_files_dropped)
+
+
+## Files dragged onto the window while LOOPR is open: each lands on the Sounds track, one after the other, from the playhead.
+func _on_files_dropped(files: PackedStringArray) -> void:
+	if not is_visible_in_tree():
+		return
+	var tick := int(seq.playhead_tick())
+	var notes: Array = []
+	for f in files:
+		var res := seq.import_file(f, tick)
+		if bool(res.ok):
+			tick += int(seq.project.region(int(res.region)).length)
+			notes.append("%s added (not cleared!)" % f.get_file())
+		else:
+			notes.append(str(res.msg))
+	tabs.current_tab = 5
+	_sound_note = "  ·  ".join(notes)
+	_sync_sounds()
+
+
+func _on_mic_changed(active: bool, result: Dictionary) -> void:
+	if not active:
+		_sound_note = str(result.get("msg", "")) if not bool(result.get("ok", false)) else "Recorded on the Sounds track. Your own voice over a rapper costs bond."
+		_sync_sounds()
+
+
+func _toggle_mic() -> void:
+	if seq.recording_mic():
+		seq.stop_mic()
+		return
+	if seq.start_mic():
+		tabs.current_tab = 5
+		_sync_sounds()
 
 
 func _sync_sounds() -> void:
@@ -1332,7 +1374,21 @@ func _sync_sounds() -> void:
 		return
 	for n in _sound_box.get_children():
 		n.queue_free()
-	_sound_box.add_child(_dim("▶ hear it   ·   + drop it on the Sounds track at the playhead   ·   anything goes (but it can cost you)"))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	_mic_btn = _button("● REC MIC", PANEL_LIGHT)
+	_mic_btn.custom_minimum_size = Vector2(150, 36)
+	_mic_btn.disabled = not seq.mic_available() or seq.recording()
+	_mic_btn.tooltip_text = "Record over the beat from the playhead. Stop = it lands on the Sounds track." if seq.mic_available() else "No microphone found."
+	_mic_btn.pressed.connect(_toggle_mic)
+	top.add_child(_mic_btn)
+	top.add_child(_dim("▶ hear it   ·   + drop it at the playhead   ·   drag a WAV, OGG or MP3 onto the window   ·   anything goes (but it can cost you)"))
+	_sound_box.add_child(top)
+	if _sound_note != "":
+		var note := _dim(_sound_note)
+		note.add_theme_color_override("font_color", WARN)
+		_sound_box.add_child(note)
+	_update_mic_button()
 	var owned := seq.owned()
 	for cat in Samples.CATS:
 		var head := _dim(cat.to_upper())
@@ -1358,6 +1414,16 @@ func _sync_sounds() -> void:
 	if mine.is_empty():
 		mine_flow.add_child(_dim("Nothing yet. Record with the mic or drag a sound file into the game window."))
 	_sound_box.add_child(mine_flow)
+
+
+func _update_mic_button() -> void:
+	if _mic_btn == null or not is_instance_valid(_mic_btn):
+		return
+	if seq.recording_mic():
+		_mic_btn.text = "■ STOP  %.1fs" % seq.mic_seconds()
+		_mic_btn.disabled = false
+	else:
+		_mic_btn.text = "● REC MIC"
 
 
 func _sound_chip(key: String, label: String, ok: bool, pack: String) -> Control:
@@ -1793,6 +1859,8 @@ func _process(delta: float) -> void:
 		else:
 			s.meter.push(seq.levels.get(s.key, 0.0), false, delta)
 	_sync_t -= delta
+	if seq.recording_mic():
+		_update_mic_button()
 	if _sync_t <= 0.0:
 		_sync_t = 0.2
 		_sync_mixer()

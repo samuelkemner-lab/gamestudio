@@ -2127,7 +2127,127 @@ func _test_sounds(main: Node) -> void:
 	seq.undo()
 	seq.undo()
 	check((seq.project.track_of_type("sound").regions as Array).size() == before and seq.project.samples.is_empty(), "undo removes the sound and its registration")
+	_test_mic_and_import(main)
 	_test_freedom()
+
+
+## S1b: mic over the beat (fake input), dragging files in.
+func _test_mic_and_import(main: Node) -> void:
+	var seq: Sequencer = main.sequencer
+	seq.stop()
+	seq.song_mode = true
+	var st: Dictionary = seq.project.track_of_type("sound")
+	var n0 := (st.regions as Array).size()
+	seq.mic_fake = PackedFloat32Array()
+	var real_mic := seq.mic_available()
+	if not real_mic:
+		check(not seq.start_mic(), "no microphone, no recording")
+	# a take of 1.5 s starting at bar 1
+	var voice := PackedFloat32Array()
+	for i in int(1.5 * Samples.RATE):
+		voice.append(sin(TAU * 220.0 * i / Samples.RATE) * 0.4)
+	seq.mic_fake = voice
+	seq.start_step = DawProject.STEPS_PER_BAR
+	check(seq.start_mic() and seq.recording_mic() and seq.playing, "REC MIC starts the beat and the recording")
+	check(not seq.start_mic(), "you cannot start a second recording")
+	var res := seq.stop_mic()
+	check(bool(res.ok) and not seq.playing and not seq.recording_mic(), "stopping the mic stops the transport")
+	var r := seq.project.region(int(res.region))
+	var meta := seq.project.sample(int(r.pattern))
+	check(not r.is_empty() and int(r.start) == DawProject.TPB and str(meta.src) == "mic" and bool(meta.cleared), "the recording lands on the playhead as your own sound")
+	var a := Samples.audio(int(meta.id), meta)
+	check(not a.is_empty() and absf(float(a.dur) - 1.5) < 0.05 and FileAccess.file_exists("%s/%d.wav" % [Samples.DIR, int(meta.id)]), "the recording is stored as a WAV (%.2fs)" % float(a.get("dur", 0.0)))
+	check(int(r.length) == int(r.src_len) and int(r.length) >= DawProject.MIN_LEN, "the region is as long as the recording")
+	# the same sample dropped again reuses its id
+	var again := seq.add_sound(meta, 4 * DawProject.TPB)
+	check(again > 0 and int(seq.project.region(again).pattern) == int(meta.id), "a recording can be placed again without a new copy")
+	# stopping the transport also finishes the recording
+	seq.mic_fake = voice
+	seq.start_step = 0
+	check(seq.start_mic(), "a second take")
+	seq.stop()
+	check(not seq.recording_mic() and (st.regions as Array).size() == n0 + 3, "stop() ends the mic recording too")
+	# silence is refused with a message, a vocal take blocks the mic
+	seq.mic_fake = PackedFloat32Array([0.0, 0.0, 0.0])
+	seq.start_mic()
+	var quiet := seq.stop_mic()
+	check(not bool(quiet.ok) and str(quiet.msg) != "" and (st.regions as Array).size() == n0 + 3, "a silent mic adds nothing")
+	seq.mic_fake = voice
+	seq.rec = {"start_bar": 0, "bars": 1}
+	check(not seq.start_mic(), "no mic during a vocal take")
+	seq.rec = {}
+	seq.mic_fake = PackedFloat32Array()
+	# import: a WAV file
+	var dir := "user://_s1b_test"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var wav := dir + "/ripped beat.wav"
+	var f := FileAccess.open(wav, FileAccess.WRITE)
+	f.store_buffer(Samples.wav_bytes(voice))
+	f.close()
+	var imp := seq.import_file(wav, 8 * DawProject.TPB)
+	var ir := seq.project.region(int(imp.region))
+	var im := seq.project.sample(int(ir.pattern)) if not ir.is_empty() else {}
+	check(bool(imp.ok) and str(im.src) == "import" and not bool(im.cleared) and str(im.name) == "ripped beat", "a dropped WAV lands on the Sounds track, uncleared")
+	check(int(ir.start) == 8 * DawProject.TPB and not Samples.audio(int(im.id), im).is_empty(), "and plays from the playhead")
+	# refusals
+	var junk := dir + "/junk.wav"
+	f = FileAccess.open(junk, FileAccess.WRITE)
+	f.store_string("not audio at all, definitely not a RIFF header")
+	f.close()
+	var no_ogg := dir + "/fake.ogg"
+	f = FileAccess.open(no_ogg, FileAccess.WRITE)
+	f.store_string("OggS but not really")
+	f.close()
+	var txt := dir + "/notes.txt"
+	f = FileAccess.open(txt, FileAccess.WRITE)
+	f.store_string("hi")
+	f.close()
+	var count := (st.regions as Array).size()
+	check(not bool(seq.import_file(junk, 0).ok) and not bool(seq.import_file(no_ogg, 0).ok) and not bool(seq.import_file(txt, 0).ok) and not bool(seq.import_file(dir + "/missing.wav", 0).ok), "garbage, other formats and missing files are refused")
+	check((st.regions as Array).size() == count, "a refused file leaves the timeline alone")
+	# the Sounds tab takes a dropped file like the import does
+	main.open_loopr()
+	var ui: LooprUI = main.loopr
+	var wav2 := dir + "/second.wav"
+	f = FileAccess.open(wav2, FileAccess.WRITE)
+	f.store_buffer(Samples.wav_bytes(voice))
+	f.close()
+	seq.start_step = 20 * DawProject.STEPS_PER_BAR  # an empty stretch: a drop on top of a region would cut it
+	ui._on_files_dropped(PackedStringArray([wav2]))
+	check(ui.tabs.current_tab == 5 and ui._sound_note.contains("not cleared") and (st.regions as Array).size() == count + 1, "dropping a file on LOOPR opens the Sounds tab and warns (tab %d, note '%s', regions %d/%d, visible %s)" % [ui.tabs.current_tab, ui._sound_note, (st.regions as Array).size(), count + 1, ui.is_visible_in_tree()])
+	main.close_loopr()
+	# what the Freedom module makes of it: your voice over the rapper costs bond, a ripped sample risks a takedown
+	var p := DawProject.create()
+	p.add_region(int(p.track_of_type("vocal").id), 0, 2 * DawProject.TPB, p.new_clip(2, 0))
+	p.samples = seq.project.samples.duplicate(true)
+	var mic_id := -1
+	var imp_id := -1
+	for k in p.samples:
+		if str(p.samples[k].src) == "mic" and mic_id < 0:
+			mic_id = int(p.samples[k].id)
+		if str(p.samples[k].src) == "import" and imp_id < 0:
+			imp_id = int(p.samples[k].id)
+	p.add_region(int(p.track_of_type("sound").id), 0, 2 * DawProject.TPB, mic_id)
+	check(int(Freedom.evaluate(p, {"name": "Big Earl", "tolerance": 0.5}, 0.5).bond) < 0, "a recorded mic over the rapper costs bond")
+	var p2 := DawProject.create()
+	p2.add_region(int(p2.track_of_type("vocal").id), 0, 2 * DawProject.TPB, p2.new_clip(2, 0))
+	p2.samples = seq.project.samples.duplicate(true)
+	p2.add_region(int(p2.track_of_type("sound").id), 0, 2 * DawProject.TPB, imp_id)
+	check(bool(Freedom.evaluate(p2, {"name": "Big Earl", "tolerance": 0.5}, 0.0).takedown), "a dropped file counts as uncleared: it can get taken down")
+	# save + load keeps the new metadata
+	var q := DawProject.create()
+	q.load_dict(JSON.parse_string(JSON.stringify(seq.project.to_dict())))
+	check(q.sample(im.id).get("src", "") == "import" and q.sample(meta.id).get("src", "") == "mic" and not bool(q.sample(im.id).cleared), "recordings and imports survive save and load")
+	# tidy up
+	for fn in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + fn)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(dir))
+	for id in [int(meta.id), int(im.id)]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("%s/%d.wav" % [Samples.DIR, id]))
+	var guard := 0
+	while seq.project.track_of_type("sound").regions.size() > n0 and guard < 12:
+		seq.undo()
+		guard += 1
 
 
 func _test_freedom() -> void:

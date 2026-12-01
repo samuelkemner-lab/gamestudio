@@ -150,4 +150,4 @@ xvfb-run -a godot --path . --rendering-driver vulkan -s tests/screenshot.gd -- /
 ```
 
 ## Totaaloverzicht
-Lees **docs/GAME_MASTERPROMPT.md** voor alle spelideeën in één bestand (geld, packs, side hustles, vrijheid) en **docs/HANDOFF.md** voor de sessiestatus. Sounds/Freedom (v0.24): `scripts/daw/samples.gd`, `scripts/daw/freedom.gd`, Sounds-spoor (`DawProject.AUDIO_TYPES`), tab Sounds (index 5).
+Lees **docs/GAME_MASTERPROMPT.md** voor alle spelideeën in één bestand (geld, packs, side hustles, vrijheid) en **docs/HANDOFF.md** voor de sessiestatus. Sounds/Freedom (v0.24): `scripts/daw/samples.gd`, `scripts/daw/freedom.gd`, Sounds-spoor (`DawProject.AUDIO_TYPES`), tab Sounds (index 5). v0.25: mic-opname (`Sequencer.start_mic/stop_mic`, bus "Mic", `mic_fake` voor tests) en slepen (`import_file`, `LooprUI._on_files_dropped`); `project.godot` heeft `audio/driver/enable_input`.

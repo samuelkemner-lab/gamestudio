@@ -42,7 +42,7 @@ Reverb en de Basics-sounds (riser, impact, vinyl, tape stop, reverse cymbal) zij
 **Klaar (v0.24, S1a + S2):**
 - Sounds-spoor (5e spoor, regions wijzen naar sample-id), sample-bibliotheek `scripts/daw/samples.gd` (16 sounds in code gegenereerd, WAV-lezer/schrijver, opslag in `user://samples/`), afspelen in de sequencer, Sounds-tab in LOOPR (▶ horen, + op de playhead zetten), packs in de shop.
 - **Freedom** `scripts/daw/freedom.gd`, aangeroepen in `Session.finish()`: meme-sounds op de vocal-maten kosten punten (3/maat × rapper-`tolerance`, cap −20; ≥8 punten = −1 ster, ≥16 = −2); ongeclearde import = 40% takedown (boete €50–150, −2 REP); eigen mic over de rapper = −bond en −1 REP; genoeg chaos + geluk = **viral** (streams ×2,5 voor 3 nachten, +2 Cred). Resultaatscherm toont één grappige regel per effect. Nooit game over.
-**Nog te doen (S1b):** opnemen met de microfoon over de beat (AudioEffectRecord op gedempte bus "Mic", latency-compensatie, region op de playhead, nep-invoer in tests), bestanden slepen (`files_dropped`; WAV via eigen parser, OGG/MP3 via `load_from_file` zonder peaks, `cleared: false`), REC MIC-knop en "My sounds" vullen, screenshot van Sounds- en FX-tab.
+**Klaar (v0.25, S1b):** REC MIC in de Sounds-tab (`Sequencer.start_mic()`/`stop_mic()`: muted bus "Mic" met `AudioEffectRecord`, de beat loopt vanaf de playhead, latency-correctie = output-latency + 40 ms, max 60 s, stilte = melding, `mic_fake` voor tests). Bestanden slepen (`files_dropped` → `LooprUI._on_files_dropped` → `Sequencer.import_file()`): WAV via eigen parser, OGG/MP3 afgespeeld zoals ze zijn (geen waveform, `ext` in de metadata), max 25 MB / 120 s, altijd `cleared: false`. "My sounds" toont opnames en imports; een sample dat al in het project staat wordt hergebruikt (geen kopie). Nog open: eigen sample wissen, screenshot Sounds- en FX-tab (lavapipe).
 **Filosofie:** gebruiksvriendelijk (BandLab-gevoel) + vrijheid om onzin te doen, met een prijs. Doel: grappige fouten en chaos leveren clipmateriaal op voor later (clips/marketing). Features moeten te combineren zijn (effecten op elk spoor, sounds naast takes, eigen opnames naast rapper).
 
 ## 8. Side hustles (ontwerp, fases M4–M5)
@@ -63,7 +63,7 @@ Zuidkade + wijken (centraal, markt, haven), OV (metro, tram 4, bus 38 op dienstr
 6. Economie strakker maken vóór het autodoel betekenis heeft → na M1/M2 meten.
 
 ## 12. Volgorde en wegwijzer
-Volgende stappen: S1b (mic + slepen) → screenshots LOOPR-tabs → F4c (automation, master) → Finance M1–M7 → F5/F6.
+Volgende stappen: screenshots LOOPR-tabs → F4c (automation, master) → Finance M1–M7 → F5/F6.
 | Onderwerp | Bestand |
 |---|---|
 | Regels, structuur | `CLAUDE.md` |

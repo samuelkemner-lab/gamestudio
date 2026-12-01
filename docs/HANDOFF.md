@@ -24,6 +24,8 @@ Doel van dit bestand: een nieuwe chat kan hiermee direct verder. Lees dit, dan `
   - **FX-keten** (F4b): 4 insert-slots per spoor (EQ, Compressor, Reverb, Delay op tempo, Saturation, Chorus), 5 presets (Trap Vox, Clean Vox, Boom Bap Drums, Drill 808, Dark Pad), tab **FX**.
   - **Packs met in-game geld** (Gear-app en Wax & Wires): Mix Essentials €60 (EQ+comp), Space €80 (delay+chorus), Grit €70 (sat), **Tune €150 (PitchFix)**. Reverb gratis. Presets gaan open als alle effecten erin ontgrendeld zijn.
   - Doc: `docs/LOOPR_DAW_MASTERPROMPT.md` (F4a/F4b ✅; automation, FX Blend, master/Polish, Vibe Match nog open).
+- **v0.24**: Sounds-spoor, sample-bibliotheek, sound-packs, Freedom (zie `docs/LOOPR_SOUNDS_MASTERPROMPT.md`).
+- **v0.25 (S1b)**: mic-opname over de beat (REC MIC), bestanden slepen (WAV/OGG/MP3, ongecleard), hergebruik van samples. Tests in `_test_mic_and_import`.
 - **Ontworpen, nog niet gebouwd**: `docs/FINANCE_MASTERPROMPT.md` (M1–M7).
 - **Zie §5 voor de sounds/vrijheid-taak** (`docs/LOOPR_SOUNDS_MASTERPROMPT.md`): status staat bovenaan dat doc.
 
@@ -36,7 +38,7 @@ Doel van dit bestand: een nieuwe chat kan hiermee direct verder. Lees dit, dan `
 6. **Packs met in-game geld voor "de in-game FL Studio"** → klaar voor FX; sounds/sample-packs volgen met de sampler.
 7. **Eigen sounds, zelf opnemen, stukjes erin zetten, features combineren, BandLab-achtig gebruiksvriendelijk, vrijheid voor de speler** (ook onzin doen), waarbij **vrijheid je sessiegeld/street cred kan kosten**; doel: gebruiksvriendelijk + grappige dingen die goede **clips** opleveren. Plus: deze overdracht-MD.
 
-## 5. De sounds/vrijheid-taak (nu)
+## 5. De sounds/vrijheid-taak (S1a, S1b, S2 klaar; alleen screenshots open)
 - Ontwerp: `docs/LOOPR_SOUNDS_MASTERPROMPT.md`. Kern: audiospoor ("Sounds") met regions, sample-bibliotheek (ingebouwde sounds in code, sound-packs te koop, eigen opnames, geïmporteerde bestanden via slepen), opnemen met de microfoon over de beat heen, en een **Freedom-module**: vrijheid mag, maar kost punten/cred, met kans op **viral** (meer streams + cred) of een **takedown** bij ongeclearde samples.
 - Status en wat nog openstaat: bovenaan dat doc.
 
@@ -49,7 +51,7 @@ Doel van dit bestand: een nieuwe chat kan hiermee direct verder. Lees dit, dan `
 6. **Economie strakker** (vaste lasten, minder streams per euro) voordat de auto-doel betekenis heeft. Advies: pas na M1/M2 meten met een simulatie.
 
 ## 7. Volgorde van de volgende stappen (mijn advies)
-1. Sounds/vrijheid afronden (zie §5) incl. screenshot van LOOPR-tabs FX en Sounds.
+1. Screenshot van LOOPR-tabs FX en Sounds (sounds/vrijheid zelf is klaar).
 2. LOOPR F4c: automation-lanes + master/Polish + FX Blend, dan F5 (Crate: loops, Spark) en F6 (polish).
 3. Finance M1 (cash/bank/pin/ATM + RAKET), M2 (Kadebank), M3 (Droomlijst), daarna side hustles M4–M5, auto M6, balans M7.
 4. Opruimen: `docs/HANDOFF.md` bijwerken na elke grote stap.

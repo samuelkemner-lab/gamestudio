@@ -56,7 +56,7 @@ Lees ook: `docs/PROGRESSION_MASTERPLAN.md` (P1–P6, de basis), `docs/STAKES_MAS
 | Basic | €150 | €50 | €250 | start |
 | Plus | €400 | €100 | €500 | REP ≥ 30 en 3 nachten ≥ €1.000 op de bank |
 | Gold | €1.500 | €250 | €1.000 | REP ≥ 80 en kredietscore ≥ 60 |
-| Black | €5.000 | €500 | €2.500 | eigen label (doel 5) |
+| Black | €5.000 | €500 | €2.500 | Echte studio (tier 3) of Producer-rang Nederland |
 Reset om 06:00 bij het slapen.
 
 **Rood staan:** de bank staat je tot een limiet toe (Basic −€250, Plus −€750), tegen 1% per nacht. Voorbij de limiet gaat het door naar `Debt` (achterstand, brief, deurwaarder). Dit vervangt "negatief geld" in `Debt.morning`.
@@ -82,7 +82,7 @@ Fictieve bank (geen echte merknaam), vestiging op het Marktplein, **avondspreeku
 |---|---|---|---|---|---|
 | Startlening | €500–€2.000 | 12% totaal | 14 nachten | score ≥ 40, inkomen ≥ €100 per nacht gemiddeld | geen |
 | Gear-krediet (in Gear-app, "nu kopen, later betalen") | tot €5.000 | 0% eerste 10 nachten, daarna 20% | 10 nachten | score ≥ 50 | de gear zelf (kan in beslag, zie Debt) |
-| Zakelijk krediet (verhuizing, label) | €10.000–€40.000 | 8% | 8 weken | score ≥ 65, REP ≥ 80 | studio-spullen |
+| Zakelijk krediet (verhuizing naar een nieuwe studio-tier) | €10.000–€40.000 | 8% | 8 weken | score ≥ 65, REP ≥ 80 | studio-spullen |
 | Autofinanciering | tot 80% van de prijs | 6% per jaar → in-game 14% totaal | 24 weken | score ≥ 70, aanbetaling 20% | de auto |
 
 **Regels:**
@@ -95,14 +95,15 @@ Fictieve bank (geen echte merknaam), vestiging op het Marktplein, **avondspreeku
 **Wat de Kadebank de speler leert:** Nico is snel en duur; de bank is goedkoop en traag en vraagt bewijs. Wie netjes speelt, komt van Nico af. Wie niet netjes speelt, komt er niet in.
 
 ## 5. Doelen: de Droomlijst (M3)
+> **Aangepast 1 dec 2026 (GAME_MASTERPROMPT §20):** de hoofdladder zijn de vier studio-tiers en de *Producer-rang* (Rotterdam → Nederland). Een eigen label is geen doel meer (hooguit een klein detail). Prijzen zijn eerste gok; balans in M7.
 Eén duidelijke ladder, altijd zichtbaar in de Goals-app ("DROMEN") met een voortgangsbalk en wat je ervoor krijgt. Het doel is niet "geld", maar iets dat je ziet.
 | # | Droom | Prijs (richting) | Zichtbare beloning |
 |---|---|---|---|
 | 1 | **Eerste €1.000 op de bank** | €1.000 | Plus-kaart, kluis te koop |
 | 2 | **Scooter** (fictief merk) | €1.800 | Sneller reizen, status; parkeren voor de deur |
-| 3 | **Pro-studio** (mic, monitors, behandeling) | €6.000 | Vocals klinken beter, hogere score |
-| 4 | **Loft aan de Maas** (verhuizen) | €15.000 borg + hogere huur | Nieuwe kamer (grote art-opdracht, eigen fase) |
-| 5 | **Eigen label** "LOOPR Records" | €30.000 | 3 rappers onder contract, passief inkomen, Black-kaart |
+| 3 | **Studio 2: Groter huis** (verhuizen) | €6.000 | Meer ruimte, minder buren-chaos, tot 3 spelers |
+| 4 | **Studio 3: Echte studio** (booth + controlekamer) | €15.000 | Betere akoestiek, vocals klinken beter, tot 4 spelers, Black-kaart |
+| 5 | **Studio 4: Topstudio** (live room, console) | €30.000 | Eindstudio, producer-rang Nederland binnen bereik |
 | 6 | **Vonk GT** (fictieve sportwagen) | **€98.500** | De auto voor de deur, rappers komen onder de indruk binnen, eindscène + Platinum-plaque |
 - Auto's als ladder binnen de droom: tweedehands hatchback (€4.500) → sedan (€22.000) → **Vonk GT**. Elke stap is zichtbaar op de kade.
 - **Geen echte merken of logo's** (Mercedes, BMW enz. vallen af); de Vonk GT is een eigen ontwerp op basis van simpele vormen (zie ART_DIRECTION).

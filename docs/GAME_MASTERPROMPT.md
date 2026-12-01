@@ -130,7 +130,7 @@ Ja, dat kan, en het is verstandig: één chat met zoveel geschiedenis wordt traa
 - **Gelijktijdig werken:** drie chats tegelijk is prima als ze andere bestanden raken. Hoe meer ze `game_state.gd` en `main.gd` delen, hoe groter het conflictrisico.
 
 ## 18. Aangepaste volgorde (advies)
-1. S1b (mic-opname + slepen): basis voor Stage en Remote Rapper.
+1. ~~S1b (mic-opname + slepen)~~ ✅ klaar in v0.25; basis voor Stage, Remote Rapper en co-op upload.
 2. M1–M3 (cash/bank, Kadebank, Droomlijst): geeft het spel een doel.
 3. G1–G2 (slaapkamer en personages): grootste visuele winst.
 4. W1–W2 (winkelinterieur) en V1–V2 (hoofdstukken 1–2): verhaal en winkel samen, ze voeden elkaar.

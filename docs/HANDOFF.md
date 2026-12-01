@@ -73,3 +73,4 @@ Doel van dit bestand: een nieuwe chat kan hiermee direct verder. Lees dit, dan `
 ## 9. Update 1 dec 2026
 - Gebouwd: Sounds-spoor, sample-bibliotheek, Freedom-gevolgen (v0.24, commit 2a74508). S1b (mic + slepen) nog open.
 - Nieuwe wensen (zie `docs/GAME_MASTERPROMPT.md` Deel 2): graphics 2.0 (G1–G5), verhaal + leven als rapper (V1–V6), uitgebreide muziekwinkel (W1–W4), multiplayer (N1–N4, advies: Remote Rapper eerst), werk splitsen over chats (`docs/CHAT_PROMPTS.md`).
+- 1 dec avond: kernrichting vastgelegd in `GAME_MASTERPROMPT.md` §20 (vier studio-tiers, doel = beste producer van stad/land, label klein, co-op opnemen als clip-motor, lokaal opnemen + WAV uploaden). Droomlijst in `FINANCE_MASTERPROMPT.md` moet hierop worden aangepast (studio-tiers i.p.v. label).

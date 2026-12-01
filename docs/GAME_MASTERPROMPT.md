@@ -143,3 +143,18 @@ Ja, dat kan, en het is verstandig: één chat met zoveel geschiedenis wordt traa
 - Speler = producer, **mag zelf rappen als optie** (Stage-laag, geen verplichting).
 - Multiplayer = **tot 4 spelers in één studio** (co-op), niet Remote Rapper. Gevolg: N2/N3 zijn het doel; host-client via ENet, host is autoriteit, rollen producer/rapper/gast. N1 (state serialiseerbaar, één autoriteit) wordt dus een harde eis voor alle nieuwe code.
 - Graphics: nog geen referenties; Claude stelt 3 richtingen voor.
+
+## 20. Kernrichting (Sam, 1 dec 2026): één doel, vier studio's
+**Doel van het hele spel:** je wordt de beste producer van de stad en daarna van het land. Alles dient dat. Geen groot eigen label (hooguit een klein "tag"/imprint-detail); verhaal en doelen draaien om producer-rang, niet om een bedrijf.
+**Vier studio-tiers (de hoofdprogressie, vervangt het label-doel in de Droomlijst):**
+| Tier | Plek | Wat verandert | Spelers |
+|---|---|---|---|
+| 1 | Slaapkamer (nu) | Alles in één kamer, buren-gedoe | 1–2 |
+| 2 | Groter huis | Woonkamer/zolder, meer ruimte, minder buren-chaos | tot 3 |
+| 3 | Echte studio | Booth + controlekamer, betere akoestiek, rappers komen vaker | tot 4 |
+| 4 | Topstudio | Live room, console, reputatie-stad/land | tot 4 |
+Elke upgrade = een verhuizing met eigen gebied, meubels, akoestiek-stats en een sprong in kosten (huur/koop via Kadebank). Prijzen zijn te balanceren in M7 (eerste gok: €6k, €15k, €30k).
+**Progressie-as:** *Producer-rang* (Rotterdam → Nederland) met een ranglijst van fictieve producers; vervangt "label oprichten" als eindpunt. Verhaal-hoofdstukken (§14) volgen de tiers.
+**Clip-motor van het spel:** de grappigste momenten komen uit (a) **samen opnemen met vrienden** in dezelfde studio (tot 4) en (b) **voorbespoken/pre-recorded geluiden** (Sounds-spoor) die precies op de beat vallen. Ontwerp daarom de co-op en de Sounds-laag eerst voor *grappig*, niet voor realisme: lage drempel, snelle opname, duidelijke reacties van de rapper-NPC's, een "bewaar die clip"-knop later.
+**Technisch inzicht voor co-op (goedkoop):** geen live spraak over het netwerk. Elke speler **neemt lokaal op tegen de beat** (host stuurt project + startmoment), en stuurt na de take de WAV (klein, 22 kHz mono) naar de host, die hem op het Vocal/Sounds-spoor zet. Geen latency-probleem, geen voice-server, €0. Zelfde pad als slepen/Remote Rapper, dus één mechaniek voor beide.
+**Gevolg voor volgorde:** N1 (serialiseerbare state) en het upload-pad van opnames komen eerder; co-op-duo (2 spelers) is de eerste multiplayer-stap, uitbreiden naar 4 pas bij tier 3.

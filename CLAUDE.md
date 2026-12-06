@@ -41,6 +41,9 @@ Lees **docs/LOOPR_DAW_MASTERPROMPT.md** vóór elke taak aan LOOPR. Richting: Ba
 - Kleine stappen: na elke stap tests draaien en committen.
 
 
+## Samenwerking met ChatGPT
+Lees **docs/AI_COLLAB.md** en `collab/TASKS.md` aan het begin van elke sessie. ChatGPT levert ontwerp en content in `collab/from_gpt/` (raakt geen code aan); jij integreert, test en zet de status op `done`. Nieuwe opdrachten voor hem schrijf je in `collab/to_gpt/`. Na wijzigingen in de masterprompts: `tools/make_gpt_pack.sh` opnieuw draaien en `collab/GPT_PACK.md` committen.
+
 ## Waar vind je wat (korte kaart)
 Details per systeem (functies, constanten, valkuilen): **docs/ARCHITECTURE.md**. Lees daar alleen het stuk dat bij je taak hoort.
 - **Hoofdscène:** `scenes/main.tscn` → `scripts/main.gd` (titel, HUD, interactie, LOOPR op de monitor, reizen, menu's). `scripts/game_state.gd`: alle voortgang + save (`user://`). `scripts/player.gd`: first-person, [E] via de `interact`-meta.

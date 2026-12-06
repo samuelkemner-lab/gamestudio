@@ -76,3 +76,5 @@ Doel van dit bestand: een nieuwe chat kan hiermee direct verder. Lees dit, dan `
 - 1 dec avond: kernrichting vastgelegd in `GAME_MASTERPROMPT.md` §20 (vier studio-tiers, doel = beste producer van stad/land, label klein, co-op opnemen als clip-motor, lokaal opnemen + WAV uploaden). Droomlijst in `FINANCE_MASTERPROMPT.md` moet hierop worden aangepast (studio-tiers i.p.v. label).
 
 - 2 dec: M1a klaar. `cash`+`bank` in GameState (`money` = som, setter: inkomen lost eerst rood af, kosten nemen eerst cash), `Bank` (pay/withdraw/deposit/kaarten/morning), streams → bank, casino cash-only, ATM in de Nachtwinkel. Nog open: menu's die `game.money >= prijs` checken moeten naar `game.can_pay()`; grote aankopen (`money -= cost` in game_state) omzeilen nog pinlimieten.
+
+- 6 dec: samenwerking met ChatGPT opgezet (`docs/AI_COLLAB.md`, `docs/ONBOARDING_GPT.md`, `collab/` postbus met opdrachten 001–003, `tools/make_gpt_pack.sh` → `collab/GPT_PACK.md`). ChatGPT raakt geen code aan. Claude integreert wat in `collab/from_gpt/` staat.

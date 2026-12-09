@@ -189,7 +189,7 @@ func _music() -> void:
 		var owned := game.has(id)
 		var b := UIKit.button("OWNED" if owned else "BUY  €%d" % price, UIKit.PANEL_LIGHT if owned else UIKit.CYAN.darkened(0.35), 15)
 		b.custom_minimum_size.x = 130
-		b.disabled = owned or game.money < price
+		b.disabled = owned or not game.can_pay(price, "cash")
 		b.pressed.connect(func():
 			if game.buy_at(id, price):
 				message.emit("Bought %s for €%d cash." % [it.name, price])
@@ -269,7 +269,7 @@ func _menu(m: Dictionary) -> void:
 	if shop_id == "snackbar":
 		var play := UIKit.button("PLAY  €1", Color("7a5cff"), 15)
 		play.custom_minimum_size.x = 120
-		play.disabled = game.money < 1
+		play.disabled = not game.can_pay(1)
 		play.pressed.connect(func(): arcade_requested.emit())
 		var hi := int(game.records.get("arcade_high", 0))
 		_row("BEAT DROP  (arcade cabinet by the window)", "Four lanes, D F J K. Beat the names on the machine for prizes. Your high score: %s" % (str(hi) if hi > 0 else "--"), play)
@@ -372,7 +372,7 @@ func _casino() -> void:
 	bets.add_theme_constant_override("separation", 8)
 	for bet in Casino.BETS:
 		var b := UIKit.button("SPIN €%d" % bet, Color("7a1020"), 15)
-		b.disabled = game.money < bet
+		b.disabled = not game.can_pay(bet, "cash")
 		b.pressed.connect(spin_slots.bind(bet))
 		bets.add_child(b)
 		_bet_btns.append(b)
@@ -490,4 +490,4 @@ func _set_bets_disabled(on: bool) -> void:
 	if not on:
 		for i in Casino.BETS.size():
 			if i < _bet_btns.size() and is_instance_valid(_bet_btns[i]):
-				_bet_btns[i].disabled = game.money < Casino.BETS[i]
+				_bet_btns[i].disabled = not game.can_pay(Casino.BETS[i], "cash")

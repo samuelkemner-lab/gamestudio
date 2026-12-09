@@ -39,8 +39,8 @@ static func bank_room(gs) -> int:
 	return gs.bank + overdraft(gs)
 
 
-## method: "auto" (pin while the balance is there and the limit allows, else cash; never the overdraft), "cash", "pin", "transfer".
-## Returns {ok, via}. On refusal `note` says why.
+## method: "charge" (automatic debits, may use the overdraft), "auto" (pin while the balance is there and the limit allows, else cash; never the overdraft), "cash", "pin", "transfer".
+## Purchases (pin, transfer) never use the overdraft; only "charge" does. Returns {ok, via}. On refusal `note` says why.
 static func pay(gs, amount: int, method: String = "auto") -> Dictionary:
 	note = ""
 	if amount <= 0:
@@ -53,11 +53,17 @@ static func pay(gs, amount: int, method: String = "auto") -> Dictionary:
 			gs.cash -= amount
 			return {"ok": true, "via": "cash"}
 		"transfer":
-			if bank_room(gs) < amount:
+			if gs.bank < amount:
 				note = "Not enough on the bank."
 				return {"ok": false, "via": "none"}
 			gs.bank -= amount
 			return {"ok": true, "via": "transfer"}
+		"charge":  # automatic debits (rent, instalments): these may use the overdraft
+			if bank_room(gs) < amount:
+				note = "Not enough on the bank."
+				return {"ok": false, "via": "none"}
+			gs.bank -= amount
+			return {"ok": true, "via": "charge"}
 		"pin":
 			return _pin(gs, amount)
 		_:
@@ -74,7 +80,7 @@ static func _pin(gs, amount: int) -> Dictionary:
 	if amount > pin_left(gs):
 		note = "LIMIT REACHED, €%d left today." % pin_left(gs)
 		return {"ok": false, "via": "none"}
-	if bank_room(gs) < amount:
+	if gs.bank < amount:
 		note = "Card declined."
 		return {"ok": false, "via": "none"}
 	gs.bank -= amount
@@ -88,9 +94,11 @@ static func can_pay(gs, amount: int, method: String = "auto") -> bool:
 		"cash":
 			return gs.cash >= amount
 		"transfer":
+			return gs.bank >= amount
+		"charge":
 			return bank_room(gs) >= amount
 		"pin":
-			return amount <= pin_left(gs) and bank_room(gs) >= amount
+			return amount <= pin_left(gs) and gs.bank >= amount
 		_:
 			return gs.cash >= amount or (amount <= pin_left(gs) and gs.bank >= amount)
 

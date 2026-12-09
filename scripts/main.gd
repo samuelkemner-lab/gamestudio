@@ -1575,7 +1575,7 @@ func _metro_gate(st: String) -> void:
 	_pending_ride = {"station": st}
 	talk_ui.open("Metro %s" % Transit.station_name(st), "Next train %s (in %d min)  ·  last %s  ·  you have €%d" % [
 		Timetable.clock(nxt), maxi(int(ceil(nxt - now)), 0), Timetable.clock(Timetable.last_arrival("metro", st)), game.money], [
-		["Check in at the gate  (€%d)" % Transit.FARE, "gate_in", game.money >= Transit.FARE],
+		["Check in at the gate  (€%d)" % Transit.FARE, "gate_in", game.can_pay(Transit.FARE)],
 		["Jump the gate  (free, €%d fine if they catch you)" % Transit.FINE, "gate_jump"]])
 	_set_ui_mode(true)
 
@@ -1757,11 +1757,11 @@ func _checkin_menu(kind: String, dest: String) -> void:
 	var fare := Timetable.fare(line, game.now())
 	if kind == "bus":
 		talk_ui.open("Bus driver", "%s → %s  ·  €%d%s  ·  you have €%d" % [Timetable.label(line, game.now()), Transit.station_name(dest), fare, " night fare" if fare > Transit.FARE else "", game.money], [
-			["Check in with the driver  (€%d)" % fare, "checkin", game.money >= fare],
+			["Check in with the driver  (€%d)" % fare, "checkin", game.can_pay(fare)],
 			["Walk past the driver", "dodge"]])
 	else:
 		talk_ui.open("Card reader", "Tram 4 → %s  ·  you have €%d" % [Transit.station_name(dest), game.money], [
-			["Check in  (€%d)" % fare, "checkin", game.money >= fare],
+			["Check in  (€%d)" % fare, "checkin", game.can_pay(fare)],
 			["Don't check in  (free, €%d fine if they catch you)" % Transit.FINE, "dodge"]])
 	_set_ui_mode(true)
 
@@ -2044,7 +2044,7 @@ func _taxi_menu() -> void:
 	var opts: Array = []
 	for id in Transit.LINE_ORDER:
 		if id != area:
-			opts.append(["%s  (€%d)" % [Transit.station_name(id), taxi_fare(id)], id, game.money >= taxi_fare(id)])
+			opts.append(["%s  (€%d)" % [Transit.station_name(id), taxi_fare(id)], id, game.can_pay(taxi_fare(id))])
 	_talk_npc = null
 	_talk_mode = "taxi"
 	talk_ui.open("Taxi", "Fixed prices from the rank%s  ·  you have €%d" % [", +€4 after 01:00" if game.now() >= 25 * 60 else "", game.money], opts)
@@ -2150,16 +2150,16 @@ func _district_shop(id: String) -> void:
 			_talk_npc = null
 			_talk_mode = "food"
 			talk_ui.open("Döner Palace", "Open till 05:00  ·  you have €%d" % game.money, [
-				["Döner box  (€6, stay up 45 min longer)", "doner", game.money >= 6],
-				["Kapsalon  (€9, stay up 60 min longer)", "kapsalon", game.money >= 9]])
+				["Döner box  (€6, stay up 45 min longer)", "doner", game.can_pay(6)],
+				["Kapsalon  (€9, stay up 60 min longer)", "kapsalon", game.can_pay(9)]])
 			_set_ui_mode(true)
 		"barber":
 			_talk_npc = null
 			_talk_mode = "barber"
 			var f := Style.fresh(game)
 			talk_ui.open("Fresh Fades", ("You still look fresh (+%d drip)" % f if f > 0 else "Walk-ins welcome") + "  ·  you have €%d" % game.money, [
-				["Fresh fade  (€%d, +%d drip for %d nights, +1 REP)" % [Style.CUTS.fade.price, Style.CUTS.fade.drip, Style.CUTS.fade.nights], "fade", game.money >= int(Style.CUTS.fade.price)],
-				["Quick line-up  (€%d, +%d drip tonight)" % [Style.CUTS.lineup.price, Style.CUTS.lineup.drip], "lineup", game.money >= int(Style.CUTS.lineup.price)]])
+				["Fresh fade  (€%d, +%d drip for %d nights, +1 REP)" % [Style.CUTS.fade.price, Style.CUTS.fade.drip, Style.CUTS.fade.nights], "fade", game.can_pay(int(Style.CUTS.fade.price))],
+				["Quick line-up  (€%d, +%d drip tonight)" % [Style.CUTS.lineup.price, Style.CUTS.lineup.drip], "lineup", game.can_pay(int(Style.CUTS.lineup.price))]])
 			_set_ui_mode(true)
 		"drip":
 			_drip_menu()
@@ -2173,7 +2173,7 @@ func _district_shop(id: String) -> void:
 				_talk_npc = null
 				_talk_mode = "bouncer"
 				talk_ui.open("Mo Kraan, bouncer", "\"Not in those clothes, chef.\"  ·  drip %d/%d  ·  you have €%d" % [Style.drip(game), Style.CLUB_MIN, game.money], [
-					["Slip him a tenner  (€10)", "bribe", game.money >= 10],
+					["Slip him a tenner  (€10)", "bribe", game.can_pay(10)],
 					["Fair enough. (get a fit at Drip Depot or a fade at Fresh Fades)", "leave"]])
 				_set_ui_mode(true)
 				return
@@ -2181,9 +2181,9 @@ func _district_shop(id: String) -> void:
 			_talk_npc = null
 			_talk_mode = "club"
 			talk_ui.open("Club De Kraan", "Open mic tonight  ·  entry €10  ·  you have €%d" % game.money, [
-				["Perform at the open mic (€10)" if not done_tonight else "You already performed tonight", "openmic", game.money >= 10 and not done_tonight],
-				["Just dance for a bit (€10, chill: +1 take next session)", "dance", game.money >= 10],
-				["Pils at the bar (€4)", "pils", game.money >= 4]])
+				["Perform at the open mic (€10)" if not done_tonight else "You already performed tonight", "openmic", game.can_pay(10) and not done_tonight],
+				["Just dance for a bit (€10, chill: +1 take next session)", "dance", game.can_pay(10)],
+				["Pils at the bar (€4)", "pils", game.can_pay(4)]])
 			_set_ui_mode(true)
 
 
@@ -2465,7 +2465,7 @@ func _drip_menu() -> void:
 			label += "  · put on"
 		else:
 			label += "  · €%d" % c.price
-		opts.append([label, c.id, owned or game.money >= int(c.price)])
+		opts.append([label, c.id, owned or game.can_pay(int(c.price))])
 	talk_ui.open("Drip Depot", "Your drip: %d  ·  club needs %d  ·  you have €%d" % [Style.drip(game), Style.CLUB_MIN, game.money], opts)
 	_set_ui_mode(true)
 

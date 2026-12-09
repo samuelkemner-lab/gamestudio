@@ -1,4 +1,4 @@
-# GPT_PACK (gegenereerd 2026-12-06) — alles in één bestand
+# GPT_PACK (gegenereerd 2026-12-09) — alles in één bestand
 Volgorde: onboarding, protocol, takenbord, besluiten, masterprompts. Open opdrachten staan in collab/to_gpt/ (hieronder meegeleverd).
 
 =================== docs/ONBOARDING_GPT.md ===================
@@ -122,7 +122,7 @@ Statussen: `todo` · `doing` · `review` (opgeleverd, wacht op controle) · `don
 | 001 | Visuele richting: 3 stijlvoorstellen voor de slaapkamer-hero-scene (G1) + referentielijst | ChatGPT | todo | to_gpt/001-visual-direction.md |
 | 002 | Contentpakket: DM's en straatpraat voor de side-hustle-NPC's (JSON) | ChatGPT | todo | to_gpt/002-npc-dm-pack.md |
 | 003 | 12 clip-ideeën voor co-op opnemen en meme-sounds + Reddit-aanpak | ChatGPT | todo | to_gpt/003-clip-ideas.md |
-| 004 | M1b: menu's op `can_pay`, grote aankopen via overboeking, RAKET-varianten, kluis, Pietje | Claude | todo | docs/FINANCE_MASTERPROMPT.md §2–3 |
+| 004 | M1b: ~~menu's op `can_pay`, grote aankopen via overboeking~~ ✅; open: RAKET-varianten, kluis, Pietje, ATM Centraal | Claude | doing | docs/FINANCE_MASTERPROMPT.md §2–3 |
 | 005 | M2: Kadebank + leningen | Claude | todo | docs/FINANCE_MASTERPROMPT.md §4 |
 | 006 | Balans-check van de economie (na `tests/econ_sim.gd`) | ChatGPT | todo (wacht op 004/005) | volgt |
 
@@ -300,6 +300,17 @@ Elke upgrade = een verhuizing met eigen gebied, meubels, akoestiek-stats en een 
 **Clip-motor van het spel:** de grappigste momenten komen uit (a) **samen opnemen met vrienden** in dezelfde studio (tot 4) en (b) **voorbespoken/pre-recorded geluiden** (Sounds-spoor) die precies op de beat vallen. Ontwerp daarom de co-op en de Sounds-laag eerst voor *grappig*, niet voor realisme: lage drempel, snelle opname, duidelijke reacties van de rapper-NPC's, een "bewaar die clip"-knop later.
 **Technisch inzicht voor co-op (goedkoop):** geen live spraak over het netwerk. Elke speler **neemt lokaal op tegen de beat** (host stuurt project + startmoment), en stuurt na de take de WAV (klein, 22 kHz mono) naar de host, die hem op het Vocal/Sounds-spoor zet. Geen latency-probleem, geen voice-server, €0. Zelfde pad als slepen/Remote Rapper, dus één mechaniek voor beide.
 **Gevolg voor volgorde:** N1 (serialiseerbare state) en het upload-pad van opnames komen eerder; co-op-duo (2 spelers) is de eerste multiplayer-stap, uitbreiden naar 4 pas bij tier 3.
+
+## 21. Beatmaker inhuren (idee Sam, 9 dec 2026)
+**Idee:** geluids- en beatkwaliteit groeien mee met je studio. Op een gegeven moment kun je een producer inhuren die volledige beats voor je maakt, die al klaarstaan ("catalogus"), zodat jij niet elke sessie zelf een beat hoeft te bouwen.
+**Mijn oordeel:** goed als late-game delegeren (zoals werknemers in Schedule I), maar het raakt de kern van het spel. Als een ingehuurde producer een beat levert die even goed is als die van jou, is LOOPR overbodig en stopt het leukste deel. Ontwerp daarom met een plafond en een reden om zelf te blijven bouwen:
+- **Kwaliteitsplafond:** een ingehuurde beat haalt maximaal ±70% van wat jij zelf kunt (score-cap per huurder). Jouw eigen beats blijven de beste, vooral voor veeleisende rappers (Kabaal, Nova Blu).
+- **Je kunt hem altijd openen in LOOPR** en verbeteren (tweak, remix, mix). Dat is de leukste versie: de huurder levert 80% en jij maakt het af.
+- **Kosten:** prijs per beat of weekloon (bijv. €40–€150 per beat, schaalt met niveau), dus delegeren kost marge.
+- **Passen bij de brief:** de catalogus heeft genres (drill, boom bap, autotune) en tempo's. Een rapper met een specifieke wens (`vibe`, `asks`) heeft niet altijd een passende klaarstaande beat. Dan moet je zelf bouwen of bijsturen.
+- **Gekoppeld aan de studio-tiers:** aantal huurders en kwaliteit hangen aan de tier (Slaapkamer 0, Groter huis 1, Echte studio 2, Topstudio 3). Huurders hebben een naam, smaak en groeien met je REP.
+- **Technisch haalbaar en goedkoop:** de beats worden niet door een AI gecomponeerd, maar procedureel gegenereerd uit recepten per genre met een seed. `_test_roster` bouwt al per rapper een beat uit zijn eigen data; die bouwer is de basis. Resultaat = een gewone `DawProject` in LOOPR, dus openen en aanpassen werkt vanzelf.
+**Past in de volgorde:** na M2 (Kadebank) en de studio-tiers. Eerst de economie, anders is het te vroeg te goedkoop of te duur.
 
 =================== docs/ART_DIRECTION.md ===================
 # MASTERPROMPT – ART DIRECTION "STUDIO GRIND"

@@ -290,9 +290,8 @@ func nightly_messages() -> void:
 func buy_furniture(id: String, price := -1) -> bool:
 	var it := Furniture.item(id)
 	var cost := int(it.get("price", 0)) if price < 0 else price
-	if it.is_empty() or id in furniture or money < cost:
+	if it.is_empty() or id in furniture or not Bank.pay(self, cost, "transfer").ok:
 		return false
-	money -= cost
 	furniture.append(id)
 	placed[it.slot] = id  # new stuff goes straight into the room
 	changed.emit()
@@ -337,9 +336,8 @@ func buy_step_item(id: String) -> bool:
 	for x in STEP_ITEMS:
 		if x.id == id:
 			it = x
-	if it.is_empty() or step_owned(id) or money < int(it.price) or (it.has("needs") and not step_owned(it.needs)):
+	if it.is_empty() or step_owned(id) or (it.has("needs") and not step_owned(it.needs)) or not Bank.pay(self, int(it.price), "transfer").ok:
 		return false
-	money -= int(it.price)
 	match id:
 		"estep":
 			estep.owned = true
@@ -370,9 +368,8 @@ func add_buff(id: String, amount: int = 1) -> void:
 ## Pays `price` instead of the list price (cash price in the music store).
 func buy_at(upgrade: String, price: int) -> bool:
 	var it: Dictionary = Shop.item(upgrade)
-	if it.is_empty() or has(upgrade) or money < price:
+	if it.is_empty() or has(upgrade) or not Bank.pay(self, price, "cash").ok:
 		return false
-	money -= price
 	upgrades.append(upgrade)
 	changed.emit()
 	save()
@@ -403,9 +400,8 @@ func has(upgrade: String) -> bool:
 
 func buy(upgrade: String) -> bool:
 	var it: Dictionary = Shop.item(upgrade)
-	if it.is_empty() or has(upgrade) or money < int(it.price):
+	if it.is_empty() or has(upgrade) or not Bank.pay(self, int(it.price), "transfer").ok:
 		return false
-	money -= int(it.price)
 	upgrades.append(upgrade)
 	changed.emit()
 	save()

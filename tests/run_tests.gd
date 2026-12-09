@@ -293,7 +293,8 @@ func _run() -> void:
 
 	# --- Upgrades ---
 	gs.reset()
-	gs.money = 1000
+	gs.cash = 0
+	gs.bank = 1000  # online purchases are paid by transfer
 	var plain := Judge.evaluate(seq, tear, gs.upgrades)
 	check(gs.buy("mic_pro") and gs.has("mic_pro"), "buy condenser mic")
 	check(not gs.buy("mic_pro"), "can't buy twice")
@@ -570,7 +571,8 @@ func _run() -> void:
 	check(not main.call_ui.ringing and gs.call_log[-1].kind == "missed", "unanswered call = missed")
 	main.travel(false)
 	# furniture
-	gs.money = 1000
+	gs.cash = 0
+	gs.bank = 1000  # online purchases are paid by transfer
 	check(gs.buy_furniture("sofa") and gs.placed.get("seat") == "sofa", "buy a sofa: placed in the room")
 	main.room.apply_furniture(gs.placed)
 	check(main.room.furniture_root.get_child_count() == 1, "sofa is built in the room")
@@ -592,7 +594,8 @@ func _run() -> void:
 	gs.place("sofa")
 	check(not gs.placed.has("seat"), "place again = back in storage")
 	# e-step
-	gs.money = 500
+	gs.cash = 0
+	gs.bank = 500  # online purchases are paid by transfer
 	check(gs.buy_step_item("estep") and gs.estep.owned, "buy the used e-step")
 	check(not gs.buy_step_item("estep"), "can't buy it twice")
 	main._on_step_bought("estep")
@@ -822,7 +825,8 @@ func _run() -> void:
 	gs.minutes = 23 * 60
 	main._on_interacted(mk.features.huisraad_store)
 	check(main.phone.visible and main.phone.app == "huisraad" and main.phone.store_discount > 0.0, "Huisraad warehouse opens with the store discount")
-	gs.money = 500
+	gs.cash = 0
+	gs.bank = 500  # online purchases are paid by transfer
 	var tt_m_h := gs.money
 	check(gs.buy_furniture("poster", int(round(25 * 0.85))) and gs.money == tt_m_h - 21, "in-store price")
 	main.toggle_phone()
@@ -2041,7 +2045,8 @@ func _test_packs_and_fx(main: Node) -> void:
 	check(Takes.locked and not seq.pitchfix_unlocked(), "PitchFix is locked until the Tune pack")
 	check(seq.fx_presets_for("vocal").is_empty(), "no presets without packs")
 	# buy: money -> pack -> effect
-	gs.money = 500
+	gs.cash = 0
+	gs.bank = 500  # online purchases are paid by transfer
 	check(gs.buy("fx_mix"), "buy the Mix Essentials pack with in-game money")
 	seq.refresh_packs()
 	seq.set_fx_type(vid, 0, "comp")
@@ -3212,8 +3217,9 @@ func _test_bank() -> void:
 	# overdraft
 	gs.bank = 100
 	gs.cash = 0
-	check(gs.spend(300, "transfer") and gs.bank == -200, "transfer may go into the red (Basic: -€250)")
-	check(not gs.spend(100, "transfer"), "and not beyond the overdraft")
+	check(not gs.spend(300, "transfer"), "a purchase never goes into the red")
+	check(gs.spend(300, "charge") and gs.bank == -200, "an automatic charge may (Basic: -€250)")
+	check(not gs.spend(100, "charge"), "and not beyond the overdraft")
 	gs.bank = -200
 	var line := Bank.morning(gs)
 	check(gs.bank == -202 and line.contains("interest") and gs.daily_pin == 0 and gs.daily_atm == 0, "morning: overdraft interest and fresh limits")
@@ -3228,6 +3234,16 @@ func _test_bank() -> void:
 	# streams go to the bank
 	gs.reset()
 	check(gs.card == "basic" and gs.bank == 0, "reset gives a clean slate")
+	# big purchases: online = transfer from the bank, store = cash
+	gs.reset()
+	gs.cash = 2000
+	gs.bank = 0
+	check(not gs.buy("mic_pro") and Bank.note.contains("bank"), "online purchase needs money on the bank, not in your pocket")
+	check(gs.can_pay(100, "cash") and not gs.can_pay(100, "transfer"), "can_pay tells cash and transfer apart")
+	check(gs.buy_at("mic_pro", 100) and gs.cash == 1900, "the music store takes cash")
+	gs.upgrades.erase("mic_pro")
+	Bank.deposit(gs, 1900)
+	check(gs.buy("mic_pro") and gs.bank == 1900 - int(Shop.item("mic_pro").price), "after depositing, the transfer goes through")
 	# save migration: a pre-M1 save has only `money`
 	var f := GameState.new()
 	f.persist = true

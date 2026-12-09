@@ -633,7 +633,10 @@ func _buy_card(title: String, desc: String, price: int, status: String, on_buy: 
 		actions.add_child(UIKit.label(status, 13, UIKit.CYAN))
 	else:
 		var b := UIKit.button(btn, UIKit.ACCENT, 13)
-		b.disabled = _gs.money < price and not owned
+		b.disabled = not _gs.can_pay(price, "transfer") and not owned
+		if b.disabled and _gs.money >= price:
+			b.text = "NEEDS BANK"
+			b.tooltip_text = "Online purchases are paid by transfer. Put cash in the bank at an ATM (Nachtwinkel)."
 		b.pressed.connect(on_buy)
 		actions.add_child(b)
 	body.add_child(actions)

@@ -1857,6 +1857,17 @@ func _traffic_car(target: Object) -> void:
 	report_offense("car", (target as Node3D).global_position)
 
 
+## An aggressive driver caught you: you fly, lose energy, and the whole street saw it.
+func _on_car_hit(entry: Dictionary) -> void:
+	var dir: float = float(entry.dir)
+	var side := 1.0 if player.global_position.z >= 0.0 else -1.0
+	player.knock(Vector3(dir * 5.0, 6.5, side * 7.0), 1.4)
+	Vitals.energy_add(game, -25.0)
+	_play_sfx(AmbienceSynth.rattle())
+	show_toast("A reckless driver sends you flying! −25 energy. Cross when it's quiet.")
+	game.changed.emit()
+
+
 ## Something the police could see or hear (C3: PolicePatrol). Kinds: Police.OFFENSES.
 func report_offense(kind: String, where: Vector3) -> void:
 	var b := builder_for(area)
@@ -1878,6 +1889,7 @@ func _hook_police(b: CityBuilder) -> void:
 	var pp: PolicePatrol = b.police
 	pp.main = self
 	pp.stop_reached.connect(_on_police_stop.bind(b))
+	b.player_hit.connect(_on_car_hit)
 	pp.caught.connect(_on_police_caught.bind(b))
 	pp.escaped.connect(_on_police_escaped)
 	pp.noticed.connect(show_toast)

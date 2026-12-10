@@ -474,6 +474,7 @@ func board_street(entry: Dictionary, builder: CityBuilder, dest: String, checked
 	ride = {"kind": entry.kind, "line": entry.line, "dest": dest, "phase": "seated", "entry": entry, "builder": builder,
 		"seat": seat_local, "start_x": v.position.x, "t": 0.0, "checked_in": checked_in}
 	entry.dwell = minf(float(entry.dwell), 2.4)
+	entry.rider = true
 	p.enter_pose("seat", v.to_global(seat_local), _yaw_facing(v.global_basis * Vector3(-1, 0, 0)), 1.15)
 	p.pose_lock = true
 	ride_started.emit(dest)
@@ -588,7 +589,9 @@ func _metro_step_out() -> void:
 func _street_switch() -> void:
 	var dest: String = ride.dest
 	var b: CityBuilder = main.go_street_area(dest)
+	(ride.entry as Dictionary).rider = false
 	var e: Dictionary = b.services[ride.line]
+	e.rider = true
 	var v: Node3D = e.node
 	var now := _now()
 	var near := Timetable.nearest_arrival(ride.line, dest, now)
@@ -611,6 +614,7 @@ func _street_step_out() -> void:
 	p.leave_pose()
 	p.rotation.y = 0.0 if float(ride.entry.lane) < 0.0 else PI
 	var ran: bool = ride.get("run", false)
+	(ride.entry as Dictionary).rider = false
 	ride = {}
 	_remove_inspector()
 	if ran:

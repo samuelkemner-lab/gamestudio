@@ -168,7 +168,7 @@ static func tick(gs: GameState, wet := false, sprint_secs := 0.0) -> Array:
 	if int(gs.room_stats().comfort) >= 10:
 		drain *= 0.85
 	if not has(gs, "raket"):
-		drain += sprint_secs * 0.3
+		drain += sprint_secs * 0.15  # ~10 minutes of hard running from full
 	energy_add(gs, -drain)
 	var ended: Array = []
 	for k in gs.effects.keys():

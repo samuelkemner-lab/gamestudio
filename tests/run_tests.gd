@@ -1055,7 +1055,7 @@ func _run() -> void:
 	gs.effects.erase("raket")
 	gs.energy = 50.0
 	Vitals.tick(gs, false, 1.0)
-	check(50.0 - gs.energy > dry_drain + 0.2, "sprinting costs energy")
+	check(50.0 - gs.energy > dry_drain + 0.1, "sprinting costs energy")
 	gs.energy = 3.0
 	main._process(0.1)
 	check(not pl.can_sprint and pl.speed_mult < 0.75, "exhausted: slow, no sprint")
@@ -1544,6 +1544,7 @@ func _run() -> void:
 
 	# ---------- v0.27 M1b: RAKET variants, kluis, Pietje, ATM at Centraal ----------
 	await _test_m1b_rest(main)
+	await _test_reckless(main)
 
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
@@ -3332,5 +3333,44 @@ func _test_m1b_rest(main: Node) -> void:
 	check(gs.cash == 0 and gs.bank == 620, "...and deposits")
 	main._set_ui_mode(false)
 	main.talk_ui.visible = false
+	main.travel(false)
+	gs.reset()
+
+
+## Most drivers stop for you; a reckless one doesn't, honks, and sends you flying.
+func _test_reckless(main: Node) -> void:
+	var gs: GameState = main.game
+	gs.reset()
+	gs.energy = 80.0
+	main.travel(true)
+	var b: CityBuilder = main.city
+	var e: Dictionary = b.cars[0]
+	for o in b.cars:
+		if o != e:
+			(o.node as Node3D).position.x = -500.0 * float(o.dir)
+	main.player.global_position = b.to_global(Vector3(0, 1.0, e.lane))
+	(e.node as Node3D).position.x = main.player.global_position.x - 12.0 * float(e.dir)
+	# a normal driver brakes for you
+	e.reckless = false
+	e.speed = 10.0
+	e.cur = 10.0
+	for i in 40:
+		b._drive(0.1)
+	check(float(e.cur) < 1.0 and gs.energy == 80.0, "a normal driver stops for you")
+	# a reckless one doesn't
+	(e.node as Node3D).position.x = main.player.global_position.x - 12.0 * float(e.dir)
+	e.reckless = true
+	e.speed = 17.0
+	e.cur = 17.0
+	var hit := [false]
+	b.player_hit.connect(func(_x): hit[0] = true)
+	for i in 30:
+		main.player.global_position = b.to_global(Vector3(main.city.to_local(main.player.global_position).x, 1.0, e.lane))
+		b._drive(0.1)
+		if hit[0]:
+			break
+	check(hit[0] and float(e.cur) > 10.0, "a reckless driver doesn't stop and hits you")
+	check(gs.energy == 55.0 and main.player.knock_t > 0.0, "you lose 25 energy and fly")
+	main.player.knock_t = 0.0
 	main.travel(false)
 	gs.reset()

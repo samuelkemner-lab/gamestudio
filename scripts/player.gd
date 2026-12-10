@@ -41,6 +41,8 @@ var can_sprint := true
 var sway := 0.0  # slow camera drift (high / drunk)
 var wobble := 0.0  # drunk: drifting walk, wobbly steering
 var shake := 0.0  # crash / jitter
+var knock_t := 0.0  # hit by a car: flying, no control
+var knock_vel := Vector3.ZERO
 var crash_speed := 3.8  # e-step: hit something faster than this and you fall off
 var umbrella: Node3D
 var _vt := 0.0  # seated in a moving tram/metro: can't get up until it stops
@@ -297,6 +299,15 @@ func _hold_update() -> void:
 
 # ---------- Movement ----------
 
+## A car hits you: you fly sideways and up, and can't steer for a moment.
+func knock(v: Vector3, stun: float) -> void:
+	knock_vel = Vector3(v.x, 0.0, v.z)
+	velocity.y = v.y
+	knock_t = stun
+	_crash_roll = 0.5 if v.z >= 0.0 else -0.5
+	_fall_speed = 0.0
+
+
 func _physics_process(delta: float) -> void:
 	if pose != "":
 		camera.position = camera.position.lerp(Vector3(0, _pose_cam_h, 0), 10.0 * delta)
@@ -336,6 +347,11 @@ func _physics_process(delta: float) -> void:
 		speed = SPRINT * sprint_mult * minf(speed_mult + 0.15, 1.0)
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
+	if knock_t > 0.0:
+		knock_t -= delta
+		velocity.x = knock_vel.x
+		velocity.z = knock_vel.z
+		knock_vel *= maxf(1.0 - 1.8 * delta, 0.0)
 	move_and_slide()
 	_hold_update()
 

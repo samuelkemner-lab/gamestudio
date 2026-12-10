@@ -68,6 +68,8 @@ var seats: Array[StaticBody3D] = []
 var cam_attr: CameraAttributesPractical
 var quality_high := true
 var player: Node3D  # set by main, cars brake for it
+signal player_hit(entry: Dictionary)
+const RECKLESS_CHANCE := 0.18
 var cars: Array = []  # [{node, dir, lane, speed, brake}]
 var pedestrians: Array[NPC] = []
 var _bmat: ShaderMaterial
@@ -1341,6 +1343,15 @@ func _bike(parent: Node3D, pos: Vector3, rot_y: float, color: Color) -> void:
 	part(b, cyl(0.025, 0.45), Vector3(0, 0.6, 0.42), frame, Vector3(-20, 0, 0))
 	part(b, box(Vector3(0.12, 0.04, 0.24)), Vector3(0, 0.82, -0.32), tyre)  # saddle
 	part(b, cyl(0.02, 0.55), Vector3(0, 0.88, 0.48), frame, Vector3(0, 0, 90))  # handlebar
+	# you bump into it, and you can jump on it
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.5, 0.8, 1.5)
+	shape.shape = bs
+	shape.position = Vector3(0, 0.4, 0)
+	body.add_child(shape)
+	b.add_child(body)
 
 
 # ================= Cars =================
@@ -1448,7 +1459,8 @@ func _drive(delta: float) -> void:
 		var cz: float = n.position.z
 		# you're in front of it or next to it on its lane: it stops (and honks after a moment)
 		var ahead: float = (ppos.x - n.position.x) * c.dir
-		var by_player := on_road and absf(ppos.z - cz) < float(c.get("hw", 1.0)) + 0.9 and ahead > -half - 0.4 and ahead < half + 6.0
+		var reckless: bool = bool(c.get("reckless", false))
+		var by_player := not reckless and on_road and absf(ppos.z - cz) < float(c.get("hw", 1.0)) + 0.9 and ahead > -half - 0.4 and ahead < half + 6.0
 		var blocked := by_player
 		c.honk_t = float(c.get("honk_t", 0.0)) + delta if by_player else minf(float(c.get("honk_t", 0.0)), 0.0)
 		if float(c.honk_t) > 1.5:
@@ -1463,12 +1475,16 @@ func _drive(delta: float) -> void:
 			var gap: float = ((o.node as Node3D).position.x - n.position.x) * c.dir
 			if gap > 0.0 and gap < half + o.len / 2.0 + 3.0:
 				blocked = true
-		# red light at the junction: stop before the line
-		if _signal_state != 0:
+		# red light at the junction: stop before the line (a reckless driver sails through)
+		if _signal_state != 0 and not reckless:
 			var stop_x: float = CROSS_X - 7.5 if c.dir == 1 else CROSS_X + 7.5
 			var to_line: float = (stop_x - n.position.x) * c.dir - half
 			if to_line > -0.5 and to_line < 14.0:
 				blocked = true
+		if svc and bool(c.get("rider", false)) and c.state != "approach":
+			blocked = false  # you're on board: it drives on (no waiting for the light or a car in front)
+		if reckless and not svc:
+			_reckless_tick(c, ppos, on_road, half, cz, delta)
 		var target: float = 0.0 if blocked else c.speed
 		if svc:
 			target = _service_drive(c, target)
@@ -1487,11 +1503,31 @@ func _drive(delta: float) -> void:
 			tl.light_energy = 2.2 if braking else 0.6
 		if n.position.x * c.dir > 150.0:
 			n.position.x = -150.0 * c.dir
+			var wild := _rng.randf() < RECKLESS_CHANCE
+			c.reckless = wild
+			c.speed = _rng.randf_range(15.0, 19.0) if wild else _rng.randf_range(8.0, 11.0)
 	for c in cars:
 		if c.has("crowd"):
 			_crowd_tick(c, delta)
 	if not _alarms.is_empty():
 		_tick_alarms(delta)
+
+
+## The aggressive driver: leans on the horn and flashes its lights when you're on the road ahead, and doesn't stop.
+## Touch it at speed and you fly (player_hit).
+func _reckless_tick(c: Dictionary, ppos: Vector3, on_road: bool, half: float, cz: float, delta: float) -> void:
+	var n: Node3D = c.node
+	var dx: float = ppos.x - n.position.x
+	var ahead: float = dx * c.dir
+	c.hit_cd = maxf(float(c.get("hit_cd", 0.0)) - delta, 0.0)
+	if on_road and absf(ppos.z - cz) < 2.2 and ahead > 0.0 and ahead < 32.0:
+		c.warn_t = float(c.get("warn_t", 0.0)) + delta
+		if float(c.warn_t) > 0.9:
+			c.warn_t = 0.0
+			_honk(c)
+	if on_road and float(c.hit_cd) <= 0.0 and float(c.cur) > 5.0 and absf(dx) < half + 0.75 and absf(ppos.z - cz) < float(c.get("hw", 1.0)) + 0.7:
+		c.hit_cd = 2.0
+		player_hit.emit(c)
 
 
 ## Second go at a locked car: the alarm goes off for a while, its lights flash, people look round.
@@ -1956,6 +1992,10 @@ func _shelter(x: float, side: int, stop_name: String, number: String, num_col: C
 	boards.append({"mesh": main_t, "line": line, "footer": false})
 	boards.append({"mesh": foot, "line": line, "footer": true})
 	solid(Vector3(4.2, 2.3, 0.2), g.position + Vector3(0, 1.15, back))
+	solid(Vector3(2.6, 0.5, 0.4), g.position + Vector3(0, 0.25, back * 0.75))  # the bench: jump on it
+	for ex in [-2.1, 2.1]:
+		solid(Vector3(0.1, 2.5, 1.2), g.position + Vector3(ex, 1.25, back * 0.5))
+	solid(Vector3(4.5, 0.12, 1.5), g.position + Vector3(0, 2.5, back * 0.5))  # the roof
 	return g
 
 

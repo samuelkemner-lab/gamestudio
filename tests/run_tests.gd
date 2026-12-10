@@ -1542,6 +1542,9 @@ func _run() -> void:
 	# ---------- v0.22 S4: DJ Kopie steals neglected rappers ----------
 	_test_rival(main)
 
+	# ---------- v0.27 M1b: RAKET variants, kluis, Pietje, ATM at Centraal ----------
+	await _test_m1b_rest(main)
+
 	# ---------- lint: every function is used by the game itself (not only by tests) ----------
 	_lint_unused()
 
@@ -3261,3 +3264,73 @@ func _test_bank() -> void:
 		b.close()
 	else:
 		DirAccess.remove_absolute(path)
+
+
+## v0.27 M1b: RAKET ZERO/DOUBLE, the kluis, Big Jos takes cash only, Pietje the pickpocket, the ATM at Centraal.
+func _test_m1b_rest(main: Node) -> void:
+	var gs: GameState = main.game
+	gs.reset()
+	Vitals.add_item(gs, "raket_zero")
+	Vitals.add_item(gs, "raket_double")
+	check(Vitals.slot_id(gs, "raket") == "raket_double", "the RAKET slot shows DOUBLE when you carry no plain can")
+	var sprint0: float = Vitals.mods(gs).sprint
+	main.use_item("raket_double")
+	check(Vitals.has(gs, "raket") and int(gs.night.raket) == 2 and Vitals.raket_spec(gs).crash == 70, "DOUBLE counts as two cans")
+	check(Vitals.mods(gs).sprint > sprint0 * 1.4 and Vitals.mods(gs).walk > 1.1, "DOUBLE: faster sprint and a faster walk")
+	gs.effects.erase("raket")
+	main.use_item("raket_zero")
+	check(not Vitals.has(gs, "heart") and int(gs.night.raket) == 2, "ZERO adds no can to the heart counter")
+	gs.reset()
+	# kluis
+	gs.cash = 500
+	gs.upgrades = []
+	check(Shop.ITEMS.any(func(i): return i.id == "kluis"), "the kluis is in the shop")
+	gs.upgrades = ["kluis"]
+	main.room.apply_upgrades(gs.upgrades)
+	main._safe_menu()
+	main.talk_ui.choose("put")
+	check(gs.cash == 0 and gs.safe == 500 and gs.money == 0, "kluis: cash goes in, and is not counted as spendable")
+	main.talk_ui.choose("take")
+	check(gs.cash == 500 and gs.safe == 0, "...and comes back out")
+	main._set_ui_mode(false)
+	main.talk_ui.visible = false
+	# Big Jos: cash only
+	gs.cash = 40
+	gs.bank = 900
+	gs.loan = {"owed": 188, "principal": 100, "due": -1, "late": true, "home_visit": -1, "done_day": -1}
+	var res := Loan.caught(gs)
+	check(int(res.taken) == 40 and gs.cash == 0 and gs.bank == 900, "Big Jos only takes cash: the bank is safe")
+	gs.loan = {}
+	# Pietje
+	gs.cash = 100
+	check(not Pickpocket.wants(gs, "centraal"), "no interest under €300")
+	gs.cash = 800
+	check(Pickpocket.wants(gs, "centraal") and not Pickpocket.wants(gs, "zuidkade"), "he works Centraal and Marktplein, not your street")
+	gs.minutes = 23 * 60
+	main.go_street_area("centraal")
+	main.in_city = true
+	main._pj_cd = 0.0
+	main._pietje_update(0.1)
+	var pj: NPC = main._pj
+	check(pj != null, "Pietje turns up when you carry too much cash")
+	if pj:
+		var b: CityBuilder = main.builder_for("centraal")
+		pj.position = b.to_local(main.player.global_position) + Vector3(0.8, 0, 0)
+		main._pietje_update(0.1)
+		check(gs.cash == 560 and main._pj_loot == 240 and main._pj_flee > 0.0, "he lifts 30%% (€240) and runs")
+		pj.position = b.to_local(main.player.global_position) + Vector3(0.9, 0, 0)
+		main._pietje_update(0.1)
+		check(gs.cash == 800 and main._pj_loot == 0, "catch him and you get it back")
+	main._pj_clear()
+	# ATM at Centraal
+	gs.cash = 20
+	gs.bank = 600
+	main._atm_menu()
+	main.talk_ui.choose("w100")
+	check(gs.cash == 120 and gs.bank == 500, "the ATM at Centraal withdraws")
+	main.talk_ui.choose("dep")
+	check(gs.cash == 0 and gs.bank == 620, "...and deposits")
+	main._set_ui_mode(false)
+	main.talk_ui.visible = false
+	main.travel(false)
+	gs.reset()

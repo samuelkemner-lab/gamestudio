@@ -109,3 +109,9 @@ Hier staat per systeem welke bestanden en functies er zijn. Dit is de uitgebreid
 ## Geld (M1a, v0.26)
 - `scripts/bank.gd` (Bank, statisch): kaarten `CARDS` (basic/plus/gold/black: pin, tap, atm, overdraft), `pay(gs, bedrag, methode)` (auto/cash/pin/transfer), `can_pay()`, `withdraw()`/`deposit()` (ATM), `eligible()`/`best_card()`, `morning()` (nieuwe daglimieten, rente op rood staan, kaartupgrade, tellers `stats.rich_nights`). `Bank.note` = reden van een weigering.
 - `GameState`: `cash` + `bank` (kan negatief tot de overdraft); `money` is een property (som). Inkomen lost eerst rood af en landt dan in cash, kosten nemen eerst cash. Streams gaan naar de bank (`sleep()`), casino is cash-only (`spend(bet, "cash")`), `spend(bedrag, methode)` en `can_pay()`. Savemigratie: oud totaal wordt €50 cash + rest bank. ATM = `CityUI._atm()` in de Nachtwinkel.
+
+### M1b (v0.27)
+- RAKET-familie: `Vitals.RAKET_KINDS` (min, energy, awake, sprint, walk, crash, cans); `night.raket_kind` = laatste blikje; hotbar-slot 2 gebruikt `Vitals.slot_id`.
+- Kluis: `GameState.safe`, upgrade `kluis` (Shop), interact `safe` in de kamer. Big Jos (`Loan.caught`) en Pietje raken alleen `cash`.
+- Pietje: `Pickpocket.wants/take/recover`, `main._pietje_update` (`_npc_step` is een bruikbare helper voor straat-NPC's).
+- ATM Centraal: interact `atm` naast het kiosk, `main._atm_menu`.

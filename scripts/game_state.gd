@@ -21,6 +21,7 @@ var cash := 50
 var bank := 0  # may go negative up to the card's overdraft (Bank)
 var daily_pin := 0
 var daily_atm := 0
+var safe := 0  ## cash in the kluis (protected from Pietje and Big Jos)
 var card := "basic"
 ## Total of both pots. Legacy callers add/subtract this: gains land in cash, costs take cash first.
 var money: int:
@@ -500,6 +501,7 @@ func reset() -> void:
 	bank = 0
 	daily_pin = 0
 	daily_atm = 0
+	safe = 0
 	card = "basic"
 	reputation = 0
 	street_cred = 0
@@ -552,7 +554,7 @@ func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({
-			"money": money, "cash": cash, "bank": bank, "daily_pin": daily_pin, "daily_atm": daily_atm, "card": card, "reputation": reputation, "street_cred": street_cred,
+			"money": money, "cash": cash, "bank": bank, "daily_pin": daily_pin, "daily_atm": daily_atm, "safe": safe, "card": card, "reputation": reputation, "street_cred": street_cred,
 			"sessions": sessions, "tracks": tracks, "day": day, "upgrades": upgrades,
 			"booked_today": booked_today, "total_streams": total_streams,
 			"buffs": buffs, "casino_net": casino_net, "weather": weather,
@@ -579,6 +581,7 @@ func load_game() -> void:
 			bank = total - cash
 		daily_pin = int(d.get("daily_pin", 0))
 		daily_atm = int(d.get("daily_atm", 0))
+		safe = int(d.get("safe", 0))
 		card = str(d.get("card", "basic"))
 		reputation = int(d.get("reputation", 0))
 		street_cred = int(d.get("street_cred", 0))

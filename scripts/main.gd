@@ -383,6 +383,7 @@ func _process(delta: float) -> void:
 	_update_fish_line()
 	_update_police_hud()
 	_jos_update(delta)
+	_pietje_update(delta)
 	if _banner_t > 0.0:
 		_banner_t -= delta
 		_banner.modulate.a = clampf(_banner_t * 2.0, 0.0, 1.0)
@@ -539,7 +540,7 @@ func _input(event: InputEvent) -> void:
 				talk_ui.choose_index(idx)
 				get_viewport().set_input_as_handled()
 			elif not _ui_open() and not transit.is_riding():
-				use_item(Vitals.HOTBAR[idx])
+				use_item(Vitals.slot_id(game, Vitals.HOTBAR[idx]))
 				get_viewport().set_input_as_handled()
 		KEY_N:
 			if call_ui.ringing:
@@ -608,6 +609,10 @@ func _on_interacted(target: Object) -> void:
 			_loan_menu()
 		"collector":
 			_jos_menu()
+		"safe":
+			_safe_menu()
+		"atm":
+			_atm_menu()
 		"car":
 			_try_car(target)
 		"traffic_car":
@@ -1375,7 +1380,7 @@ func use_item(id: String) -> void:
 				show_toast("You crumble the bread. The pigeons decide you're their new best friend.")
 				return
 	var line := Vitals.use(game, id)
-	_play_sfx({"joint": AmbienceSynth.lighter(), "raket": AmbienceSynth.pssht(), "pils": AmbienceSynth.gulp(), "water": AmbienceSynth.gulp()}.get(id, AmbienceSynth.gulp()))
+	_play_sfx({"joint": AmbienceSynth.lighter(), "raket": AmbienceSynth.pssht(), "raket_zero": AmbienceSynth.pssht(), "raket_double": AmbienceSynth.pssht(), "pils": AmbienceSynth.gulp(), "water": AmbienceSynth.gulp()}.get(id, AmbienceSynth.gulp()))
 	show_toast(line)
 	if id in ["joint", "pils"] and in_city and area != "metro":
 		report_offense(id, player.global_position)  # blow / alcohol ban on the street
@@ -1477,7 +1482,7 @@ func _apply_vitals(delta: float) -> void:
 		fill.bg_color = Color("ff3d4a").lerp(Color("3ddc84"), game.energy / 100.0)
 	var parts: Array = []
 	for i in Vitals.HOTBAR.size():
-		var id: String = Vitals.HOTBAR[i]
+		var id := Vitals.slot_id(game, Vitals.HOTBAR[i])
 		var n := Vitals.count(game, id)
 		if n > 0:
 			parts.append("%d %s ×%d" % [i + 1, Vitals.ITEMS[id].name, n])
@@ -1735,6 +1740,27 @@ func _on_menu_choice(mode: String, id: String) -> void:
 			_pawn_choice(id)
 		"loan":
 			_loan_choice(id)
+		"atm":
+			if id == "dep":
+				var n := game.cash
+				if Bank.deposit(game, n):
+					show_toast("Deposited €%d." % n)
+			elif id.begins_with("w"):
+				var a := int(id.substr(1))
+				show_toast("Withdrew €%d." % a if Bank.withdraw(game, a) else Bank.note)
+			_play_sfx(AmbienceSynth.cash())
+			game.changed.emit()
+			_atm_menu()
+		"safe":
+			if id == "put" and game.cash > 0:
+				game.safe += game.cash
+				game.cash = 0
+			elif id == "take":
+				game.cash += game.safe
+				game.safe = 0
+			_play_sfx(AmbienceSynth.cash())
+			game.changed.emit()
+			_safe_menu()
 		"jos":
 			if id == "pay" and Loan.repay(game, int(Loan.state(game).owed)) > 0:
 				show_toast("Big Jos counts it twice. \"Pleasure.\" You're square with Nico.")
@@ -2397,6 +2423,130 @@ func _jos_caught() -> void:
 	get_tree().create_timer(4.0).timeout.connect(func():
 		if is_instance_valid(j):
 			j.queue_free())
+
+
+var _pj: NPC
+var _pj_cd := 20.0
+var _pj_loot := 0
+var _pj_flee := 0.0
+const PJ_APPROACH := 2.4
+const PJ_FLEE := 4.4
+
+
+func _pj_clear() -> void:
+	if _pj:
+		_pj.queue_free()
+	_pj = null
+	_pj_flee = 0.0
+	_pj_loot = 0
+
+
+## Pietje the pickpocket: walks up to you when you carry too much cash, grabs some, runs. Catch him to get it back.
+func _pietje_update(delta: float) -> void:
+	var b: CityBuilder = builder_for(area) if in_city and area in Pickpocket.AREAS else null
+	if b == null or in_menu or transit.is_riding():
+		if _pj and (b == null or _pj.get_parent() != b):
+			_pj_clear()
+		return
+	if _pj and _pj.get_parent() != b:
+		_pj_clear()
+	if _ui_open():
+		return
+	var pp := b.to_local(player.global_position)
+	if _pj == null:
+		if not Pickpocket.wants(game, area):
+			return
+		_pj_cd -= delta
+		if _pj_cd > 0.0:
+			return
+		_pj_cd = 40.0
+		_pj = NPC.new()
+		_pj.name = "Pietje"
+		b.add_child(_pj)
+		_pj.setup(Pickpocket.DATA)
+		_pj.position = Vector3(clampf(pp.x + (-16.0 if pp.x > 0.0 else 16.0), -40.0, 40.0), 0.0, pp.z)
+		show_toast("Someone is eyeing your cash. Bank it, stash it, or watch your pockets.")
+		return
+	var to := pp - _pj.position
+	to.y = 0.0
+	if _pj_flee > 0.0:
+		_pj_flee -= delta
+		if to.length() < 1.3 and _pj_loot > 0:
+			Pickpocket.recover(game, _pj_loot)
+			_play_sfx(AmbienceSynth.cash())
+			show_toast("You caught Pietje. +€%d back." % _pj_loot)
+			_pj.say("Alright alright, take it!", 2.5)
+			_pj_loot = 0
+			_pj_flee = 0.0
+			_pj_cd = 60.0
+			var gone := _pj
+			_pj = null
+			get_tree().create_timer(2.5).timeout.connect(func():
+				if is_instance_valid(gone):
+					gone.queue_free())
+			return
+		elif _pj_flee <= 0.0:
+			show_toast("Pietje got away with €%d." % _pj_loot)
+			_pj_clear()
+			return
+		else:
+			_npc_step(b, _pj, -to.normalized(), PJ_FLEE, delta, "run")
+			return
+	if _pj_flee <= 0.0 and _pj_loot == 0 and to.length() < 1.2:
+		_pj_loot = Pickpocket.take(game)
+		_pj_flee = 8.0
+		_pj.say("Thanks for the donation.", 2.0)
+		_play_sfx(AmbienceSynth.rattle())
+		show_toast("Pietje lifted €%d. Chase him!" % _pj_loot)
+		return
+	if _pj_flee <= 0.0 and _pj_loot == 0:
+		_npc_step(b, _pj, to.normalized(), PJ_APPROACH, delta, "walk")
+	elif _pj_flee <= 0.0:
+		_pj_clear()
+
+
+## One obstacle-aware step for a street NPC. Tries straight, then sidesteps. Returns false when boxed in.
+func _npc_step(b: CityBuilder, n: NPC, dir0: Vector3, speed: float, delta: float, anim: String) -> bool:
+	var space := b.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.3
+	q.shape = sph
+	var ex: Array[RID] = [player.get_rid(), n.body.get_rid()]
+	q.exclude = ex
+	for ang in [0.0, 0.8, -0.8, 1.55, -1.55]:
+		var dir := dir0.rotated(Vector3.UP, ang)
+		var step := dir * speed * delta
+		q.transform = Transform3D(Basis(), b.global_transform * (n.position + Vector3(0, 0.9, 0)))
+		q.motion = b.global_basis * step
+		var r := space.cast_motion(q)
+		if r.is_empty() or r[0] >= 0.99:
+			n.position += step
+			n.rotation.y = lerp_angle(n.rotation.y, atan2(dir.x, dir.z), clampf(10.0 * delta, 0.0, 1.0))
+			n.play(anim)
+			return true
+	n.play("idle")
+	return false
+
+
+func _atm_menu() -> void:
+	_talk_npc = null
+	_talk_mode = "atm"
+	var opts := []
+	for a in [50, 100, 250]:
+		opts.append(["Withdraw €%d" % a, "w%d" % a, a <= Bank.atm_left(game) and game.bank >= a])
+	opts.append(["Deposit all cash  (€%d)" % game.cash, "dep", game.cash > 0])
+	talk_ui.open("ATM", "cash €%d  ·  bank €%d  ·  €%d left to withdraw today" % [game.cash, game.bank, Bank.atm_left(game)], opts)
+	_set_ui_mode(true)
+
+
+func _safe_menu() -> void:
+	_talk_npc = null
+	_talk_mode = "safe"
+	talk_ui.open("Kluis", "In the safe: €%d  ·  cash on you: €%d  ·  Pietje and Big Jos can't touch it" % [game.safe, game.cash], [
+		["Put all cash in  (€%d)" % game.cash, "put", game.cash > 0],
+		["Take everything out  (€%d)" % game.safe, "take", game.safe > 0]])
+	_set_ui_mode(true)
 
 
 func _jos_menu() -> void:

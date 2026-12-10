@@ -27,7 +27,7 @@ Lees ook **docs/REALISM_MASTERPROMPT.md** (realisme 2.0). Bij een conflict wint 
 Lees **docs/STAKES_MASTERPROMPT.md** vóór elke taak aan het uiterlijk of gedrag van de rappers (gezicht, silhouet, idle), de streams, de huur of de deurwaarder, de woekeraar of de rivaal. Toets nieuwe straffen aan de spelregels in §2: je ziet het aankomen, het is te herstellen, het is zichtbaar, je veroorzaakt het zelf, en het blijft grappig.
 
 ## Geld & progressie
-Lees **docs/FINANCE_MASTERPROMPT.md** vóór elke taak aan geld, bank, leningen, pinlimieten, doelen (Droomlijst, auto), side hustles of RAKET. Bouw volgens de fases M1–M7 daarin. Status: M1a gebouwd (cash/bank, kaarten, ATM); rest open.
+Lees **docs/FINANCE_MASTERPROMPT.md** vóór elke taak aan geld, bank, leningen, pinlimieten, doelen (Droomlijst, auto), side hustles of RAKET. Bouw volgens de fases M1–M7 daarin. Status: M1a + M1b gebouwd (cash/bank, kaarten, ATM, kluis, Pietje, RAKET-varianten); M2 (Kadebank, kredietscore, leningen) is de volgende.
 
 ## LOOPR (de DAW)
 Lees **docs/LOOPR_DAW_MASTERPROMPT.md** vóór elke taak aan LOOPR. Richting: BandLab-achtige werking (sporen, regions op een tijdlijn, editors in een dock), met eigen LOOPR-identiteit. Geen BandLab-namen, -logo of pixelkopie. Bouw volgens de fases F1–F6 daarin.
@@ -50,7 +50,7 @@ Details per systeem (functies, constanten, valkuilen): **docs/ARCHITECTURE.md**.
 - **Kamer en stad:** `room_builder.gd` (slaapkamer, `kit()`), `city_builder.gd` (Zuidkade, gevels, verkeer), `district_builder.gd` (wijken), `rotterdam_skyline.gd`, `transit.gd` + `timetable.gd` (OV), `police*.gd`. Assets: `assets/models/*` (Kenney/Quaternius CC0), `assets/materials/*` (ambientCG), `assets/shaders/*`.
 - **Mensen:** `rappers.gd` (één datablok per rapper; hier hoort alles over een rapper), `npc.gd`, `faces.gd`, `outfit.gd`, `mood_rig.gd`, `bond.gd`, `taste.gd`, `asks.gd`, `judge.gd`, `session.gd`.
 - **LOOPR (DAW):** `sequencer.gd` (audiokern), `scripts/daw/*` (project, studio_view, takes, samples, freedom), `loopr_ui.gd`, `loopr_grid.gd`. Fases F1–F4b + S1/S2 klaar; zie docs/LOOPR_DAW_MASTERPROMPT.md en docs/LOOPR_SOUNDS_MASTERPROMPT.md.
-- **Geld en inzet:** `bank.gd` (cash/bank, kaarten, ATM; M1a klaar), `debt.gd` (huur, deurwaarder), `loan.gd` (Nico, Big Jos), `rival.gd`, `goals.gd`, `shop.gd`, `casino.gd`, `charts.gd`.
+- **Geld en inzet:** `bank.gd` (cash/bank, kaarten, ATM; M1 klaar), `pickpocket.gd` (Pietje), `debt.gd` (huur, deurwaarder), `loan.gd` (Nico, Big Jos), `rival.gd`, `goals.gd`, `shop.gd`, `casino.gd`, `charts.gd`.
 - **Leven in de nacht:** `dailies.gd`, `phone_life.gd`, `phone_ui.gd` (GRIND OS), `vitals.gd`, `style.gd`, `fishing.gd`, `time_trial.gd`, `arcade_ui.gd`, `lost_tapes.gd`, `tutorial.gd`, `pause_menu.gd`.
 - **Tests en tools:** `tests/run_tests.gd` (headless), `tests/screenshot.gd`, `tools/*` (scene-inspectie, rapper_sheet, audit).
 
@@ -70,4 +70,4 @@ Valkuilen die je anders opnieuw ontdekt:
 - **docs/GAME_MASTERPROMPT.md**: alle spelideeën in één bestand (geld, packs, side hustles, vrijheid, graphics, verhaal, multiplayer). §20 = kernrichting: vier studio-tiers, doel = beste producer van stad en land.
 - **docs/HANDOFF.md**: sessiestatus en wat open staat. **docs/CHAT_PROMPTS.md**: startprompts per werkstroom.
 - Sounds/Freedom (v0.24): `scripts/daw/samples.gd`, `scripts/daw/freedom.gd`, Sounds-spoor (`DawProject.AUDIO_TYPES`), tab Sounds (index 5). v0.25: mic-opname (`Sequencer.start_mic/stop_mic`, bus "Mic", `mic_fake` voor tests) en slepen (`import_file`, `LooprUI._on_files_dropped`); `project.godot` heeft `audio/driver/enable_input`.
-- v0.26 (M1a): cash + bank, kaarten, ATM (zie docs/ARCHITECTURE.md, "Geld"). Open: menu's op `can_pay`, grote aankopen via overboeking, M1b, M2–M7.
+- v0.26 (M1a): cash + bank, kaarten, ATM (zie docs/ARCHITECTURE.md, "Geld"). v0.27 (M1b): RAKET ZERO/DOUBLE, kluis, Pietje, ATM Centraal. Open: M2–M7.

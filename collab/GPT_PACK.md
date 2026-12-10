@@ -1,4 +1,4 @@
-# GPT_PACK (gegenereerd 2026-12-09) — alles in één bestand
+# GPT_PACK (gegenereerd 2026-12-10) — alles in één bestand
 Volgorde: onboarding, protocol, takenbord, besluiten, masterprompts. Open opdrachten staan in collab/to_gpt/ (hieronder meegeleverd).
 
 =================== docs/ONBOARDING_GPT.md ===================
@@ -122,7 +122,7 @@ Statussen: `todo` · `doing` · `review` (opgeleverd, wacht op controle) · `don
 | 001 | Visuele richting: 3 stijlvoorstellen voor de slaapkamer-hero-scene (G1) + referentielijst | ChatGPT | todo | to_gpt/001-visual-direction.md |
 | 002 | Contentpakket: DM's en straatpraat voor de side-hustle-NPC's (JSON) | ChatGPT | todo | to_gpt/002-npc-dm-pack.md |
 | 003 | 12 clip-ideeën voor co-op opnemen en meme-sounds + Reddit-aanpak | ChatGPT | todo | to_gpt/003-clip-ideas.md |
-| 004 | M1b: ~~menu's op `can_pay`, grote aankopen via overboeking~~ ✅; open: RAKET-varianten, kluis, Pietje, ATM Centraal | Claude | doing | docs/FINANCE_MASTERPROMPT.md §2–3 |
+| 004 | M1b: ~~menu's op `can_pay`, grote aankopen via overboeking~~ ✅; ~~RAKET-varianten, kluis, Pietje, ATM Centraal~~ ✅ | Claude | done | docs/FINANCE_MASTERPROMPT.md §2–3 |
 | 005 | M2: Kadebank + leningen | Claude | todo | docs/FINANCE_MASTERPROMPT.md §4 |
 | 006 | Balans-check van de economie (na `tests/econ_sim.gd`) | ChatGPT | todo (wacht op 004/005) | volgt |
 
@@ -388,7 +388,7 @@ Bureau met poten en lade · gamingstoel met armleuningen · monitor waarop **LOO
 =================== docs/FINANCE_MASTERPROMPT.md ===================
 # FINANCE & PROGRESSION MASTERPROMPT – cash, bank, doelen en side hustles
 
-Status: **M1a ✅ (cash/bank, `scripts/bank.gd`, kaarten, ATM bij de Nachtwinkel, savemigratie)**; M1b (RAKET-varianten, Pietje, kluis, ATM Centraal, UI-menu's op `can_pay`) en M2–M7 open. Eigenaar: Sam. Bouwvolgorde: fases M1–M7 (§9), na elke fase tests + commit.
+Status: **M1a ✅ (cash/bank, `scripts/bank.gd`, kaarten, ATM bij de Nachtwinkel, savemigratie)**; **M1b ✅** (menu's op `can_pay`, overboekingen, RAKET ZERO/DOUBLE, kluis €120, Pietje `scripts/pickpocket.gd`, ATM bij Centraal; Big Jos pakt alleen cash); M2–M7 open. Eigenaar: Sam. Bouwvolgorde: fases M1–M7 (§9), na elke fase tests + commit.
 Lees ook: `docs/PROGRESSION_MASTERPLAN.md` (P1–P6, de basis), `docs/STAKES_MASTERPROMPT.md` (Debt, Loan, Rival; de spelregels voor straffen gelden hier ook).
 
 ## 0. Wat Sam vroeg

@@ -32,6 +32,8 @@ const ITEMS := [
 		"desc": "LOOPR Sounds: airhorn, sad trombone, boom, dial-up, cat, car horn. Funny, but rappers hate them on their bars."},
 	{"id": "sound_street", "name": "Street sound pack", "price": 40, "pack": true,
 		"desc": "LOOPR Sounds: siren, tram bell, rain, crowd, doorbell. Rotterdam in your beat."},
+	{"id": "kluis", "name": "Kluis (safe)", "price": 120,
+		"desc": "A small safe in the corner. Cash inside is safe from Pietje and Big Jos. Not from the bailiff."},
 	{"id": "neon", "name": "Neon sign", "price": 120,
 		"desc": "Your name in lights. +1 Street Cred every session."},
 ]

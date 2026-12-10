@@ -8,6 +8,8 @@ extends RefCounted
 const ITEMS := {
 	"joint": {"name": "Joint", "max": 5, "desc": "Slow, warm, muffled. Next rapper: +1 take. Munchies later."},
 	"raket": {"name": "RAKET", "max": 6, "desc": "Energy drink. Sprint faster, stay up longer. Then you crash."},
+	"raket_zero": {"name": "RAKET ZERO", "max": 6, "desc": "Lighter RAKET. Shorter, barely any crash, no heart racing."},
+	"raket_double": {"name": "RAKET DOUBLE", "max": 4, "desc": "Two cans in one: faster and longer. The crash hits harder, and it counts as two for your heart."},
 	"pils": {"name": "Pils", "max": 6, "desc": "Courage. Wobbly. Don't ride your step after a few."},
 	"water": {"name": "Water", "max": 6, "desc": "Sobers you up, ends the crash. Boring but it works."},
 	"brood": {"name": "Bread", "max": 6, "desc": "Feed the pigeons (or yourself, it kills the munchies)."},
@@ -22,6 +24,12 @@ const HOTBAR := ["joint", "raket", "pils", "water", "brood", "kraslot"]  # keys 
 const HIGH := 90
 const MUNCHIES := 60
 const RAKET := 90
+## RAKET family: minutes of effect, energy, awake minutes, sprint and walk multipliers, crash minutes, cans for the heart counter.
+const RAKET_KINDS := {
+	"raket": {"min": 90, "energy": 30, "awake": 30, "sprint": 1.35, "walk": 1.1, "crash": 45, "cans": 1},
+	"raket_zero": {"min": 60, "energy": 20, "awake": 20, "sprint": 1.25, "walk": 1.05, "crash": 15, "cans": 0},
+	"raket_double": {"min": 120, "energy": 40, "awake": 45, "sprint": 1.45, "walk": 1.15, "crash": 70, "cans": 2},
+}
 const CRASH := 45
 const HEART := 60
 const DRUNK_PER_BEER := 45
@@ -59,6 +67,21 @@ static func take(gs: GameState, id: String) -> bool:
 
 # ---------- using things ----------
 
+## The hotbar slot for RAKET uses whichever variant you carry (plain first, then DOUBLE, then ZERO).
+static func slot_id(gs: GameState, id: String) -> String:
+	if id != "raket":
+		return id
+	for k in ["raket", "raket_double", "raket_zero"]:
+		if count(gs, k) > 0:
+			return k
+	return "raket"
+
+
+## The variant that is active right now (the last can you drank tonight).
+static func raket_spec(gs: GameState) -> Dictionary:
+	return RAKET_KINDS.get(str(gs.night.get("raket_kind", "raket")), RAKET_KINDS.raket)
+
+
 static func _fx(gs: GameState, name: String, minutes: int) -> void:
 	gs.effects[name] = maxi(int(gs.effects.get(name, 0)), minutes)
 
@@ -83,16 +106,18 @@ static func use(gs: GameState, id: String, free := false) -> String:
 			gs.add_buff("chill", 1)
 			energy_add(gs, -8)
 			line = "You light up. Everything slows down... warm... nice. (Next rapper: +1 take)"
-		"raket":
-			gs.night.raket = int(gs.night.get("raket", 0)) + 1
-			_fx(gs, "raket", RAKET)
+		"raket", "raket_zero", "raket_double":
+			var sp: Dictionary = RAKET_KINDS[id]
+			gs.night.raket_kind = id
+			gs.night.raket = int(gs.night.get("raket", 0)) + int(sp.cans)
+			_fx(gs, "raket", int(sp.min))
 			gs.effects.erase("crash")
-			energy_add(gs, 30)
-			gs.add_buff("awake", 30)
-			line = "*pssht* RAKET. Your eyes open wide. Sprint like the wind."
+			energy_add(gs, float(sp.energy))
+			gs.add_buff("awake", int(sp.awake))
+			line = "*pssht* %s. Your eyes open wide. Sprint like the wind." % str(ITEMS[id].name)
 			if int(gs.night.raket) >= 3:
 				_fx(gs, "heart", HEART)
-				line = "Third can. Your heart is pounding in your ears..."
+				line = "That's too many cans. Your heart is pounding in your ears..."
 		"pils":
 			gs.night.beers = int(gs.night.get("beers", 0)) + 1
 			gs.effects["drunk"] = mini(int(gs.effects.get("drunk", 0)) + DRUNK_PER_BEER, DRUNK_MAX)
@@ -158,7 +183,7 @@ static func tick(gs: GameState, wet := false, sprint_secs := 0.0) -> Array:
 					_fx(gs, "munchies", MUNCHIES)
 					events.append("munchies")
 			"raket":
-				_fx(gs, "crash", CRASH)
+				_fx(gs, "crash", int(raket_spec(gs).crash))
 				events.append("crash")
 	if gs.energy <= 20.0 and not gs.night.get("tired_told", false):
 		gs.night.tired_told = true
@@ -195,7 +220,8 @@ static func mods(gs: GameState) -> Dictionary:
 	if has(gs, "munchies"):
 		walk *= 0.85
 	if has(gs, "raket"):
-		sprint *= 1.35
+		sprint *= float(raket_spec(gs).sprint)
+		walk *= float(raket_spec(gs).walk)
 		tint = Color(0.6, 0.9, 1.0, 0.05) if tint.a == 0.0 else tint
 	if has(gs, "crash"):
 		walk *= 0.8

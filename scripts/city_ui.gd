@@ -35,6 +35,10 @@ const MENUS := {
 		"items": [
 			{"id": "raket", "name": "RAKET energy drink", "price": 3, "item": "raket",
 				"desc": "[2] Sprint 35% faster, +30 energy, awake longer. Then you crash. Three cans = heart racing."},
+			{"id": "raket_zero", "name": "RAKET ZERO", "price": 3, "item": "raket_zero",
+				"desc": "[2] Lighter: sprint 25% faster for an hour, barely any crash, no heart racing."},
+			{"id": "raket_double", "name": "RAKET DOUBLE", "price": 5, "item": "raket_double",
+				"desc": "[2] Sprint 45% faster for two hours, +40 energy. Hard crash after, and it counts as two cans for your heart."},
 			{"id": "pils", "name": "Pils (can)", "price": 2, "item": "pils",
 				"desc": "[3] Courage at the open mic and with excuses. Wobbly walking. Never ride your step after a few."},
 			{"id": "water", "name": "Water", "price": 1, "item": "water",

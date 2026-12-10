@@ -107,8 +107,8 @@ static func morning(gs: GameState) -> Dictionary:
 ## Jos caught you on the street: all your cash, −3 REP, and the rest he picks up at your place tomorrow morning.
 static func caught(gs: GameState) -> Dictionary:
 	var l := state(gs)
-	var take := mini(gs.money, int(l.owed))
-	gs.money -= take
+	var take := mini(gs.cash, int(l.owed))  # Big Jos only takes cash: the kluis and the bank are safe
+	gs.cash -= take
 	l.owed = int(l.owed) - take
 	gs.reputation = maxi(gs.reputation - 3, 0)
 	l.done_day = gs.day

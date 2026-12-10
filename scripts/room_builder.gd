@@ -266,6 +266,9 @@ func group(name: String, pos := Vector3.ZERO, rot_y := 0.0) -> Node3D:
 	return g
 
 
+var safe_body: StaticBody3D
+
+
 func solid(size: Vector3, pos: Vector3, meta := "", label := "", rot_y := 0.0) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = pos
@@ -1074,12 +1077,22 @@ func _upgrade_props() -> void:
 		part(mon, cyl(0.03, 0.01), Vector3(x, 1.27, -2.055), mat(Color("3a3a44"), 0.3, ""), Vector3(90, 0, 0))
 		part(mon, box(Vector3(0.2, 0.008, 0.008)), Vector3(x, 0.98, -2.058), glow(PAL.neon_purple, 3.0))
 	upgrade_nodes["monitors"] = mon
+	# Kluis: small safe in the corner (interactive only once bought)
+	var kl := group("Upgrade_kluis")
+	part(kl, box(Vector3(0.38, 0.42, 0.34)), Vector3(-1.85, 0.21, 2.4), mat(Color("2b2f36"), 0.35, ""))
+	part(kl, cyl(0.05, 0.02), Vector3(-1.66, 0.25, 2.4), mat(Color("c9ccd3"), 0.2, ""), Vector3(0, 0, 90))
+	part(kl, box(Vector3(0.02, 0.02, 0.02)), Vector3(-1.655, 0.36, 2.4), glow(Color("66ff88"), 2.0))
+	upgrade_nodes["kluis"] = kl
+	safe_body = solid(Vector3(0.4, 0.44, 0.36), Vector3(-1.85, 0.22, 2.4), "safe", "Kluis")
 	apply_upgrades([])
 
 
 func apply_upgrades(owned: Array) -> void:
 	for id in upgrade_nodes.keys():
 		(upgrade_nodes[id] as Node3D).visible = id in owned
+	if safe_body:
+		safe_body.visible = "kluis" in owned
+		safe_body.process_mode = Node.PROCESS_MODE_INHERIT if "kluis" in owned else Node.PROCESS_MODE_DISABLED
 
 
 # ================= Furniture (Huisraad) =================

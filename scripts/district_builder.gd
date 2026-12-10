@@ -333,6 +333,11 @@ func _centraal() -> void:
 	part(self, box(Vector3(3.6, 0.15, 2.8)), Vector3(22.0, 2.7, kz + 0.3), mat(Color("1a1a1e"), 0.6, ""))
 	text3d(self, "KIOSK  ·  KOFFIE", Vector3(22.0, 2.95, kz + 1.72), Color("ffe9b8"), 0.004, Vector3.ZERO, 2.0)
 	_interactable(Vector3(3.2, 2.6, 2.6), Vector3(22.0, 1.3, kz + 0.2), "kiosk", "Kiosk: coffee (€3, stay up 30 min longer)")
+	# ATM next to the kiosk
+	part(self, box(Vector3(0.9, 2.0, 0.6)), Vector3(18.0, 1.0, kz), mat(Color("23303d"), 0.5, ""))
+	part(self, box(Vector3(0.6, 0.4, 0.04)), Vector3(18.0, 1.5, kz + 0.31), glow(Color("5ec8ff"), 1.6))
+	text3d(self, "ATM", Vector3(18.0, 1.95, kz + 0.32), Color("5ec8ff"), 0.004, Vector3.ZERO, 2.0)
+	_interactable(Vector3(1.1, 2.0, 0.9), Vector3(18.0, 1.0, kz + 0.1), "atm", "ATM: withdraw or deposit")
 	part(self, cyl(1.4, 0.04), Vector3(-6.0, 0.13, kz), glow(Color("ffcf8a"), 0.6))
 	part(self, box(Vector3(0.5, 0.7, 0.4)), Vector3(-6.0, 0.35, kz - 0.6), mat(Color("15151a"), 0.5, ""))
 	part(self, cyl(0.12, 0.02), Vector3(-6.0, 0.45, kz - 0.39), mat(Color("444"), 0.4, ""), Vector3(90, 0, 0))

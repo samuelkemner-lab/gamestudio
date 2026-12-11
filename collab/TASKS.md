@@ -9,3 +9,4 @@ Statussen: `todo` · `doing` · `review` (opgeleverd, wacht op controle) · `don
 | 004 | M1b: ~~menu's op `can_pay`, grote aankopen via overboeking~~ ✅; ~~RAKET-varianten, kluis, Pietje, ATM Centraal~~ ✅ | Claude | done | docs/FINANCE_MASTERPROMPT.md §2–3 |
 | 005 | M2: Kadebank + leningen | Claude | todo | docs/FINANCE_MASTERPROMPT.md §4 |
 | 006 | Balans-check van de economie (na `tests/econ_sim.gd`) | ChatGPT | todo (wacht op 004/005) | volgt |
+| 007 | Rappers fotorealistisch: 3 stijlrichtingen (Ghost, Big Earl, Lil Tear) | ChatGPT | todo | to_gpt/007-rapper-style-options.md |

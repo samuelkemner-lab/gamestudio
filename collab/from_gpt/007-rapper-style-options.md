@@ -1,10 +1,16 @@
 Taak: 007 · Status: review
 
-# Ghost: stijlkeuze voor de rappers
+# Ghost en de keuze voor stijl B
 
-**Voorlopig advies: B, gestileerd-realistisch.** Laat de huid en stof echt ogen, maar maak wenkbrauwen, schouderlijn en puffer net iets duidelijker dan in een foto. Zo lees je vanaf twee meter dat Ghost geïrriteerd is, óók met bivakmuts en zonder filmlicht. Een fotorealistisch gezicht dat alleen in stilstaand beeld overtuigt, is hier minder sterk.
+**Sam heeft stijl B bevestigd voor de visuele uitwerking.** Gebruik herkenbare menselijke proporties, materiaalverschillen en leesbare ogen. Begin met Ghost op twee meter van de speler. Laat de richting eerst werken in het bestaande studiolicht, ook bij draaien en knipperen.
 
-**Wat wel en niet bekeken is:** de drie Canva-links openen een inlogpagina; de beelden zelf zijn niet gezien. Onderstaande beoordeling vergelijkt de beschreven richtingen, niet de renders. De overdracht noemt in alle drie een beanie; gebruik voor de volgende proef de vastgelegde bivakmuts met vrije oogzone. De proefbeelden zijn referentie, geen game-assets.
+![Ghost in stijl B](img/Ghost.jpg)
+
+[Eerste zes vervolgsheets](008-character-sheets.md) · [Nachtshift](001-visual-direction.md) · [Bronnen en prompts](beeldprompts.md)
+
+## Beoordeling van de drie oorspronkelijke proeven
+
+De eerste beoordeling berustte op beschrijvingen. In de vervolgronde waren de drie Canva-miniaturen van 200 × 133 te beoordelen. A oogt het meest alledaags, B heeft de krachtigste jascontour en wenkbrauwen, C leunt sterk op de cyaanrand. Op dit formaat blijven huiddetail en beweging onbeoordeeld. De oorspronkelijke beanie wijkt af van het ontwerp. Gebruik in 3D de bivakmuts met vrije oogzone.
 
 | Richting | Rendering in de game | Laadtijd / budget | Risico in beweging |
 |---|---|---|---|
@@ -12,23 +18,29 @@ Taak: 007 · Status: review
 | B · [Gestileerd-realistisch](https://www.canva.com/M/MAHdhHoctwQ) | Houd menselijke proporties en geloofwaardige materialen; vergroot alleen de kenmerken die het karakter en humeur beter leesbaar maken. Geen blokhoofd of stripogen. | Richt op ±15–25k driehoeken, 2K gezicht en 1K kleding; meet laadtijd en frametime pas in de proef. | Beste marge: oogzone, lichte kinhoek en schouderhouding dragen de emotie zonder poriën of grote vervorming. |
 | C · [Cinematisch](https://www.canva.com/M/MAHdhNC2MUI) | Bruikbaar voor een trailer; mooi tegenlicht maakt een zwak model nog niet overtuigend onder gewoon studiolicht. | Dezelfde assets hoeven niet trager te laden; extra dynamische lampen of post-effects kunnen wel frametime kosten. | Een zorgvuldig belicht stilstaand beeld verbergt makkelijker een vlakke blik of stijve idle; dit valt op zodra de speler beweegt. |
 
-## Vergelijkingsprompt voor één eerlijke Ghost-proef
+De keuze is gemaakt vóór de volledige reeks van negen varianten uit de eerste briefing. Big Earl en Lil Tear zijn daardoor direct in B uitgewerkt. Hun A- en C-varianten zijn niet gemaakt.
 
-Zelfde fictieve Ghost in A/B/C, zonder bestaande artiest als referentie: zwarte matte puffer met brede gestapelde banen, bivakmuts met zichtbare wenkbrauwen, handschoenen, crossbody-tas met diagonale band, kin licht omhoog. Zelfde leeftijd, lichaamsbouw, outfit, pose, crop, lens, neutrale achtergrond en zacht daglicht; voor-, zij- en achterkant en close-up. Wijzig alleen de stijl: A krijgt documentair microdetail, B iets sterker silhouet en expressie met realistische materialen, C filmische tooncurve; een filmisch belichte versie is een aparte bonus, geen vergelijkingsbasis. Geen logo's, tekst, wapens of neon. Tool bestaande beelden: Canva; hun prompt en seed zijn niet meegeleverd. Bovenstaande prompt is een voorstel, geen nieuw gegenereerd beeld.
+## Bewijs in de booth
 
-## Eerst bewijzen met Ghost (na Sams keuze)
+**Kernmoment.** Ghost luistert mee en veert licht op zijn voeten. De slecht beoordeelde take eindigt. Hij stopt met veren, trekt de riem van zijn tas even strak, laat zijn kin zakken en kijkt je recht aan. Je weet dat je nog één kans hebt. De kijker die alleen een stille clip ziet, moet dit ook begrijpen.
 
-- Eén prototype naast het huidige model in de echte booth, op ±2 m en met hetzelfde warme/koele licht. Als het gezicht alleen in de close-up leesbaar is, is de stijlproef niet geslaagd.
-- Zet neutral, annoyed en angry kort achter elkaar naast elkaar. Op booth-afstand: geïrriteerd herkenbaar aan oogleden/wenkbrauw en kin; boos herkenbaar zonder zichtbare mond of rode gloed. Controleer focus en knipperen vóór de rig over alle rappers wordt uitgerold.
-- Controleer de puffer en tasband als zwart silhouet, ook op thumbnailformaat. Daarna pas Big Earl en Lil Tear; opdracht 008 blijft wachten op Sams keuze.
+| Onderdeel | Wat ik zou uitvoeren | Hoe we beoordelen |
+|---|---|---|
+| Spanning | Eerst beweegt alleen zijn blik. Binnen circa 0,25 s stopt het veren. De hand volgt iets later. Houd de blik ongeveer een halve seconde vast. | Toon wachtstand en waarschuwing zonder HUD, in willekeurige volgorde. Richtwaarde is vier van vijf proefspelers die de laatste kans herkennen. |
+| Herstel | Bij een goede volgende take ontspant zijn hand. De eerste knik valt op de volgende tel. Een korte glimlach zie je aan zijn onderoogleden. | Geen ingebrande frons, geen knip door de riem, geen stilstaand lijf onder een enthousiast gezicht. |
+| Herkenning | Smalle muts, opstaande kraag, vier brede jasbanen en een kleine oranje ritstrekker. | Op 320 × 180 moet hij als zwart vlak van Big Earl te onderscheiden zijn. De ritstrekker mag daarbij wegvallen. |
+| Rendement | Vergelijk een variant met alleen lamp, raamvulling en lokaal contactlicht met de huidige versie. Cluster kleine vaste objecten per materiaal en zichtbare zone als de meting dat rechtvaardigt. | Vergelijk tijd per frame en herkenbaarheid. Haal een ingreep weg als hij geen aantoonbaar voordeel oplevert. |
+
+**Wat al bestaat.** In `scripts/session.gd` start Ghost volgens de rapperdata met twee kansen vóór bonussen. Een beoordeling vanaf vier sterren geeft vijf seconden enthousiasme. Drie sterren geeft neutraal. Een lagere score geeft irritatie. Bij maximaal één resterende take en een beste samengestelde score van maximaal twee wordt hij boos. Bij nul kansen en diezelfde lage beste score vertrekt hij. Een eerdere goede take verhindert dus dat een latere misser automatisch tot vertrek leidt. De preview speelt geselecteerde situaties na. Score, opnames en mix worden daar niet berekend.
+
+**Wat nieuw is.** De beweging van de hand, de timing van de blik, het verplaatsen van het gewicht en het vereenvoudigen van de verlichting zijn voorstellen. De reeds aanwezige interacties, dialoog en uitbetalingen blijven behouden.
+
+![Regie voor de laatste take](img/LastTake.jpg)
 
 ## Open vragen
 
-- Kan Sam de drie Canva-proeven als PNG/JPG toevoegen voor de beeldreview?
-- Welke richting kiest Sam na die vergelijking?
+Blijven neutral, annoyed en angry leesbaar tijdens een draai in het koele raamlicht? Aan welke kant moet de gesp zichtbaar blijven als Ghost zijn tas aantrekt?
 
 ## Aannames
 
-- Geen runtime-metingen of productie-assets voor deze review; prestaties hierboven zijn verwachtingen bij gelijke assetbudgetten.
-- Zes humeuren op de latere character-sheets; bestaande gameplay-toestanden focus en shock blijven behouden.
-- Het takenbord blijft op `doing` totdat de drie echte referenties beoordeeld zijn.
+De zwarte puffer en de diagonale band blijven. Gebruik de anatomische rechterschouder als anker, ook als een afbeelding gespiegeld is. Alle prestatiegetallen zijn streefwaarden. De definitieve beoordeling volgt op een Godot-opname.

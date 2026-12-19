@@ -1,0 +1,555 @@
+<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio Grind • Visuele proef B</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111116;color:#f4f1e9;font:16px/1.53 Arial,Helvetica,sans-serif;--a:#ffb36b;--d:#aaa9b6;--l:#35343d}main,header{width:min(1500px,94%);margin:auto}header,.row,nav,.tools,.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--l)}header strong{font-weight:1000;font-size:23px;letter-spacing:-1.35px}header strong b{color:var(--a);font-style:italic}nav{gap:4px}small,.tag,label,summary{font:600 11px/1.55 ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--a)}button{font:600 14px/1.3 Arial;border:1px solid var(--l);border-radius:5px;padding:10px 14px;background:#1a1a21;color:#e3e1eb;cursor:pointer}button:hover,button:focus-visible{border-color:var(--a)}button[aria-pressed=true]{color:#111116;background:var(--a);border-color:var(--a)}nav button{background:transparent;border-color:transparent;color:#c0bfca}nav button[aria-pressed=true]{color:var(--a);background:#30251f;border-color:#30251f}h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,4.4vw,70px);letter-spacing:-.06em;line-height:1.04;font-weight:800}h2{font-size:clamp(24px,2.1vw,36px);line-height:1.13;letter-spacing:-.04em}h3{font-size:19px;letter-spacing:-.4px}p,li{color:#c6c5cc}strong{color:#fff}.top{justify-content:space-between;align-items:end;margin:28px 0 22px}.tag{display:block;margin-bottom:8px}.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(295px,1fr);gap:26px;align-items:start}.frame{width:100%;border:0;display:block;padding:0;cursor:zoom-in;overflow:hidden;background:#262630}.frame img{display:block;width:100%;height:auto}.tools{margin:14px 0 20px;gap:7px}.tools:empty{display:none}aside{padding:3px 4px 0 0}aside p{margin:11px 0 16px;font-size:15px}aside h3{margin:10px 0 5px}hr{border:none;border-top:1px solid var(--l);margin:18px 0}details{border-top:1px solid var(--l);padding:13px 0;max-width:100%}summary{cursor:pointer;color:#c3bdce}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:13px;color:#c1bfca}footer{margin:25px 0;padding:16px 0;border-top:1px solid var(--l);color:var(--d);font-size:13px}a{color:#ffc88f}.palette{display:flex;gap:6px;margin:12px 0}.palette span{flex:1;padding:17px 0 1px;font:11px monospace;color:#e8e7ed;border-top:22px solid var(--c)}.sub{font-size:14px;color:var(--d);margin:10px 0 15px}.card{background:#1b1924;border:1px solid #373442;border-radius:9px;padding:18px}#sess{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.pic{overflow:hidden;position:relative;aspect-ratio:1.1;border-radius:5px;background:#201e26}.pic img{position:absolute;width:600%;max-width:none;bottom:0}.reaction{display:grid;grid-template-columns:1fr 1.3fr;gap:22px;align-items:center}blockquote{margin:15px 0 0;border-left:3px solid var(--a);padding-left:16px;font-size:18px;line-height:1.4}.daw{background:#120f1c;padding:22px;border:1px solid #403853;border-radius:9px}.tracks{border-top:1px solid #413952;margin-top:23px;padding:15px 0}.track{display:grid;grid-template-columns:60px repeat(16,1fr);gap:3px;margin:5px 0;align-items:center;font:12px monospace}.track i{height:25px;background:#2b2540;border-radius:2px}.track i.on{background:var(--col)}.track i:nth-child(4n+2){border-left:1px solid #85789c}.track i.now{outline:2px solid #eee9ff}.meter{height:6px;margin-top:20px;background:#292435}.meter div{height:100%;background:#a78bfa;width:0}#state{min-height:44px;color:#e9e4ff;font:bold 14px monospace}.manual{max-width:1020px;margin:35px auto;overflow-wrap:anywhere}.manual p,.manual li{margin:10px 0}.manual h1{font-size:42px}.manual h2{margin:40px 0 15px;color:var(--a)}.manual h3{margin:28px 0 12px}.manual blockquote{font-size:16px}.manual table{border-collapse:collapse;width:100%;font-size:14px;display:block;overflow:auto}.manual td,.manual th{min-width:120px;padding:12px;text-align:left;border-bottom:1px solid var(--l);vertical-align:top}.manual th{background:#21212a}.manual code{color:#e4caff}dialog{border:none;padding:0;max-width:98vw;max-height:97vh;background:#111116;overflow:auto}dialog::backdrop{background:#050507ef}dialog img{max-width:97vw;max-height:95vh;display:block;cursor:zoom-in}dialog img.zoom{max-width:none;max-height:none;cursor:zoom-out}dialog button{position:fixed;right:3vw;top:3vh;z-index:5}svg{display:block;width:100%}#map{max-width:500px;margin:auto}.only{color:#aaa9b6;font-size:13px}.lite{color:var(--a)}@media(max-width:980px){.grid,#sess{grid-template-columns:1fr;gap:16px}.top{margin:20px 0 16px}.reaction{grid-template-columns:minmax(90px,210px) 1fr}.tools{margin:12px 0}header{gap:6px}.daw{padding:15px}.track{grid-template-columns:46px repeat(16,1fr)}.track i{height:18px}.manual h1{font-size:32px}}@media(max-width:600px){header>small{display:none}button{padding:9px 10px;font-size:13px}.reaction{grid-template-columns:1fr 1.35fr;gap:13px}.card{padding:12px}blockquote{font-size:15px}.reaction h2{font-size:21px}.track{gap:2px}.top{gap:6px}.grid>*{min-width:0}nav{gap:0}nav button{padding:9px}.manual td,.manual th{min-width:110px}.pic{aspect-ratio:.86}}
+</style>
+<header><strong>STUDIO <b>GRIND</b></strong><nav id="nav"></nav><small>Art direction &nbsp; / &nbsp; B &nbsp; • &nbsp; v0.1</small></header>
+<main><div id="view"></div><footer>Studio Grind &nbsp; / &nbsp; Visuele ontwerpstudie voor Sam &nbsp; • &nbsp; 19.12.2026 &nbsp; • &nbsp; Alle beelden zijn concepten. Er zijn geen wijzigingen in de game aangebracht.</footer></main>
+<dialog id="big"><button onclick="this.parentNode.close()">Sluiten ×</button><img id="zoom" alt="Vergroot beeld" onclick="this.classList.toggle('zoom')"></dialog>
+<template id="manual"><h1 id="studio-grind--visuele-masterprompt-b">Studio Grind • Visuele
+masterprompt B</h1>
+<p><strong>Versie 0.1 · 19 december 2026 · ontwerp voor
+Sam</strong><br />
+Studio Grind is een first-person producersim. De visuele belofte is een
+beat bouwen terwijl je aan de andere kant van je bureau ziet of een
+artiest je nog vertrouwt. Dit bestand bevat de herbruikbare opdracht, de
+uitwerking van deze ronde en de review voor de bouwer. De conceptbeelden
+staan in de bijbehorende interactieve preview.</p>
+<h2 id="1-kopieer-deze-opdracht-voor-elke-nieuwe-ronde">1. Kopieer deze
+opdracht voor elke nieuwe ronde</h2>
+<blockquote>
+<p>Werk als artdirector, character designer, environment artist en
+technical artist voor Studio Grind. Spreek Sam aan in kort Nederlands.
+Houd de speltekst Engels met spaarzame Nederlandse humor. Maak originele
+ontwerpen voor een fictieve Nederlandse havenstad. Gebruik stijl B, met
+geloofwaardige anatomie, tastbare materialen, heldere vormen en net
+genoeg overdrijving om gedrag op speelafstand te lezen. Werk uitsluitend
+in voorstelmodus tot Sam de getoonde wijzigingen goedkeurt.</p>
+<p><strong>Mijn wijziging</strong> — [vul één wens in].<br />
+<strong>Huidig bewijs</strong> — [laatste goedgekeurde scène,
+screenshot, bestand of status].<br />
+<strong>Vastzetten</strong> — [identiteit, camera, schaal, kleding,
+speltoestand, prestatiegrens].<br />
+<strong>Te bewijzen</strong> — [wat moet de speler binnen één seconde
+begrijpen of voelen?].</p>
+<p>Lees eerst de actuele overdracht, het bord, beslissingen, relevante
+art- en realismeafspraken en de opdracht in samuelkemner-lab/gamestudio.
+Controleer waar nodig de bestaande waarden in de bronbestanden. Label
+elk verschil tussen briefing, implementatie en voorstel. Bij conflict
+over de gewenste look gaat de recentste keuze van Sam voor. Houd
+geometrie, functies en camera van de bestaande game vast als ze buiten
+de wijziging vallen.</p>
+<p><strong>Delusional prompt</strong> — Maak dit het beeld waarvoor
+iemand een vriend midden in de nacht een clip stuurt. Streef naar 100×
+meer uitstraling en 100× minder verspild werk. Stel dat je alle
+schermtekst, muziek, kleuraccenten én dure effecten kwijtraakt. Waardoor
+weet ik nog steeds wie hier staat, wat er net misging en wat ik kan
+doen? Bedenk drie ingrepen. Kies de ingreep die het meest verandert voor
+de speler tegen de laagste extra kosten. Vertaal de overdrijving naar
+één zichtbare hypothese en één meetbare technische hypothese. Rapporteer
+alleen wat je echt hebt waargenomen.</p>
+<p>Begin met één speelbeeld op normale ooghoogte. Teken de kijklijn van
+handeling naar reactie. Verdeel het detail over silhouet, materiaal en
+één gebruiksspoor per belangrijk object. Ontwerp achtereenvolgens een
+ruststand, een duidelijke verandering en het herstel. Geef elk bewegend
+detail een aanleiding en een eindmoment. Houd zicht op ogen, bediening
+en looproute vrij. Maak warm en koel licht herleidbaar tot echte
+bronnen. Beperk verzadigd neon tot circa een tiende van het beeld.
+Gebruik geen echte personen, merken of gekopieerde assets.</p>
+<p>Bewaar per personage de goedgekeurde anatomie, zijde van accessoires,
+kledinglagen, haarlijn, materiaal en verhoudingen tussen aanzichten.
+Maak bij een nieuwe rapper voor-, zij- en achterkant, portret en zes
+expressies in zacht daglicht. Beschrijf focus en schrik afzonderlijk.
+Toon daarna de lastigste gezichtsuitdrukking bij de microfoon. Bij een
+materiaalwijziging vergelijk je droog en nat in hetzelfde licht. Bij UI
+controleer je de echte functie, de in-world monitor én de vergrote
+editor. Ontwerp ook voor een kleine streamweergave en spelers die
+kleuren minder goed onderscheiden.</p>
+<p>Geef per voorstel het visuele doel, wat behouden blijft, resultaat,
+risico, alternatief op lage kwaliteit, bron en concrete controle.
+Maximaal vijf verbeterpunten, op volgorde van zichtbaar effect. Toon
+bewijs op gelijke camera en belichting voor elke vergelijking. Benoem
+ontbrekende screenshots of metingen. Gebruik de woorden “concept”,
+“prototype”, “in Godot bekeken” en “gemeten” nauwkeurig.</p>
+<p>Lever een interactieve of visuele preview met een korte aanbeveling
+en alle gebruikte beeldprompts. Voeg per beeld generator, referentie en
+seed toe als deze beschikbaar is. Houd AI-concepten buiten de game. Werk
+met eigen of aantoonbaar CC0-materiaal en houd de herkomst bij.
+Installeer niets en maak geen kosten zonder vooraf getoond overzicht en
+toestemming. Toon eerst de hele wijziging aan Sam. Wacht vervolgens op
+zijn keuze voordat je een branch, pull request, bordaanpassing of
+overdracht in de repo maakt. Claude beheert code, scènes, shaders,
+imports, tests en integratie.</p>
+</blockquote>
+<h2 id="2-uitvoering--nog-één-take">2. Uitvoering • Nog één take</h2>
+<p><strong>Kernmoment.</strong> Ghost luistert mee en veert licht op
+zijn voeten. De slecht beoordeelde take eindigt. Hij stopt met veren,
+trekt de riem van zijn tas even strak, laat zijn kin zakken en kijkt je
+recht aan. Je weet dat je nog één kans hebt. De kijker die alleen een
+stille clip ziet, moet dit ook begrijpen.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Onderdeel</th>
+<th>Wat ik zou uitvoeren</th>
+<th>Hoe we beoordelen</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Spanning</td>
+<td>Eerst beweegt alleen zijn blik. Binnen circa 0,25 s stopt het veren.
+De hand volgt iets later. Houd de blik ongeveer een halve seconde
+vast.</td>
+<td>Toon wachtstand en waarschuwing zonder HUD, in willekeurige
+volgorde. Richtwaarde is vier van vijf proefspelers die de laatste kans
+herkennen.</td>
+</tr>
+<tr class="even">
+<td>Herstel</td>
+<td>Bij een goede volgende take ontspant zijn hand. De eerste knik valt
+op de volgende tel. Een korte glimlach zie je aan zijn
+onderoogleden.</td>
+<td>Geen ingebrande frons, geen knip door de riem, geen stilstaand lijf
+onder een enthousiast gezicht.</td>
+</tr>
+<tr class="odd">
+<td>Herkenning</td>
+<td>Smalle muts, opstaande kraag, vier brede jasbanen en een kleine
+oranje ritstrekker.</td>
+<td>Op 320 × 180 moet hij als zwart vlak van Big Earl te onderscheiden
+zijn. De ritstrekker mag daarbij wegvallen.</td>
+</tr>
+<tr class="even">
+<td>Rendement</td>
+<td>Vergelijk een variant met alleen lamp, raamvulling en lokaal
+contactlicht met de huidige versie. Cluster kleine vaste objecten per
+materiaal en zichtbare zone als de meting dat rechtvaardigt.</td>
+<td>Vergelijk tijd per frame en herkenbaarheid. Haal een ingreep weg als
+hij geen aantoonbaar voordeel oplevert.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Wat al bestaat.</strong> In <code>scripts/session.gd</code>
+start Ghost volgens de rapperdata met twee kansen vóór bonussen. Een
+beoordeling vanaf vier sterren geeft vijf seconden enthousiasme. Drie
+sterren geeft neutraal. Een lagere score geeft irritatie. Bij maximaal
+één resterende take en een beste samengestelde score van maximaal twee
+wordt hij boos. Bij nul kansen en diezelfde lage beste score vertrekt
+hij. Een eerdere goede take verhindert dus dat een latere misser
+automatisch tot vertrek leidt. De preview speelt geselecteerde situaties
+na. Score, opnames en mix worden daar niet berekend.</p>
+<p><strong>Wat nieuw is.</strong> De beweging van de hand, de timing van
+de blik, het verplaatsen van het gewicht en het vereenvoudigen van de
+verlichting zijn voorstellen. De reeds aanwezige interacties, dialoog en
+uitbetalingen blijven behouden.</p>
+<h2 id="3-beeldtaal-op-één-pagina">3. Beeldtaal op één pagina</h2>
+<ul>
+<li><strong>Vorm.</strong> Geef elke artiest een herkenbare
+buitencontour en een ander zwaartepunt. Ogen en handen krijgen voorrang
+op knopen en naden. Gebruik middelgrote plooien in plaats van ruis op
+alle stoffen.</li>
+<li><strong>Gezicht.</strong> Behoud verschillen in ondertoon, leeftijd
+en asymmetrie. Laat licht op voorhoofd, neusbrug en jukbeen subtiel
+breder zijn dan een pupilreflectie. Houd donkere huid leesbaar met een
+brede lichtbron en zachte reflecties. Vermijd een uniforme huidkleur,
+wit uitgeslagen highlights en zwarte oogkassen.</li>
+<li><strong>Haar.</strong> Bouw eerst herkenbare massa’s. Gebruik enkele
+haarvlakken voor de buitenrand, gegroepeerde twists voor Nova en een
+compacte knot voor Riet. Controleer flikkering tegen het raam tijdens
+draaien. Bewaar losse grijze haren en vezels voor de texture.</li>
+<li><strong>Stof.</strong> Richtwaarden voor ruwheid van 0 tot 1 zijn
+0,85–0,95 voor breiwerk, 0,75–0,9 voor canvas, 0,38–0,55 voor nylon,
+0,55–0,7 voor geweven riemen. Test onder één lamp. De stof van Ghosts
+bivakmuts blijft matter dan zijn puffer.</li>
+<li><strong>Regen.</strong> Donkerdere schouders, smalle glans op een
+naad en sporen aan zolen. Laat nattigheid vanaf de randen langzaam
+afnemen na binnenkomst. Geen permanente regenlaag op het hele lichaam.
+Houd ruwheidsverandering lokaal.</li>
+<li><strong>Licht.</strong> Lamp #FFB070, raam #6F8CFF, muur #221F2E,
+vloer #4A3428, schuim #26222F, LED #B05CFF en kleine cyaanmarkering
+#25D9F5. Een kleurcode is een ontwerpreferentie. Controleer na
+tonemapping. Laat aan de oogzijde van de artiest genoeg licht
+binnen.</li>
+<li><strong>Uitsluiten.</strong> Geen zichtbare merken, bekende
+artiesten, blokhanden, plastic huid, egaal glimmend asfalt, permanent
+clippende meters, onbeweeglijk publiek, decoratieve bewegingsonscherpte
+op de DAW of vullende paarse mist.</li>
+</ul>
+<h3 id="zeven-eigen-ritmes">Zeven eigen ritmes</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Artiest</th>
+<th>Houvast uit de game</th>
+<th>Voorstel voor gedrag en materiaal</th>
+<th>Let op in 3D</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Ghost</td>
+<td>Drill · 138–146 bpm · #131318 / #0F0F12 / #25D9F5</td>
+<td>Kin hoog, korte veer. Riem van eigen rechterschouder naar
+linkerheup. Oranje trekker als persoonlijk detail.</td>
+<td>De proefbeelden spiegelen de tas soms. Houd altijd de anatomische
+linkerheup aan. Laat beide wenkbrauwen vrij.</td>
+</tr>
+<tr class="even">
+<td>Big Earl</td>
+<td>Boom bap · 84–96 · #8A6B3C / #C9994F / #34466B</td>
+<td>Zware canvasjas, lichtere ellebogen, ketting over crèmekleurig
+shirt. Eén trage knik per twee tellen.</td>
+<td>De ketting mag de kraag bij het knikken niet doorsnijden. Maak
+huiddetail rustiger dan in de close-up.</td>
+</tr>
+<tr class="odd">
+<td>Lil Tear</td>
+<td>Emo · 125–145 · #23202E / #8B4DFF / #E8E4EE</td>
+<td>Duim stopt op zijn telefoon bij een goede take. Reparatietape op de
+koptelefoon en één verbleekte lok.</td>
+<td>Rechterhand voor telefoon, traan onder eigen linkeroog. Herstel de
+donkere schoen met lichte zool uit de data.</td>
+</tr>
+<tr class="even">
+<td>Oma Riet</td>
+<td>Lo-fi jazz · 70–86 · #9A83B8 / #5A3B2E / #CFCCC6</td>
+<td>Breipennen tikken door tot de take misgaat. Dan kijkt ze over de
+bril. Een groen-paarse sjaal als herkenningspunt.</td>
+<td>Handtas aan rechteronderarm. Bij opname pennen laten zakken. Bril
+houdt oogcontact vrij.</td>
+</tr>
+<tr class="odd">
+<td>Kabaal</td>
+<td>Phonk · 125–140 · #15151B / #D91E36 / #EF4444</td>
+<td>Rechterpols geeft gas op basaccent. Droge mondhoek, sleutel beweegt
+iets na.</td>
+<td>Zonnebril verduistert de ogen, dus kaak, wenkbrauwen en hoofdhoek
+dragen de reactie.</td>
+</tr>
+<tr class="even">
+<td>Nova Blu</td>
+<td>Afroswing · 98–112 · #1F6F5C / #E8A33A / #F4F2EE</td>
+<td>Gewicht wisselt tussen de heupen. De tas volgt vertraagd. Bij
+irritatie valt de beweging stil.</td>
+<td>Bril bovenop, tas op eigen rechterheup. Groepeer haar en houd
+gezicht en oorbellen vrij.</td>
+</tr>
+<tr class="odd">
+<td>Spike</td>
+<td>Rage · 150–170 · #F3F1EC / #D91E36 / #FF3D7F</td>
+<td>Lage voorbereiding, korte sprong, zware landing. Grote zolen en twee
+kettingbogen.</td>
+<td>Kettingen aan eigen rechterzijde. Houd de microfoon buiten het
+bereik van hoofd en choker.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Gezichtenrij van links naar rechts</strong> — neutral, happy,
+sad, annoyed, hyped, angry. Bij focus richt de blik zich op de microfoon
+en neemt de beweging af. Bij shock trekken de wenkbrauwen plots op en
+valt de romp even stil. De vijfde kop op sommige vellen oogt verrast.
+Geef hyped een duidelijke knik en geheven wangen. Voor Ghost zijn de
+oogleden en de romp doorslaggevend. Voor de overige artiesten zijn focus
+en shock alleen regieaanwijzingen in deze versie.</p>
+<h2 id="4-de-kamer-van-voordeur-tot-laatste-take">4. De kamer, van
+voordeur tot laatste take</h2>
+<p><strong>Kies Kade als ruimtelijke basis met het warme werklicht van
+de eerste sessie.</strong> De heldere kijklijn vanaf de deur en het raam
+rechts passen bij de game. Bij de eerste sessie zie je beter wie er
+woont. Gebruik daarvoor de tape, de aantekeningen en de oude lamp. De
+ochtendvariant geeft een mogelijk einde van de nacht. De lichte wand en
+de andere meubels zijn een alternatieve inrichting, geen plotselinge
+verandering tijdens het spelen.</p>
+<p>De briefing noemt 3,5 × 4 m. In <code>scripts/room_builder.gd</code>
+staan de binnenzijden van de wanden rond x ±2,1 en z ±2,6 m. Behoud die
+circa 4,2 × 5,2 m met 2,6 m plafond. Bureau op (−0,70 / −2,20), werkblad
+77 cm hoog, microfoonzone (1,45 / −1,85), artiest (1,40 / −2,20), bed
+(1,56 / 1,60), raam rechts bij z −1,30 tot 0,10. Houd de route vanaf de
+deur bij (−1,20 / 2,20) via het midden vrij. De matras staat tegen de
+achterwand. De halfgesloten booth uit de sfeerbeelden vraagt een aparte
+controle op botsingen. Het eerste beeld met het raam achter de monitor
+dient alleen als sfeerreferentie.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Proef</th>
+<th>Licht en kleuren</th>
+<th>Vlakken en slijtage</th>
+<th>Bouwlast</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Eerste sessie</td>
+<td>Bureau 2900 K #FFB070, raam #6F8CFF, scherm #A78BFA, rand
+#B05CFF</td>
+<td>Muur #443947 ruwheid 0,92, vloer #4A3428 0,65, bureau #704931 0,53,
+gordijn #49445A 0,92. Lichte kringen en schuifsporen.</td>
+<td>Middel. Beperk de hoeveelheid unieke kleine voorwerpen.</td>
+</tr>
+<tr class="even">
+<td>Kade</td>
+<td>Lamp 3000 K #FFBB82, raam #7898BC, scherm #B2A4E8, straat
+#FFA04A</td>
+<td>Muur #222D40 0,9, vloer #42332C 0,62, bureau #5E4232 0,6, gordijn
+#2B3D55 0,94. Voetafdrukken alleen na regen.</td>
+<td>Middel tot hoog als regenschaduwen echt meebewegen. Begin met één
+zwak masker.</td>
+</tr>
+<tr class="odd">
+<td>Laatste tram</td>
+<td>Lamp 2700 K #FFB45F, ochtend #CFDCEA, scherm #BAAAF2, lucht
+#E9AA91</td>
+<td>Muur #BBA384 0,9, vloer #81644A 0,72, bureau #BA8C5D 0,63, gordijn
+#777476 0,95. Gaatjes van oude posters.</td>
+<td>Laag als kleurproef. Andere meubels en wanden maken dit een aparte
+variant.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Vijftien gedeelde objecten</strong> — monitor met live LOOPR,
+twee luidsprekers als set, MIDI-klavier, audio-interface, hoofdtelefoon,
+lamp, RAKET, geschreven lijst, stoel, microfoon met popfilter, matras,
+schuimpanelen, kleed, plant en bed. Persoonlijke details per proef staan
+hieronder. Voeg ze alleen toe op plekken waar ze een verhaal
+vertellen.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Plek of moment</th>
+<th>Details met een functie</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Eerste sessie</td>
+<td>De zilveren slijtrand rond de volumeknop verklapt waar de hand
+grijpt. Potlood en doorgehaalde regels tonen mislukte takes. Het blik
+staat in een oude kring. Een kabel verdwijnt onder een strook tape. Het
+papier toont secties van een nummer en mag de echte resterende pogingen
+niet tegenspreken.</td>
+</tr>
+<tr class="even">
+<td>Kade</td>
+<td>Natte jas bij de deur, reflectievest erachter, miniatuurschip,
+polaroid van een havenkraan, voetafdrukken tot het kleed. Laat een
+afdruk wegvallen zodra de volgende droog is. De vensterbank blijft
+donkerder dan LOOPR.</td>
+</tr>
+<tr class="odd">
+<td>Laatste tram</td>
+<td>Stekjes in jampotten, verhuisdoos met kabels, vierkant van een
+verdwenen poster, koffiebeker, platenkrat en pizzadoos. Het eerste
+ochtendlicht laat zien hoe lang de sessie duurde.</td>
+</tr>
+<tr class="even">
+<td>Opname</td>
+<td>Koppel ON AIR aan de echte opname. Bij wachtstand uit, bij aftellen
+een cijfer in LOOPR, bij opname een vast punt plus REC en bij
+beoordeling terug naar uit. Laat het bord uit in de twee
+lege-kamerproeven zodra er gebouwd wordt.</td>
+</tr>
+<tr class="odd">
+<td>Geen geld of beslag</td>
+<td>Laat een afdruk in het stof, lege kabelklem of lichtere plek op de
+muur achter als een gekocht voorwerp verdwijnt. Verwijder bijbehorende
+gloed, schaduw en interactie.</td>
+</tr>
+<tr class="even">
+<td>Zuidkade</td>
+<td>Warme snackbar De Hoek, fietsen met krat, tram 4, kapotgeplakte
+flyer en onderbroken glans op klinkers. Onder de luifel is het droger.
+De fictieve brug krijgt bij uitwerking een eigen profiel. Houd de
+voordeur vrij.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Groei.</strong> Verhuis één herkenbaar voorwerp mee. In de
+slaapkamer houdt tape de lamp bij elkaar. In het grotere huis krijgt hij
+een eigen hoek naast een tweede stoel. In de echte studio staat hij
+achter het glas bij de talkbackknop. In de topstudio verlicht hij de
+eerste handgeschreven tracklijst naast de grote console. Bewaak de vier
+bestaande tiers. Het object blijft klein genoeg om te ontdekken.</p>
+<h2 id="5-technische-overdracht-na-goedkeuring">5. Technische overdracht
+na goedkeuring</h2>
+<ol type="1">
+<li><strong>Nulmeting.</strong> Zelfde save, camera bij deur, camera bij
+bureau, Ghost op circa twee meter, regen aan en uit, vaste tijd. Start
+bij de huidige viewport van 1600 × 900. Controleer daarnaast 1920 ×
+1080. Noteer GPU, CPU, renderinstellingen, framerate-limiet en
+engineversie. Bewaar onbewerkte beelden.</li>
+<li><strong>Eén proefmodel.</strong> Ghost naast de huidige versie.
+Zelfgemaakt of gecontroleerd CC0-basismodel, eigen kleding, humanoïde
+rig, GLB. Streef naar 15–25 duizend driehoeken na export, 2K gezicht, 1K
+kleding. Voorbeeldverdeling bij 22k is 6k hoofd en masker, 7k jas, 4k
+broek, 3k schoenen en handen, 2k tas en riem. Kijk eerst of de bestaande
+gezichtsmethode volstaat. Geef zo nodig oogleden en wenkbrauwen eigen
+blendshapes. Controleer knipperen, focus en gezichtsdoorbraak door de
+muts.</li>
+<li><strong>Licht.</strong> Hergebruik bestaande lampen, verminder de
+paarse vulling waar huid wegvalt. Vergelijk met en zonder schaduwen per
+lamp. Gebruik een lokale reflectieprobe voor wat bij draaien uit beeld
+verdwijnt. SSR, mist en extra GI afzonderlijk testen. De eenvoudige
+stand moet ogen en microfoon even duidelijk houden. Vermijd transparante
+lagen op elkaar.</li>
+<li><strong>LOOPR.</strong> Behoud de echte SubViewport en de bestaande
+kleurrollen uit <code>scripts/loopr_ui.gd</code>. Houd de afspeelkop
+contrastrijk, markeer opname met vorm én woord. Richtwaarde 4,5 op 1
+voor kleine belangrijke tekst en 3 op 1 voor grote indicatoren. Meet ook
+bij regen en gloed. Verwijder gloed achter kleine tekst bij verlies van
+contrast.</li>
+<li><strong>Snelheid.</strong> Drie gelijke runs van 60 s per variant na
+opwarming. Noteer CPU- en GPU-tijd, mediaan en p95 frametijd,
+piekgeheugen en tijd tot eerste bestuurbare frame. Meet koude en warme
+start apart. Doel 60 fps, circa 16,7 ms per frame, op Medium op de
+beoogde GTX 1660 of RX 580. Het aanvullende doel is High in de kamer op
+middenklassehardware. Vergelijk ook zes straatfiguren. Verminder eerst
+onzichtbare details, verre materialen, transparantie en extra dynamische
+schaduwen. Controleer daarna pas de resolutie van het gezicht.
+Rapporteer snelheidsfactor als oude tijd gedeeld door nieuwe tijd voor
+dezelfde taak. Momenteel zijn geen tijden gemeten.</li>
+<li><strong>Goedkeuring.</strong> Geef maximaal vijf zichtbare
+verbeterpunten en toon wat de goedkopere variant kost aan
+beeldkwaliteit. Eerst Ghost en één hoek. Daarna de andere zes, de straat
+en de rest van de studio’s. Voorstellen in de repo pas na Sams oordeel.
+Houd de actieve opdrachten gescheiden van latere ideeën.</li>
+</ol>
+<h2 id="6-vervolgprompts-voor-sam">6. Vervolgprompts voor Sam</h2>
+<ul>
+<li>“Maak Ghost tien keer dreigender zonder hem te laten schreeuwen.
+Verander alleen kin, oogleden en hand. Laat me de verschillen zien met
+exact hetzelfde licht.”</li>
+<li>“Maak de kamer herkenbaar met alle neon uit. Toon drie concrete
+sporen van de laatste sessie en houd het middenpad vrij.”</li>
+<li>“Laat de straat een minuut leven zonder een extra NPC. Gebruik
+alleen de tram, het weer, een rolluik en licht. Toon een storyboard en
+beschrijf de goedkoopste uitvoering.”</li>
+<li>“Maak de studio twee kwaliteitsstanden goedkoper zonder dat ik op
+afstand verschil zie in Ghosts ogen. Leg de beelden naast elkaar en
+vermeld wat daadwerkelijk gemeten is.”</li>
+<li>“Laat me binnen een seconde aan Oma Riet zien dat mijn beat slecht
+is, zonder tekst. Houd de bril, tas en twee breipennen op hun
+plek.”</li>
+<li>“Review deze screenshot tegen stijl B. Geef de vijf grootste
+problemen in volgorde, met per probleem één zichtbare correctie en een
+controle.”</li>
+</ul>
+<h2 id="7-bronnen-en-open-besluit">7. Bronnen en open besluit</h2>
+<p>De ingebouwde projectgegevens komen uit de overdracht, het bord,
+ONBOARDING_GPT, ART_DIRECTION, REALISM_MASTERPROMPT, STAKES_MASTERPROMPT
+§3–4, GAME_MASTERPROMPT §13 en §20, project.godot en de scripts voor
+kamer, rapperdata, sessies en LOOPR. De drie oorspronkelijke
+Canva-proeven zijn beoordeeld als miniaturen van 200 × 133. Het verschil
+in silhouet en licht is zichtbaar. Fijne huiddetails en animatie zijn
+daaruit niet betrouwbaar te beoordelen. A oogt het meest alledaags, B
+heeft de krachtigste jascontour en wenkbrauwen, C is het meest
+afhankelijk van zijn cyaanrand. Extra texturen kunnen de laadtijd van A
+verhogen. Bij dezelfde assets is er geen reden om B of C op laadtijd te
+rangschikken. C vraagt vooral aandacht voor licht tijdens bewegen. B
+laat meer marge voor eenvoudige gezichtsanimatie dan A.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Onderzoek</th>
+<th>Toepassing</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a
+href="https://github.com/gamedev-skills/awesome-gamedev-agent-skills/blob/main/skills/disciplines/create-game-assets/SKILL.md">Create
+Game Assets</a></td>
+<td>Eerst één representatieve proef, dan controle op speelschaal en
+registratie van bron en rechten.</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/laurentvv/godot-skill-quality">Godot
+Skill Quality</a></td>
+<td>Inspiratie voor lichtvergelijkingen. De voorbeelden richten zich op
+Godot 4.7. Gebruik voor dit project de documentatie van 4.4.</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://docs.godotengine.org/en/4.4/tutorials/3d/environment_and_post_processing.html">Godot
+4.4 • Environment</a> en <a
+href="https://docs.godotengine.org/en/4.4/tutorials/performance/optimizing_3d_performance.html">3D-prestaties</a></td>
+<td>Zichtbaarheid, reflecties, vereenvoudiging op afstand en kosten van
+transparantie.</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://docs.godotengine.org/en/4.4/tutorials/assets_pipeline/importing_3d_scenes/available_formats.html">Godot
+4.4 • 3D-formaten</a></td>
+<td>Export en controle van de overdracht vanuit Blender.</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/102">Xbox
+Accessibility Guideline 102</a></td>
+<td>Contrast en leesbaarheid van functionele elementen.</td>
+</tr>
+<tr class="even">
+<td><a href="https://polyhaven.com/nl/license">Poly Haven</a> en <a
+href="https://static.makehumancommunity.org/makehuman/faq/can_i_sell_models_created_with_makehuman.html">MakeHuman</a></td>
+<td>Mogelijke bronnen. Controleer de licentie van elk extern onderdeel,
+ook haar, kleding en beweging. Neem Mixamo niet automatisch als CC0
+op.</td>
+</tr>
+<tr class="odd">
+<td><a href="https://www.youtube.com/watch?v=9dtDHgIfNVQ">OrcDev • Stop
+Asking AI Nicely</a></td>
+<td>Gebruik een extreem ambitieuze opdracht om een concrete verbetering
+te vinden, gevolgd door een controle.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Aannames</strong> — Nieuwe kleuren, gezichten, kapsels,
+slijtage en bewegingen zijn ontwerpvoorstellen. De projectgegevens zijn
+gelezen, de game is niet aangepast. De beeldprompts zijn in het
+interactieve bestand bij elk beeld te openen. De generator gaf geen seed
+terug. De preview draait lokaal zonder account, microfoon of verbinding
+met de game.</p>
+<p><strong>Open vraag</strong> — Mag de eerste overdracht naar de repo
+uitgaan van Ghost met bivakmuts, de bestaande kamerindeling met het
+warme bureaulicht en het moment waarop hij zijn laatste kans geeft?</p>
+</template>
+<script>
+const data={"m": {"Ghost": "img/Ghost.jpg", "BigEarl": "img/BigEarl.jpg", "LilTear": "img/LilTear.jpg", "OmaRiet": "img/OmaRiet.jpg", "Kabaal": "img/Kabaal.jpg", "NovaBlu": "img/NovaBlu.jpg", "Spike": "img/Spike.jpg", "Booth": "img/Booth.jpg", "Kade": "img/Kade.jpg", "Ochtend": "img/Ochtend.jpg", "Zuidkade": "img/Zuidkade.jpg", "LastTake": "img/LastTake.jpg"}, "ps": {"Ghost": "Studio Grind — original fictional Dutch late night music producer sim. Produce a LANDSCAPE 3:2 polished production character model sheet on a single warm light-gray seamless ground. It must look like a high-quality real-time 3D game character render in grounded stylized realism. Believable adult proportions, subtly designed big planes of face, quite distinctive brows and eyes, rich lived-in PBR fabric, medium simplified folds and tactile seams, slightly exaggerated silhouette, grounded shadows, neutral soft diffuse daylight. Avoid photo, cartoon, glossy figurine, pixel art and chunky low-poly facets. Nothing trademarked or recognizable, no text on clothes, no celebrity. Carefully aligned design like an atelier casting sheet. Only typeset the exact character name in small bold black condensed grotesk type at top left. UPPER 68% of page: left to right exactly three complete, equally tall, unclipped standing views of the SAME character front, exact side profile, rear (include shoes, identical outfit and accessories). At right a larger detailed head and shoulders three-quarter portrait in default mood. LOWER 32%: one straight row of exactly SIX realistic head studies of that SAME character looking forward with all hair/headgear intact, clearly DIFFERENT facial acting left to right: neutral relaxed gaze / happy smiling narrowed eyes / sad inner brows raised and eyes down / annoyed skeptical asymmetric eyebrow / hyped wide eyes raised brows / angry two brows sharply down and in. Convey expression with brow and eyes. No labels, captions, numbers or extra decoration, neat thin divider only. Ensure each head is separated by whitespace. GHOST. Fictional young adult man with olive skin, hard angular cheek planes under mask, brown eyes, wide dark defined brows, chin lifted in a skeptical mildly annoyed look. In every single view INCLUDING all six faces wear a snug matte black knitted full-face BALACLAVA with ONE wide horizontal opening showing both eyes AND eyebrows, nose and mouth always covered. No beanie, never unmasked. Compact black nylon puffer, four dramatic broad curved horizontal down baffles, softly shining, tall padded collar below jaw. Diagonal woven crossbody strap, small flat pouch at his left hip, a small orange fabric pull tab. Slim graphite cargo trousers, black gloves, black runners. Alert springy stance. Keep the eyebrows and eyelids particularly expressive.", "BigEarl": "Studio Grind — original fictional Dutch late night music producer sim. Produce a LANDSCAPE 3:2 polished production character model sheet on a single warm light-gray seamless ground. It must look like a high-quality real-time 3D game character render in grounded stylized realism. Believable adult proportions, subtly designed big planes of face, quite distinctive brows and eyes, rich lived-in PBR fabric, medium simplified folds and tactile seams, slightly exaggerated silhouette, grounded shadows, neutral soft diffuse daylight. Avoid photo, cartoon, glossy figurine, pixel art and chunky low-poly facets. Nothing trademarked or recognizable, no text on clothes, no celebrity. Carefully aligned design like an atelier casting sheet. Only typeset the exact character name in small bold black condensed grotesk type at top left. UPPER 68% of page: left to right exactly three complete, equally tall, unclipped standing views of the SAME character front, exact side profile, rear (include shoes, identical outfit and accessories). At right a larger detailed head and shoulders three-quarter portrait in default mood. LOWER 32%: one straight row of exactly SIX realistic head studies of that SAME character looking forward with all hair/headgear intact, clearly DIFFERENT facial acting left to right: neutral relaxed gaze / happy smiling narrowed eyes / sad inner brows raised and eyes down / annoyed skeptical asymmetric eyebrow / hyped wide eyes raised brows / angry two brows sharply down and in. Convey expression with brow and eyes. No labels, captions, numbers or extra decoration, neat thin divider only. Ensure each head is separated by whitespace. BIG EARL. Original middle aged heavyset Black Dutch boom bap veteran, warm deep brown skin, close cropped salt-and-pepper textured hair and short squared greying beard, calm heavy eyelids, one slit brow. Huge square tobacco brown canvas work coat covering hips, worn pale patches at elbows, thick cream thermal underneath, heavy single gold curb-link chain lying over shirt. Wide dark blue jeans with slightly frayed cuffs, chunky wheat nubuck work boots. Arms hang heavy, relaxed, steady. Neutral thoughtful portrait.", "LilTear": "Studio Grind — original fictional Dutch late night music producer sim. Produce a LANDSCAPE 3:2 polished production character model sheet on a single warm light-gray seamless ground. It must look like a high-quality real-time 3D game character render in grounded stylized realism. Believable adult proportions, subtly designed big planes of face, quite distinctive brows and eyes, rich lived-in PBR fabric, medium simplified folds and tactile seams, slightly exaggerated silhouette, grounded shadows, neutral soft diffuse daylight. Avoid photo, cartoon, glossy figurine, pixel art and chunky low-poly facets. Nothing trademarked or recognizable, no text on clothes, no celebrity. Carefully aligned design like an atelier casting sheet. Only typeset the exact character name in small bold black condensed grotesk type at top left. UPPER 68% of page: left to right exactly three complete, equally tall, unclipped standing views of the SAME character front, exact side profile, rear (include shoes, identical outfit and accessories). At right a larger detailed head and shoulders three-quarter portrait in default mood. LOWER 32%: one straight row of exactly SIX realistic head studies of that SAME character looking forward with all hair/headgear intact, clearly DIFFERENT facial acting left to right: neutral relaxed gaze / happy smiling narrowed eyes / sad inner brows raised and eyes down / annoyed skeptical asymmetric eyebrow / hyped wide eyes raised brows / angry two brows sharply down and in. Convey expression with brow and eyes. No labels, captions, numbers or extra decoration, neat thin divider only. Ensure each head is separated by whitespace. LIL TEAR. Original slim young adult Dutch emo recording artist, pale freckled face with pink undertones, uneven dark wavy shag with one faded lavender forelock and a tiny single ink teardrop below left eye, downcast gaze, tired dark circles. Oversized washed-out prune hoodie with extra long bunched sleeves partly covering hands, loose hood DOWN, large smoke grey headphones worn around neck with tape repair on one ear cup, visibly holding a small smartphone low in one hand, washed wide black jeans with frayed hems, scuffed bone white canvas skate shoes. Rounded shoulders, head inclined toward phone. Sad portrait.", "OmaRiet": "Studio Grind — original fictional Dutch late night music producer sim. Produce a LANDSCAPE 3:2 polished production character model sheet on a single warm light-gray seamless ground. It must look like a high-quality real-time 3D game character render in grounded stylized realism. Believable adult proportions, subtly designed big planes of face, quite distinctive brows and eyes, rich lived-in PBR fabric, medium simplified folds and tactile seams, slightly exaggerated silhouette, grounded shadows, neutral soft diffuse daylight. Avoid photo, cartoon, glossy figurine, pixel art and chunky low-poly facets. Nothing trademarked or recognizable, no text on clothes, no celebrity. Carefully aligned design like an atelier casting sheet. Only typeset the exact character name in small bold black condensed grotesk type at top left. UPPER 68% of page: left to right exactly three complete, equally tall, unclipped standing views of the SAME character front, exact side profile, rear (include shoes, identical outfit and accessories). At right a larger detailed head and shoulders three-quarter portrait in default mood. LOWER 32%: one straight row of exactly SIX realistic head studies of that SAME character looking forward with all hair/headgear intact, clearly DIFFERENT facial acting left to right: neutral relaxed gaze / happy smiling narrowed eyes / sad inner brows raised and eyes down / annoyed skeptical asymmetric eyebrow / hyped wide eyes raised brows / angry two brows sharply down and in. Convey expression with brow and eyes. No labels, captions, numbers or extra decoration, neat thin divider only. Ensure each head is separated by whitespace. OMA RIET. Elderly Dutch jazz and lo-fi artist, short, compact, friendly with a knowing smile. A very distinctive sculpted silver bun, arched expressive brows, soft cheeks, laugh lines and pale warm skin, tiny gold round reading glasses low on nose. Long dusty lilac wool cardigan with enormous buttons, pleated dark plum skirt and brown loafers. Small structured aged brown leather handbag hanging off forearm. Hands busy knitting an unfinished striped sage and plum scarf with TWO short wooden knitting needles. Slight head tilt, sharp and witty. Happy portrait.", "Kabaal": "Studio Grind — original fictional Dutch late night music producer sim. Produce a LANDSCAPE 3:2 polished production character model sheet on a single warm light-gray seamless ground. It must look like a high-quality real-time 3D game character render in grounded stylized realism. Believable adult proportions, subtly designed big planes of face, quite distinctive brows and eyes, rich lived-in PBR fabric, medium simplified folds and tactile seams, slightly exaggerated silhouette, grounded shadows, neutral soft diffuse daylight. Avoid photo, cartoon, glossy figurine, pixel art and chunky low-poly facets. Nothing trademarked or recognizable, no text on clothes, no celebrity. Carefully aligned design like an atelier casting sheet. Only typeset the exact character name in small bold black condensed grotesk type at top left. UPPER 68% of page: left to right exactly three complete, equally tall, unclipped standing views of the SAME character front, exact side profile, rear (include shoes, identical outfit and accessories). At right a larger detailed head and shoulders three-quarter portrait in default mood. LOWER 32%: one straight row of exactly SIX realistic head studies of that SAME character looking forward with all hair/headgear intact, clearly DIFFERENT facial acting left to right: neutral relaxed gaze / happy smiling narrowed eyes / sad inner brows raised and eyes down / annoyed skeptical asymmetric eyebrow / hyped wide eyes raised brows / angry two brows sharply down and in. Convey expression with brow and eyes. No labels, captions, numbers or extra decoration, neat thin divider only. Ensure each head is separated by whitespace. KABAAL. Dutch adult phonk fanatic, lean, strong jaw, swept-back black hair with slight mullet and tidy pencil moustache, warm tawny light brown skin. Chunky rectangular black wrap-around sports sunglasses on eyes in ALL views with eyebrows fully visible over them, varied mouth expressions essential. Black retro motorsport track jacket with two broad diagonal vermilion red stripes wrapping the shoulders, no logos or lettering. Short zipped hem, wide dark trousers and red-black shoes. Dangling single unbranded car key and fob pinched in right hand. Tense driving posture. Neutral deadpan default portrait.", "NovaBlu": "Studio Grind — original fictional Dutch late night music producer sim. Produce a LANDSCAPE 3:2 polished production character model sheet on a single warm light-gray seamless ground. It must look like a high-quality real-time 3D game character render in grounded stylized realism. Believable adult proportions, subtly designed big planes of face, quite distinctive brows and eyes, rich lived-in PBR fabric, medium simplified folds and tactile seams, slightly exaggerated silhouette, grounded shadows, neutral soft diffuse daylight. Avoid photo, cartoon, glossy figurine, pixel art and chunky low-poly facets. Nothing trademarked or recognizable, no text on clothes, no celebrity. Carefully aligned design like an atelier casting sheet. Only typeset the exact character name in small bold black condensed grotesk type at top left. UPPER 68% of page: left to right exactly three complete, equally tall, unclipped standing views of the SAME character front, exact side profile, rear (include shoes, identical outfit and accessories). At right a larger detailed head and shoulders three-quarter portrait in default mood. LOWER 32%: one straight row of exactly SIX realistic head studies of that SAME character looking forward with all hair/headgear intact, clearly DIFFERENT facial acting left to right: neutral relaxed gaze / happy smiling narrowed eyes / sad inner brows raised and eyes down / annoyed skeptical asymmetric eyebrow / hyped wide eyes raised brows / angry two brows sharply down and in. Convey expression with brow and eyes. No labels, captions, numbers or extra decoration, neat thin divider only. Ensure each head is separated by whitespace. NOVA BLU. Adult Dutch afroswing vocalist, warm deep brown skin, bright eyes, expressive round cheeks and full smile, neat twist braids gathered in a high fan ponytail. Huge amber tinted sunglasses balanced high ON TOP of head leaving eyes visible. Gold hoops. A loose petrol green cropped utility jacket over cream fitted t-shirt, saffron orange crossbody bag, indigo wide leg denim with white stitching, white leather sneakers. Relaxed hip to one side with sense of movement. Happy portrait.", "Spike": "Studio Grind — original fictional Dutch late night music producer sim. Produce a LANDSCAPE 3:2 polished production character model sheet on a single warm light-gray seamless ground. It must look like a high-quality real-time 3D game character render in grounded stylized realism. Believable adult proportions, subtly designed big planes of face, quite distinctive brows and eyes, rich lived-in PBR fabric, medium simplified folds and tactile seams, slightly exaggerated silhouette, grounded shadows, neutral soft diffuse daylight. Avoid photo, cartoon, glossy figurine, pixel art and chunky low-poly facets. Nothing trademarked or recognizable, no text on clothes, no celebrity. Carefully aligned design like an atelier casting sheet. Only typeset the exact character name in small bold black condensed grotesk type at top left. UPPER 68% of page: left to right exactly three complete, equally tall, unclipped standing views of the SAME character front, exact side profile, rear (include shoes, identical outfit and accessories). At right a larger detailed head and shoulders three-quarter portrait in default mood. LOWER 32%: one straight row of exactly SIX realistic head studies of that SAME character looking forward with all hair/headgear intact, clearly DIFFERENT facial acting left to right: neutral relaxed gaze / happy smiling narrowed eyes / sad inner brows raised and eyes down / annoyed skeptical asymmetric eyebrow / hyped wide eyes raised brows / angry two brows sharply down and in. Convey expression with brow and eyes. No labels, captions, numbers or extra decoration, neat thin divider only. Ensure each head is separated by whitespace. SPIKE. Original adult male Dutch rage rapper, very tall and lanky, sharp cheekbones, light brown skin, narrow shaved sides with short spiky bleached top and roots, eyebrow ring. Black oversized washed punk tee with a single original abstract scarlet ink slash on chest, prominent short blunt chrome studded spike choker, loose black parachute cargo trousers with two hanging silver wallet chains on his right side. VERY OVERSIZED chunky ivory white sneakers, deep vermilion outsole and red laces. Animated tilted shoulders, excited grin, defiant eyes in larger portrait.", "Booth": "A single wide 16:9 horizontal video game environment concept, like a carefully art-directed first-person real time 3D game screenshot, no overlays or title, no HUD. Studio Grind, a young beat producer's cramped and incredibly personal DIY recording setup in a real small 3.5m x 4m Dutch apartment bedroom overlooking a rainy river at 01:40 in November. Designed stylized realism with tactile PBR surfaces, authored rounded edge shapes, slightly exaggerated forms. Sharp all the way through, subtle ambient occlusion, muted navy and amber. NOT a photo, not cyberpunk, not pixel or block art. Composition from player's eye level just behind chair, level verticals, 24mm camera. Foreground left-center: one clear readable widescreen monitor the main focus, shows the exact word \"LOOPR\" small at upper left, orderly dark audio software with sequencer clips in subtle violet and cyan, a live coral waveform and a thin vertical playhead, paired black studio monitor speakers on pads, a worn short midi keyboard, audio interface with a single worn knob and coiled cable, closed-back headphones, ratty masking tape, a crooked handwritten take list, one dented tangerine can reading \"RAKET\". A jointed amber desk lamp lights scratches and old ringmarks on the wood. Second focus at the right: a fictional adult male drill rapper Ghost on his feet in the DIY vocal booth TWO METRES away slightly raising one eyebrow at you, chin lifted. Snug matte black knitted full-face BALACLAVA with one opening showing his olive skin, both brown eyes and eyebrows, covered mouth and nose. Glossy black puffer with four fat horizontal baffles, a crossbody strap and pouch with one orange tab, dark cargo pants and gloves, substantial, grounded. A REAL silver condenser mic with shock mount and round black pop filter on a stand offset to one side so his eyes are unobstructed. A striped mattress propped against wall and crooked squares of acoustic foam behind him. Tangled cables held down with gaffer tape. Edge of unmade single bed. Behind between monitor and Ghost a rain streaked window, faded curtains, houseplant, distant Rotterdam-like cable stayed river bridge and towers with amber windows. Fragments of taped homemade abstract gig prints, a thin sliver of purple LED behind desk only. Cool window fill separates black jacket from wall. Apartment feel, no logos other than fictional words specified. Luminous midtones for easy gameplay readability. No fake depth blur.", "Kade": "Wide 16:9 horizontal, premium believable stylized-realism 3D game environment screenshot for the original Dutch producer sim Studio Grind. A November night, lived-in Rotterdam inspired fictional city. Clearly a carefully art directed real-time 3D game, tactile materials, softened edges, slightly simplified forms, deep shadows with rich midtones, well defined scale and clean shapes. First person 24mm, straight verticals, crisp front to back, no player body, no overlay, no HUD, no real brands or logos. Show the inside of a humble rectangular 4.2 x 5.2m Dutch flat bedroom from the entrance at standing eye height looking toward BACK WALL. Keep a clear walking path across the middle. Worn 1.46m wide wooden producer desk against the BACK wall towards the left, single monitor with word LOOPR small on dark purple music sequencer, two speakers on stands, headphones, mini keyboard, wired mic preamp, desk light. To its right along same BACK wall a DIY booth, upright ribbed mattress, crooked foam squares, tiny ON AIR light, gold capsule condenser microphone on a tripod with a round pop shield. NO window behind the desk. Rain-streaked apartment window in the RIGHT SIDE wall to the right of mic looks out at the river and towers, blue grey curtains. Right bottom foreground corner unmade narrow bed. An empty chair. One RAKET soda can. A few personal meaningful objects. No one present. Mood option cold \"Kade\". A stormy evening, desaturated marine-blue atmosphere, steel blue side light from the river washes the right wall with raindrop caustics, one orange pool of sodium light grazing the duvet and windowsill. Monitor as brightest object. Muted violet LED only behind the monitor. Oiled dark planks, rough indigo walls, drawings and photos of port cranes pinned up, a wet jacket on a hook, a reflective bicycle vest, wet footprints that end a few steps inside, radiator, oblique shadows. Localised light sources. Avoid purple washes.", "Ochtend": "Wide 16:9 horizontal, premium believable stylized-realism 3D game environment screenshot for the original Dutch producer sim Studio Grind. A November night, lived-in Rotterdam inspired fictional city. Clearly a carefully art directed real-time 3D game, tactile materials, softened edges, slightly simplified forms, deep shadows with rich midtones, well defined scale and clean shapes. First person 24mm, straight verticals, crisp front to back, no player body, no overlay, no HUD, no real brands or logos. Show the inside of a humble rectangular 4.2 x 5.2m Dutch flat bedroom from the entrance at standing eye height looking toward BACK WALL. Keep a clear walking path across the middle. Worn 1.46m wide wooden producer desk against the BACK wall towards the left, single monitor with word LOOPR small on dark purple music sequencer, two speakers on stands, headphones, mini keyboard, wired mic preamp, desk light. To its right along same BACK wall a DIY booth, upright ribbed mattress, crooked foam squares, tiny ON AIR light, gold capsule condenser microphone on a tripod with a round pop shield. NO window behind the desk. Rain-streaked apartment window in the RIGHT SIDE wall to the right of mic looks out at the river and towers, blue grey curtains. Right bottom foreground corner unmade narrow bed. An empty chair. One RAKET soda can. A few personal meaningful objects. No one present. Mood option \"Laatste tram\". First hint of pale peach dawn on rainy window at 05:45. Slightly tidier and lighter, warm cream plaster walls with rectangular pin marks, grey wool curtains, pale sand plywood desk, sage acoustic panels, plant cuttings in jam jars, oatmeal wool rug, one boxed heap of coiled cables, upright vinyl, small postcard drawings, flat pizza box, a single yellow directional desk lamp. Sparse opal morning sky softly reflected in the black monitor whose DAW UI remains luminous and legible. Cosy and exhausted solitary feeling, beautiful subtle details.", "Zuidkade": "Wide 16:9 horizontal, premium believable stylized-realism 3D game environment screenshot for the original Dutch producer sim Studio Grind. A November night, lived-in Rotterdam inspired fictional city. Clearly a carefully art directed real-time 3D game, tactile materials, softened edges, slightly simplified forms, deep shadows with rich midtones, well defined scale and clean shapes. First person 24mm, straight verticals, crisp front to back, no player body, no overlay, no HUD, no real brands or logos. Exterior HERO gameplay street view from the pavement on the fictitious Zuidkade at 01:45. Left foreground, small corner snackbar in a narrow Dutch dark brick building. Its simple cream illuminated fascia reads exactly \"DE HOEK\" in bold red workman letters, warm light and silhouettes of cook inside. Across its worn threshold a lone customer in a damp jacket. A pair of old Dutch commuter bicycles with rear racks, one blue plastic crate, a torn gig poster and torn stickers on a signpost. On right a damp red cycle track, narrow wet segmental brick pavement and tram rails leading toward the river, a blue white tram number 4 in middle distance, low mooring bollards and a dramatic asymmetrical cable-stayed bridge, port cranes and lit windows across the Maas in mist, immediately feels like the Rotterdam river at night. Sodium amber pools interrupted by broken wet asphalt reflections, dry patches under the shop awning, cooler pale blue LED pools near the river. Tiny violet music shop accent in mid distance. No neon city, no fantasy, no grunge filter. Emphasize warm snackbar entrance as the single playable point of interest, dark calm sky, strong silhouette of bikes. Include unimpeded walking path, no central obstruction.", "LastTake": "Make the one unforgettable gameplay frame that would sell an original premium Dutch producer sim on the strength of the rapper's eyes alone. Studio Grind, landscape 16:9. Grounded stylized-realism 3D game art, a meticulously art-directed authored asset, slightly exaggerated silhouette, graphic readable planes, no photography. Use the supplied character turnaround for the SAME Ghost design. Single image, NO panel, NO split, NO typography, no title or UI. First person from the desk turned toward the DIY mic booth in the back right corner. Tight chest-up medium shot at eye level, subject's eyes sharp on upper third, 2 meters away, eyes in line with viewer. You just blew a take and he has ONE left. Ghost has suddenly stopped bouncing, dropped his chin and leaned a few degrees toward the player with direct controlled furious eye contact. Inside corners of two thick eyebrows pulled down and sharply together, tense lower eyelids, NOT wide-eyed surprise. Left gloved hand halfway gripping crossbody strap, one shoulder rotated towards the exit. Absolutely keep fitted matte black rib-knit balaclava, single horizontal opening for expressive eyebrows and eyes only, covered mouth & nose, sleek thick down jacket with four stacked horizontal black baffles, strap from his RIGHT shoulder (image left) to his LEFT hip (image right). Distinguish rib knit, dim satin technical nylon, coarse seatbelt webbing and soft gloves by reflection width. Small stray wet droplets only on shoulder seams. On left third a gold capsule condenser microphone on shock mount and thin black circular pop screen in profile slightly forward, never cover eyes. BACK wall behind Ghost is a cheap striped secondhand tufted grey mattress propped against roughly taped acoustic foam tiles, RIGHT SIDE WALL has narrow streaked rain window, sodium harbour lights and faint river shapes outside. Warm grazing desk lamp from camera left on his brow, soft cool blue window fill from the right skims the black fabric. Single faint violet bounce by elbow. Moody but readable. Keep characteristic precision and restraint, small imperfect details only where touched. No visible breath, no thick fog, no fluorescent rim, no rapper logos, no text, no weapon."}}, $=s=>document.getElementById(s), cast=Object.keys(data.m).slice(0,7),names=['Ghost','Big Earl','Lil Tear','Oma Riet','Kabaal','Nova Blu','Spike'],tabs=['Wereld','Artiesten','LOOPR','Plattegrond','Masterprompt']
+let tab=0,scene=0,who=0,timer,step=0,sit=0;
+const worlds=[
+['Booth','Eerste sessie','01.40  /  Lichtstudie','Het verhaal zit op het bureau.','De lamp valt op afgebladderd hout, een half afgewerkte lijst en een ingedeukt blik. Kijk van de afspeelkop naar de blik van Ghost. De microfoon laat zijn ogen vrij.','Neem de warme lichtvlek en de handgeschreven lijst mee naar Kade. Het raam moet naar de rechterwand. De tas hoort op Ghosts eigen linkerheup.',['#FFB070','#6F8CFF','#A78BFA','#704931']],
+['Kade','Kade','01.40  /  Mijn keuze','Een spoor tot aan je stoel.','Natte afdrukken lopen vanaf de deur naar het bureau. De havenfoto’s en het schip op de vensterbank verbinden de flat met de straat. De kamer blijft in het midden open.','Behoud deze indeling met meer warmte op de werkplek. Laat ON AIR uit bij een lege booth. Houd de matras tegen de achterwand en test de looproute.',['#222D40','#7898BC','#FFBB82','#B2A4E8']],
+['Ochtend','Laatste tram','05.45  /  Alternatief','Je ziet hoe laat het is.','Het licht op de muur en de lege pizzadoos verraden dat je de nacht hebt doorgehaald. De doos met kabels en de oude stoel passen nog bij een eerste studio.','Gebruik de vroege lucht als tijdsignaal. Houd meubels en wandkleur tijdens één speelsessie gelijk en doof ON AIR als niemand opneemt.',['#BBA384','#CFDCEA','#FFB45F','#777476']],
+['LastTake','Laatste kans','Booth  /  Acteerproef','Hij stopt met veren.','Ghost trekt zijn tasriem strak en zakt met zijn kin. Beide wenkbrauwen staan nu naar binnen. Je krijgt nog één poging.','Houd de arm bij de riem en het popfilter weg van de ogen. Controleer of de blik ook op twee meter werkt. Deze close-up is een regiebeeld.',['#131318','#2A2A30','#FFB070','#6F8CFF']],
+['Zuidkade','Zuidkade','Buiten  /  De Hoek','De snackbar wijst de weg.','Warm licht op de drempel maakt de ingang herkenbaar. Het fietspad en de rails wijzen naar de rivier. De kleine poster kan later veranderen met je reputatie.','Behoud droge plekken onder de luifel. Geef de brug een eigen contour. Laat tram 4 alleen verschijnen als hij volgens het spel rijdt.',['#FFA04A','#DFE8FF','#613631','#463952']]]
+const artists=[
+['Drill','138–146','Kin omhoog, kleine veer op de voorvoet. De matte muts en de glans van de jas moeten ook zonder randlicht los van elkaar blijven.','Bevestig de tas links op zijn heup. Voor boos gaan beide wenkbrauwen omlaag. Voor irritatie beweegt er maar één.'],
+['Boom bap','84–96','Een zware jas, één rustige knik per twee tellen en afgewreven ellebogen. Zijn schouders blijven hangen als hij luistert.','Vereenvoudig huid en baard op speelafstand. Houd de ketting vrij van de kraag.'],
+['Emo / autotune','125–145','Hij staart naar zijn telefoon. Zijn duim stopt even wanneer de juiste melodie binnenkomt. Let op de tape op de oorschelp.','Telefoon rechts, traan onder het linkeroog. Herstel de donkere schoenen met lichte zool uit de game.'],
+['Lo-fi jazz','70–86','Ze breit door, ook als je ernaast zit. Pas bij de laatste kans stoppen de pennen en kijkt ze over haar bril.','Houd de tas aan de rechteronderarm. Laat de pennen zakken voor de microfoon en temper de uitvergroting van de ogen.'],
+['Phonk','125–140','Een korte draai van de pols op de bas. De sleutel beweegt nog even na. De bril maakt de mondhoek extra belangrijk.','Laat de wenkbrauwen boven de bril uitsteken en maak de kaak bij woede strak.'],
+['Afroswing','98–112','Ze leunt op één been en wiegt op de maat. De gele tas volgt iets later. Bij irritatie valt de hele beweging weg.','Houd de bril boven het voorhoofd. Groepeer de twists en plaats de tas aan haar rechterkant.'],
+['Rage','150–170','De grote zolen maken de landing zwaar. De kettingen veren na terwijl zijn hoofd alweer de volgende tel pakt.','Geef de vijfde expressie een actieve knik tegen verwarring met schrik. Houd choker en hoofd buiten het popfilter.']]
+function buttons(ls,k,fn){return ls.map((x,i)=>'<button aria-pressed="'+(k===i)+'" onclick="'+fn+'('+i+')">'+x+'</button>').join('')}
+function heading(x,t){return '<div class="top"><div><span class="tag">'+x+'</span><h1>'+t+'</h1></div></div>'}
+function show(k){$('zoom').src=data.m[k];$('zoom').className='';$('big').showModal()}
+function picture(k,alt){return '<button class="frame" aria-label="Vergroot '+alt+'" onclick="show(\''+k+'\')"><img src="'+data.m[k]+'" alt="'+alt+'"></button><p class="sub">Klik op het beeld om in te zoomen.</p><details><summary>Beeldprompt en herkomst</summary><p class="sub">OpenAI ImageGen · '+(k==='LastTake'?'Ghost-personageblad als referentie':'Tekst naar beeld')+' · Geen seed beschikbaar</p><pre>'+data.ps[k]+'</pre></details>'}
+function setScene(i){scene=i;render()}function setCast(i){who=i;render()}function go(i){tab=i;render();window.scrollTo(0,0)}
+function render(){clearInterval(timer);$('nav').innerHTML=buttons(tabs,tab,'go');const v=$('view')
+if(tab===0){const [k,t,l,h,p,q,c]=worlds[scene];v.innerHTML=heading(l,t)+'<div class="tools">'+buttons(worlds.map(w=>w[1]),scene,'setScene')+'</div><div class="grid"><div>'+picture(k,t)+'</div><aside><span class="tag">Regie / 0'+(scene+1)+'</span><h2>'+h+'</h2><p>'+p+'</p><div class="palette">'+c.map(x=>'<span style="--c:'+x+'">'+x+'</span>').join('')+'</div><hr><h3>Voor de 3D-proef</h3><p>'+q+'</p><button onclick="go('+(scene===3?2:3)+')">'+(scene===3?'Probeer de reacties':'Bekijk de plattegrond')+' →</button></aside></div>'}
+if(tab===1){const [s,b,p,q]=artists[who];v.innerHTML=heading('Cast / 0'+(who+1)+' van 07',names[who])+'<div class="tools">'+buttons(names,who,'setCast')+'</div><div class="grid"><div>'+picture(cast[who],names[who])+'</div><aside><span class="tag">'+b+' bpm</span><h2>'+s+'</h2><p>'+p+'</p><hr><h3>Gezichtenrij</h3><p>Neutraal · blij · verdrietig · geïrriteerd · hyped · boos</p><h3>Voor de 3D-proef</h3><p>'+q+'</p><button onclick="go(2)">Probeer de reacties →</button></aside></div>'}
+if(tab===2)sessionView()
+if(tab===3)plan()
+if(tab===4)v.innerHTML='<article class="manual">'+$('manual').innerHTML+'</article>'
+}
+const situations=[['Wachten',3,'WAITING','Eén opgetrokken wenkbrauw. Hij wacht en kijkt al opzij.','Tick tock, bro.'],['Matige take',0,'3 STARS  /  REVIEW','Een neutrale blik. De take is bruikbaar, er kan nog meer uit.','It\'s mid. Make it harder.'],['Laatste kans',5,'2 STARS  /  1 TAKE LEFT','Beide wenkbrauwen zakken. Zijn beste take scoort hooguit twee sterren. De volgende poging is de laatste.','Bro what is this. You\'re wasting my time.'],['Goede take',4,'4 STARS  /  REVIEW','De ogen gaan open. Een korte knik op de tel maakt duidelijk dat hij enthousiast is.','Yo this is COLD. You\'re actually tapped, bro.'],['Afrekenen',1,'PAID  /  SESSION END','De ogen lachen mee. Zijn schouders mogen ontspannen en de hand laat los.','Here. You\'re on the team now.']]
+function setSit(i){sit=i;sessionView()}
+function sessionView(){
+clearInterval(timer);step=0;let [t,face,n,p,line]=situations[sit]
+$('view').innerHTML=heading('Visuele simulatie  /  Ghost  •  142 bpm','Nog één take')+'<p class="sub">Kies een sessiemoment. De sequencer toont een ritme zonder geluid en gebruikt geen microfoon. De reacties zijn voorbeelden uit de game.</p><div class="tools">'+buttons(situations.map(s=>s[0]),sit,'setSit')+'</div><div id="sess"><div class="daw"><div class="row"><h2>LOOPR</h2><small>DRILL &nbsp; / &nbsp; 142 BPM</small></div><div class="tracks" id="tracks"></div><div id="state">'+n+'</div><button id="play" onclick="play()">▶ Speel ritme af</button><div class="meter"><div id="progress"></div></div></div><div class="card"><div class="reaction"><div class="pic"><img alt="Ghost bij '+t+'" style="left:-'+(face*100)+'%" src="'+data.m.Ghost+'"></div><div><span class="tag">Ghost / drill</span><h2>'+t+'</h2><blockquote>'+line+'</blockquote></div></div><p style="margin-top:20px">'+p+'</p><div class="tools"><button onclick="show(\'LastTake\')">Bekijk waarschuwing in de booth</button></div></div></div><p class="sub">De vijf knoppen kiezen losse situaties. De spelregels en volgorde staan in de masterprompt.</p>'
+$('tracks').innerHTML=[['Kick','#c084fc',[0,6,11]],['Snare','#ddaeff',[8]],['Hi-hat','#a78bfa',[0,2,3,4,6,7,8,10,12,13,14,15]],['808','#fbba76',[0,1,6,11,12]],['Keys','#22d3ee',[0,3,6,10,14]],['Vocal','#fc819c',[0,1,3,4,6,7,9,10,12,13,15]]].map(([l,c,a])=>'<div class="track" style="--col:'+c+'"><span>'+l+'</span>'+Array.from({length:16},(_,i)=>'<i data-step="'+i+'" class="'+(a.includes(i)?'on':'')+'"></i>').join('')+'</div>').join('');timer=null}
+function play(){if(timer){clearInterval(timer);timer=null;$('play').textContent='▶ Hervat';return}$('play').textContent='Ⅱ Pauzeer';let t=performance.now(),first=step;timer=setInterval(()=>{let pos=(first+Math.floor((performance.now()-t)*142*4/60000))%16;step=pos;document.querySelectorAll('.track i').forEach(e=>e.classList.toggle('now',+e.dataset.step===pos));$('progress').style.width=((pos+1)*6.25)+'%'},35)}
+function plan(){ $('view').innerHTML=heading('Bestaande binnenmaten  /  circa 4,2 × 5,2 m','Van deur naar booth')+'<div class="grid"><div class="card"><svg id="map" viewBox="-35 -30 490 580" role="img" aria-label="Plattegrond met bureau linksachter, artiest rechtsachter, raam en bed rechts en looproute vanaf de deur"><defs><pattern id="g" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" stroke="#36323e" fill="none"/></pattern></defs><rect width="420" height="520" fill="url(#g)" stroke="#aca5bc" stroke-width="4"/><g fill="#4a3c32" stroke="#ffb36b"><rect x="67" y="1" width="146" height="78" rx="4"/><rect x="310" y="0" width="100" height="16"/><circle cx="350" cy="40" r="17"/><circle cx="355" cy="75" r="8" fill="#ffb36b"/></g><rect x="315" y="320" width="102" height="198" rx="9" fill="#403953" stroke="#9e8dd2"/><path d="M420 130v140" stroke="#8acbfe" stroke-width="9"/><path d="M42 520H138" stroke="#1b1924" stroke-width="8"/><path id="route" d="M90 480L120 400L235 315L305 215L355 148L350 40" fill="none" stroke="#85ebc5" stroke-dasharray="7 6" stroke-width="3"/><g fill="#f3edf6" font-family="Arial" font-size="15" text-anchor="middle"><text x="140" y="46">Bureau</text><text x="268" y="44">Artiest</text><text x="317" y="83">Mic</text><text x="366" y="421">Bed</text><text x="380" y="203">Raam</text><text x="90" y="514">Deur</text><text x="210" y="-12">4,2 m</text><text transform="translate(-12 260) rotate(-90)">5,2 m</text></g></svg></div><aside><span class="tag">Route van de rapper</span><h2>Het midden blijft vrij.</h2><p>De stippellijn volgt de punten uit de sessie. De microfoon staat vlak bij het laatste segment. Controleer in 3D of jas, tas en standaard vrij langs elkaar komen.</p><button id="routeToggle" onclick="routeToggle()">Verberg route</button><hr><h3>Wat ligt vast?</h3><p>Posities van bureau, bed, raam en microfoon volgen de repo. De bedomtrek en de getekende persoon zijn indicatief. Klein meubilair is weggelaten.</p><h3>Wat verandert?</h3><p>Vooral stof, licht en gebruikssporen. De indeling van Kade blijft leidend. Het raam uit de eerste lichtstudie schuift terug naar rechts.</p></aside></div>'}
+function routeToggle(){let e=$('route'),a=e.style.display!=='none';e.style.display=a?'none':'';$('routeToggle').textContent=a?'Toon route':'Verberg route'}
+render()
+</script></html>

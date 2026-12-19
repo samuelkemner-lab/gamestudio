@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Grind • Nachtshift</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;--ink:#f7f3e9;--a:#ffb875;--v:#c3b4ff;--line:#353539;background:#101012;color:var(--ink);font:15px/1.45 Arial,Helvetica,sans-serif}
+body,h1,h2,p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer;background:transparent;border:0}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #fc5;outline-offset:3px}button:hover{color:#fff}[hidden]{display:none!important}
+#frame{max-width:1640px;width:min(97vw,max(1030px,143vh));margin:auto;padding:0 12px 26px}
+.rowN,.groupN,.hudN,.goN,.logoN,.spaceN,.nextN{display:flex;align-items:center;gap:12px}.rowN,.spaceN,.hudN{justify-content:space-between}
+#topN{padding:18px 0}.logoN{font-size:clamp(18px,2vw,24px);font-weight:1000;font-style:italic;letter-spacing:-1.25px;line-height:1}.logoN svg{width:37px;height:34px;color:var(--a)}
+.tinyN,.keyN,.stepN,.cueN,.hudN,.stampN{font:bold 11px/1.3 'Courier New',monospace;text-transform:uppercase;letter-spacing:1.55px}
+.tinyN{color:#a7a5ab}.stampN{border-left:1px solid #49484b;padding:5px 0 5px 17px;color:var(--a);margin-left:4px}
+.toolN,.goN,#audioN{padding:10px 14px;border:1px solid #414044;border-radius:7px;background:#1a1a1d;font-size:13px;font-weight:600;white-space:nowrap}
+.toolN:hover,.goN:hover,#audioN:hover{background:#323237;border-color:#57575e}
+#audioN{color:var(--v)}.groupN{gap:7px;flex-wrap:wrap}
+#stillN{position:relative;isolation:isolate;overflow:hidden;border-radius:12px;box-shadow:0 14px 38px #0005;background:#1c1d23}
+#imageN{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-3}
+#planeN{position:relative;aspect-ratio:16/9}
+#planeN:before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#07070b99,transparent 23%,transparent 73%,#08070aaf)}
+.hudN,.baseN{position:absolute;left:2.6%;right:2.6%;color:#fff9f1;text-shadow:0 1px 5px #111;pointer-events:none}.hudN{top:5%}.baseN{bottom:4.7%}
+.hudN .cueN{color:#ffe7c8}.baseN h1{font-size:clamp(25px,3.8vw,60px);font-weight:800;line-height:1.02;letter-spacing:-.05em}.baseN .cueN{margin-bottom:8px;color:var(--a)}
+#hintN{position:absolute;bottom:5%;right:3%;background:#121216df;border:1px solid #ffffff50;padding:8px 13px;border-radius:6px;color:#ddd9d2;font-size:12px}
+#stillN.cleanN :is(.hudN,.baseN,#pointsN,#planeN:before){display:none}
+.pinN{position:absolute;left:var(--px);top:var(--py);transform:translate(-50%,-50%);display:flex;align-items:center;padding:5px 11px 5px 5px;gap:8px;background:#101017ed;border:1px solid #ffffff64;border-radius:28px;color:#fff;box-shadow:0 5px 16px #0004;white-space:nowrap;font:bold 13px/1.2 Arial}
+.keyN{display:grid;place-items:center;letter-spacing:0;border-radius:50%;height:25px;width:25px;color:#fff;background:#ffffff25;font-size:12px}
+.pinN.firstN .keyN,.pinN:hover .keyN{background:var(--a);color:#171618}
+.pinN.firstN{border-color:var(--a)}.pinN:hover{border-color:#fff;box-shadow:0 0 0 5px #ffffff25}
+#taskN{padding:17px 2px 18px;gap:22px;border-bottom:1px solid var(--line);min-height:87px}
+#taskN p{font-size:14px;color:#e0dfe4;margin-top:3px}#taskN .tinyN{color:var(--v)}
+#ctaN{background:var(--a);border:0;color:#17120e;font-size:14px;padding:13px 20px}#ctaN:hover{background:#ffd0a5}
+#placesN{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:17px 0 12px}
+.placeN{text-align:left;display:flex;align-items:center;gap:12px;border:1px solid #343438;border-radius:8px;padding:7px;background:#19191c;font-size:14px;font-weight:bold}
+.placeN:hover{background:#27272c}.placeN img{width:29%;aspect-ratio:1.65;object-fit:cover;border-radius:4px}.placeN .stepN{display:block;color:#a6a4ad;letter-spacing:1px;margin-bottom:3px;font-size:10px}
+.placeN[aria-current=true]{border-color:#ffb875b3;background:#2c231e}.placeN[aria-current=true] .stepN{color:var(--a)}
+#stageN{background:#141419;border-radius:12px;border:1px solid #323238;padding:clamp(10px,1.7vw,22px)}
+#headingN{padding:0 0 16px}#headingN h2{letter-spacing:-.7px;font-size:22px}
+#belowN{color:#aaa8b1;font-size:12px;line-height:1.6;padding-top:4px}
+#infoN{max-width:min(94vw,740px);background:#19191e;color:#efeff1;border:1px solid #484853;border-radius:14px;padding:24px;line-height:1.65}#infoN::backdrop{background:#050509c9}#infoN p{margin:12px 0;color:#cccbd2}#infoN summary{cursor:pointer;color:var(--a)}#infoN details{border-top:1px solid var(--line);padding:10px 0}#infoN h2{letter-spacing:-.7px}#infoN h3{margin:22px 0 0}#infoN small{color:#b6b5bf;display:block;padding:8px 0}
+#shortN{display:none}
+@media(max-width:850px){#frame{width:100%;padding:0 10px 14px}.stampN{display:none}.placeN{gap:6px;font-size:12px}.placeN img{width:30%}.toolN,#audioN{font-size:12px;padding:9px}.baseN .cueN{display:none}}
+@media(max-width:680px){#topN{flex-wrap:wrap;gap:12px;padding:12px 0}.logoN{width:100%}.stampN{display:block;margin-left:auto;font-size:10px}.logoN svg{height:24px;width:26px}#topN .groupN{width:100%;gap:5px}#topN .groupN button{flex:1;padding:9px 5px}#placesN{grid-template-columns:1fr 1fr;gap:6px}.pinN{padding:4px;box-shadow:0 2px 6px #0007}.pinN>span+span,.hudN,.baseN,#hintN{display:none}#shortN{display:flex;align-items:center;gap:6px;padding:10px 0 0;flex-wrap:wrap}#shortN button{padding:7px 9px;border-radius:7px;border:1px solid #3c3c41;font-size:12px;background:#17171b}#shortN b{color:var(--a);margin-right:5px}#taskN{display:block;padding:13px 0}.goN{margin-top:10px;width:100%;justify-content:center}#belowN{display:block}.spaceN#belowN button{margin-top:10px}.placeN img{width:29%;aspect-ratio:1.2}.placeN .stepN{font-size:9px}#headingN h2{font-size:16px}#headingN .tinyN{font-size:9px}.keyN{width:23px;height:23px}}
+@media(prefers-reduced-motion:no-preference){.pinN,.goN,.placeN{transition:background .16s,box-shadow .16s,border-color .16s}}
+</style></head>
+<body class="calm"><main id="frame">
+<header class="rowN" id="topN">
+<div class="logoN"><svg viewBox="0 0 42 36" aria-hidden="true"><g fill="currentColor" transform="skewX(-11)"><path d="M7 12h5v14H7zM15 5h5v26h-5zM23 1h5v34h-5zM31 9h5v18h-5zM39 14h4v8h-4z"/></g></svg>STUDIO GRIND <span class="stampN">Nachtshift &nbsp;/&nbsp; 02</span></div>
+<div class="groupN"><button id="audioN" title="Beat starten of stoppen">▶ Beat</button><button id="labN" class="toolN">Beatmaker</button><button id="moveN" class="toolN">Instappen</button><button id="openN" class="toolN">Ontwerp</button><button class="toolN" id="compareN" aria-pressed="true" title="Wissel tussen rustig en origineel">Origineel</button></div>
+</header>
+<section id="stillN">
+<div id="planeN"><img id="imageN" alt=""><div class="hudN"><span class="cueN">● &nbsp; Zuidkade &nbsp;/&nbsp; NL</span><span id="timeN"></span></div>
+<div id="pointsN"></div>
+<div class="baseN"><div class="cueN" id="sceneN"></div><h1 id="titleN"></h1></div><button id="hintN">Verberg acties · H</button></div></section>
+<div id="shortN"></div>
+<section id="stageN" hidden>
+<div class="spaceN" id="headingN"><div><div class="tinyN" id="kickerN"></div><h2 id="moduleN"></h2></div><button class="toolN" id="backN">← Terug</button></div>
+<div id="editorN"><style>
+#sgbeat{container-type:inline-size;display:block;width:100%;margin:auto;background:#141419;color:#f7f6fc;font:14px/1.35 system-ui,sans-serif;letter-spacing:0;border:1px solid #ffffff20;border-radius:16px;box-shadow:0 12px 50px #09081270;text-align:left;overflow:hidden}
+#sgbeat *{box-sizing:border-box}
+#sgbeat button,#sgbeat input{font:inherit;cursor:pointer;margin:0;box-shadow:none;accent-color:#ffb875}
+#sgbeat button{padding:0;border:0;text-transform:none;min-width:0;min-height:0;border-radius:7px;letter-spacing:inherit;background:#292932;color:inherit;display:flex;align-items:center;justify-content:center;transition:filter .1s}
+#sgbeat button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#sgbeat button:disabled{opacity:.42;cursor:default}
+#sgbeat button:enabled:hover{filter:brightness(1.35)}
+#sgbeat .b-top,#sgbeat .b-bottom{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:18px 2.4%;background:#1b1b22}
+#sgbeat .b-top{border-bottom:1px solid #ffffff10}
+#sgbeat .b-project{margin-right:auto;display:flex;align-items:center;gap:12px}
+#sgbeat .b-project b{font-size:17px;font-weight:650;letter-spacing:-.03em}
+#sgbeat small,#sgbeat .b-line,#sgbeat .b-bottom{font:600 11px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.06em;color:#bab7c9}
+#sgbeat small{display:block;color:#ffb875}
+#sgbeat .b-top label,#sgbeat .b-bottom label{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;white-space:nowrap}
+#sgbeat input{display:block;width:clamp(72px,13cqw,154px);padding:0;height:22px;border:none}
+#sgbeat #b-tempo{display:inline-block;width:63px;font:600 13px ui-monospace,monospace;color:#f6e8df}
+#sgbeat #b-play{background:#ffb875;color:#201814;width:115px;height:40px;font-weight:750;gap:10px}
+#sgbeat #b-play i{border:6px solid transparent;border-left:10px solid;width:0;height:0;margin-right:-5px}
+#sgbeat #b-play[aria-pressed=true] i{border:none;background:currentColor;width:10px;height:10px;margin:0}
+#sgbeat #b-reset{padding:0 15px;height:40px;font-size:13px;font-weight:600}
+#sgbeat .b-grid{padding:12px 2.4% 18px;display:grid;gap:7px}
+#sgbeat .b-line{display:grid;grid-template-columns:clamp(110px,15cqw,158px) repeat(16,minmax(0,1fr));gap:clamp(3px,.5cqw,6px);align-items:center}
+#sgbeat .b-line>span{text-align:center;padding:3px 0}
+#sgbeat .b-line>span:first-child{text-align:left}
+#sgbeat .b-line>span:nth-child(4n+2){color:#fff}
+#sgbeat .b-line .b-pad{width:100%;height:clamp(32px,4.6cqw,50px);background:#24242d;border:1px solid #ffffff05;border-radius:5px}
+#sgbeat .b-line .b-pad:nth-child(8n+2),#sgbeat .b-line .b-pad:nth-child(8n+3),#sgbeat .b-line .b-pad:nth-child(8n+4),#sgbeat .b-line .b-pad:nth-child(8n+5){background:#2f2f3a}
+#sgbeat .b-line .b-pad:nth-child(4n+2){border-left:2px solid #ffffff20}
+#sgbeat .b-line button.b-pad[aria-pressed=true]{background:var(--b-tint);box-shadow:inset 0 -3px #0002,inset 0 1px #fff4}
+#sgbeat .b-line .b-pad[aria-pressed=true]::after{content:'';width:5px;height:5px;border-radius:4px;background:#14141960}
+#sgbeat .b-line .b-pad.b-current{outline:2px solid #fff;outline-offset:-2px;filter:brightness(1.25)}
+#sgbeat .b-line>span.b-current{background:#fcf9ff;color:#15151a;border-radius:4px}
+#sgbeat .b-line .b-label{padding:0 9px;height:100%;font:600 13px system-ui;letter-spacing:0;color:var(--b-tint);justify-content:flex-start;background:#1f1f27;border-left:3px solid currentColor;text-align:left}
+#sgbeat .b-label svg{width:16px;height:16px;flex-shrink:0;margin-left:auto}
+#sgbeat .b-line.b-muted .b-pad,#sgbeat .b-line.b-muted .b-label{opacity:.46}
+#sgbeat .b-line.b-muted .b-label{text-decoration:line-through}
+#sgbeat .b-bottom{border-top:1px solid #ffffff10;font:13px/1.4 system-ui;letter-spacing:0;padding:13px 2.4%}
+#sgbeat #b-info{flex:1;min-width:165px}
+#sgbeat #b-source{color:#b4a1ff;font:600 11px ui-monospace,monospace}
+@container(max-width:670px){
+#sgbeat .b-grid{gap:4px}
+#sgbeat .b-line{grid-template-columns:79px repeat(16,minmax(0,1fr));gap:2px;font-size:9px}
+#sgbeat .b-line .b-label{padding:0 3px;font-size:11px}
+#sgbeat .b-line .b-pad{height:36px;border-radius:3px}
+#sgbeat .b-top,#sgbeat .b-bottom{gap:8px;padding:10px 2.4%}
+#sgbeat .b-project{width:100%}
+#sgbeat #b-play{width:99px}
+#sgbeat #b-reset{padding:0 9px}
+#sgbeat .b-top label{gap:6px}
+}
+@container(max-width:470px){
+#sgbeat .b-line{grid-template-columns:62px repeat(16,minmax(0,1fr))}
+#sgbeat .b-line>span:not(:nth-child(4n+2)):not(:first-child){color:transparent}
+#sgbeat .b-label svg{display:none}
+#sgbeat .b-line .b-label{font-size:10px}
+#sgbeat .b-line .b-pad[aria-pressed=true]::after{width:3px;height:8px}
+#sgbeat .b-top,#sgbeat .b-bottom{gap:5px}
+#sgbeat #b-play{width:85px;font-size:12px;gap:6px}
+#sgbeat #b-info{flex-basis:100%}
+}
+</style>
+<div id="sgbeat" role="region" aria-label="Beatmaker">
+ <div class="b-top">
+  <div class="b-project"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#b4a1ff" stroke-width="4" stroke-linecap="round"><path d="M3 15v6m7-12v18M18 4v28m8-20v12m7-9v6"/></svg><div><small>F♯ mineur</small><b>Nachtlijn</b></div></div>
+  <label><span id="b-tempo">92 BPM</span><input id="b-speed" type="range" min="65" max="155" value="92" aria-label="Tempo in BPM"></label>
+  <button id="b-play" aria-pressed="false"><i></i><span>Afspelen</span></button>
+  <button id="b-reset" title="Herstel het startpatroon">Herstel</button>
+ </div>
+ <div class="b-grid" id="b-grid"></div>
+ <div class="b-bottom"><span id="b-info" role="status">Klik op blokjes om te tekenen. Tik op een spoor om het te dempen. Haal de bel in de winkel.</span>
+  <span id="b-source">STUDIO</span><label>Volume <input type="range" id="b-volume" min="0" max="100" value="50"></label>
+ </div>
+</div>
+<script>
+(()=>{
+ const by=id=>document.getElementById('b-'+id);
+ const names=['Kick','Snare','Hi-hat','808','Winkelbel'],colors=['#ffb875','#fd8da3','#83ddd0','#b4a1ff','#ffdb82'];
+ const defaults=[[0,6,10,14],[4,12],[0,2,4,6,7,8,10,12,14,15],[0,6,10,14],[2,9,11,15]];
+ const speakers='<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 8h3l5-4v12l-5-4H2Z M13 7q3 3 0 6 M16 4q6 6 0 12"/></svg>';
+ const buttons=[],labels=[],lines=[],cols=Array.from({length:16},()=>[]);
+ let pattern=[],mute=[],unlocked=false,playing=false,radio=false,inCar=false,ctx,out,mix,low,high,noise,timer,frame,cursor=-1,next=0,index=0,queue=[];
+ const node=(type,cls,txt)=>{const n=document.createElement(type);n.className=cls;n.textContent=txt;return n};
+ for(let k=-1;k<5;k++){
+  const row=node('div','b-line','');by('grid').appendChild(row);
+  if(k<0)row.appendChild(node('span','','STAP'));
+  else{
+   row.style.setProperty('--b-tint',colors[k]);lines[k]=row;
+   const label=labels[k]=node('button','b-label',names[k]);row.appendChild(label);label.insertAdjacentHTML('beforeend',speakers);
+   label.onclick=()=>{mute[k]=!mute[k];paint()};buttons[k]=[];
+  }
+  for(let i=0;i<16;i++){
+   const pad=k<0?node('span','',String(i+1)):node('button','b-pad','');row.appendChild(pad);cols[i].push(pad);
+   if(k<0)continue;
+   buttons[k].push(pad);pad.setAttribute('aria-label',names[k]+', stap '+(i+1));
+   pad.onclick=()=>{pattern[k][i]=!pattern[k][i];paint();if(pattern[k][i]&&!mute[k]&&!playing&&init())strike(k,i,ctx.currentTime+.012)};
+  }
+ }
+ function paint(){
+  names.forEach((name,k)=>{
+   const locked=k===4&&!unlocked;
+   labels[k].disabled=locked;labels[k].title=locked?'Pak de winkelbel in de winkel':(mute[k]?'Zet aan':'Demp')+' · '+name;
+   labels[k].setAttribute('aria-label',labels[k].title);labels[k].setAttribute('aria-pressed',String(mute[k]));
+   lines[k].classList.toggle('b-muted',mute[k]);
+   buttons[k].forEach((el,i)=>{el.disabled=locked;el.setAttribute('aria-pressed',String(!locked&&pattern[k][i]))});
+  });
+  by('play').setAttribute('aria-pressed',String(playing));by('play').querySelector('span').textContent=playing?'Stop':'Afspelen';
+ }
+ function reset(){pattern=defaults.map(ds=>cols.map((_,i)=>ds.includes(i)));mute=names.map(()=>false);by('speed').value='92';by('speed').oninput();paint()}
+ function level(){if(out)out.gain.setTargetAtTime(+by('volume').value*.004,ctx.currentTime,.015)}
+ function route(){
+  const active=radio&&inCar;by('source').textContent=active?'AUTORADIO':'STUDIO';
+  if(!ctx)return;
+  low.frequency.setTargetAtTime(active?5100:19000,ctx.currentTime,.023);
+  high.frequency.setTargetAtTime(active?93:20,ctx.currentTime,.023);
+ }
+ function init(){
+  try{
+   if(!ctx){
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    out=ctx.createGain();out.gain.value=0;mix=ctx.createGain();
+    high=ctx.createBiquadFilter();high.type='highpass';low=ctx.createBiquadFilter();low.type='lowpass';
+    mix.connect(high);high.connect(low);low.connect(out);out.connect(ctx.destination);
+    noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.25),ctx.sampleRate);
+    const a=noise.getChannelData(0);for(let n=0;n<a.length;n++)a[n]=Math.random()*2-1;
+    route();level();
+   }
+   if(ctx.state==='suspended')ctx.resume().catch(fail);return true;
+  }catch(e){fail();return false}
+ }
+ function fail(){stop();by('info').textContent='Audio geblokkeerd. Open het gedownloade bestand in je browser.'}
+ function strike(k,i,t){
+  const voice=(type,f,end,peak,dur,attack=.003)=>{
+   const gain=ctx.createGain(),amp=gain.gain;gain.connect(mix);
+   amp.setValueAtTime(0,t);amp.linearRampToValueAtTime(peak,t+attack);amp.exponentialRampToValueAtTime(.0001,t+dur);
+   let v;
+   if(type==='noise'){
+    v=ctx.createBufferSource();v.buffer=noise;
+    const eq=ctx.createBiquadFilter();eq.type='highpass';eq.frequency.value=f;v.connect(eq);eq.connect(gain);
+   }else{
+    v=ctx.createOscillator();v.type=type;v.frequency.setValueAtTime(f,t);if(end)v.frequency.exponentialRampToValueAtTime(end,t+dur*.19);v.connect(gain);
+   }
+   v.start(t);v.stop(t+dur+.002);
+  };
+  if(k===0)voice('sine',158,47,1.05,.4);
+  if(k===1){voice('noise',1400,0,.49,.21);voice('triangle',220,165,.32,.14)}
+  if(k===2)voice('noise',7800,0,i%2?.13:.24,i%4===2?.115:.06);
+  if(k===3){const hz=[46.25,55,41.203,34.648][i>>2];voice('sine',hz,0,.77,.85,.024);voice('triangle',hz*2,0,.23,.49,.018)}
+  if(k===4){const hz=[739.99,880,659.26,554.37][i>>2];voice('sine',hz,0,.27,.68,.007);voice('sine',hz*2.013,0,.096,.27)}
+ }
+ function show(i){
+  if(i===cursor)return;
+  if(cursor>=0)cols[cursor].forEach(el=>el.classList.remove('b-current'));
+  cursor=i;if(i>=0)cols[i].forEach(el=>el.classList.add('b-current'));
+ }
+ function draw(){if(!playing)return;while(queue.length&&queue[0][1]<=ctx.currentTime)show(queue.shift()[0]);frame=requestAnimationFrame(draw)}
+ function schedule(){
+  const now=ctx.currentTime;
+  if(next<now-.06){next=now+.01;queue=[]}
+  while(next<now+.085){
+   pattern.forEach((p,k)=>{if(p[index]&&!mute[k]&&(k!==4||unlocked))strike(k,index,next)});
+   queue.push([index,next]);index=(index+1)%16;next+=15/+by('speed').value;
+  }
+ }
+ function notify(){document.dispatchEvent(new CustomEvent('beatstate',{detail:{playing}}))}
+ function stop(){
+  if(!playing)return;
+  playing=false;clearInterval(timer);cancelAnimationFrame(frame);queue=[];show(-1);
+  const old=mix;old.gain.setTargetAtTime(0,ctx.currentTime,.005);setTimeout(()=>old.disconnect(),95);
+  mix=ctx.createGain();mix.connect(high);paint();notify()
+ }
+ function toggle(){
+  if(playing)return stop();
+  if(!init())return;
+  playing=true;next=ctx.currentTime+.035;index=0;schedule();timer=setInterval(schedule,22);draw();paint();notify();
+ }
+ function unlock(){if(unlocked)return;unlocked=true;by('info').textContent='Winkelbel toegevoegd. Tik op een spoor om het te dempen.';paint()}
+ by('speed').oninput=()=>by('tempo').textContent=by('speed').value+' BPM';
+ by('play').onclick=toggle;by('volume').oninput=level;by('reset').onclick=reset;
+ reset();window.beat={unlock,toggle,stop,car(v){inCar=radio=!!v;route()},filter(v){radio=!!v;route()},isPlaying:()=>playing};
+})();
+</script>
+</div>
+<div id="timingN"><style>
+#sgmotion {color:#f9f4ed;background:#141419;display:grid;grid-template-columns: minmax(0,2fr) minmax(235px,1fr);font:14px/1.45 system-ui,sans-serif;isolation:isolate;border:1px solid #ffffff15;border-radius:16px;overflow:hidden}
+#sgmotion * {box-sizing:border-box}
+#sgmotion .m-scene {display:flex;align-items:center;background:radial-gradient(ellipse at 60% 48%,#2d2936,#16161d 82%);min-width:0}
+#sgmotion svg {display:block;width:100%;height:auto;max-height:430px}
+#sgmotion .m-info {background:#1b1b22;padding:clamp(14px,2vw,24px);display:flex;flex-direction:column;justify-content:center;gap:12px}
+#sgmotion button {appearance:none;display:flex;justify-content:flex-start;align-items:center;text-align:left;background:none;border:0;padding:7px 8px;cursor:pointer;font:inherit;line-height:1.3;color:#ccc8d2;border-radius:6px;min-height:32px;gap:12px;box-shadow:none}
+#sgmotion button:focus-visible,#sgmotion input:focus-visible {outline:2px solid #ffb875;outline-offset:2px}
+#sgmotion button:hover {background:#ffffff12}
+#sgmotion button[aria-current=true] {background:#ffb87515;color:#ffbd86}
+#sgmotion .m-note {color:#d5d0df;font-size:13px;min-height:4.5em;margin:0}
+#sgmotion .m-caps {color:#b4a1ff;font:600 11px/1.4 ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase}
+#sgmotion .m-phases {display:grid;gap:2px}
+#sgmotion .m-phases span {font:12px ui-monospace,monospace;color:#aaa5ba}
+#sgmotion .m-controls {border-top:1px solid #ffffff14;grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:13px 18px;font:13px ui-monospace,monospace}
+#sgmotion #m-play {background:#ffb875;color:#211914;font:bold 13px system-ui;min-width:110px;justify-content:center;min-height:38px}
+#sgmotion #m-play:hover {background:#ffd2a9}
+#sgmotion #m-time {white-space:nowrap;color:#f8eaea}
+#sgmotion #m-slider {accent-color:#ffb875;flex:1;cursor:pointer;min-width:40px;width:100%;height:24px;padding:0;margin:0}
+#sgmotion #m-speed {color:#c6b7ff;border:1px solid #b4a1ff44;min-width:56px;justify-content:center;font:13px monospace}
+@media(max-width:740px){#sgmotion{grid-template-columns:1fr}#sgmotion .m-phases{grid-template-columns:1fr 1fr}#sgmotion .m-phases button{font-size:12px;gap:7px}#sgmotion .m-controls{flex-wrap:wrap;gap:10px;padding:10px}#sgmotion #m-slider{flex-basis:100%;order:-1}#sgmotion #m-time{margin-left:auto}#sgmotion .m-note{min-height:3em}}
+</style>
+<div id="sgmotion">
+<div class="m-scene">
+<svg viewBox="0 0 655 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bovenaanzicht van een bestuurder die via de linkerdeur instapt. Het dak is doorzichtig om de houding te tonen.">
+<defs>
+<pattern id="m-grid" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M23 0H0V23" fill="none" stroke="#c7bfef" stroke-opacity=".08"/></pattern>
+<linearGradient id="m-shell" x2="0" y2="1"><stop stop-color="#f8cb9d"/><stop offset=".09" stop-color="#a6603c"/><stop offset=".41" stop-color="#d89664"/><stop offset=".79" stop-color="#cf8356"/><stop offset="1" stop-color="#7e452f"/></linearGradient>
+<linearGradient id="m-glass" x2="1" y2=".35"><stop stop-color="#1b202e"/><stop offset=".5" stop-color="#48536a"/><stop offset=".53" stop-color="#354153"/><stop offset="1" stop-color="#171923"/></linearGradient>
+<g id="m-seat"><rect x="-28" y="-30" width="63" height="60" rx="14" fill="#35313d" stroke="#736477"/><rect x="-16" y="-19" width="46" height="38" rx="6" fill="#27242f"/><path d="M-5-16V16M4-16V16M13-16V16M22-16V16" stroke="#584d60"/><rect x="-29" y="-26" width="15" height="52" rx="6" fill="#514757" stroke="#8a7484"/><rect x="-33" y="-16" width="15" height="32" rx="6" fill="#332d38"/></g>
+</defs>
+<rect width="655" height="400" fill="url(#m-grid)"/>
+<g fill="#e1dcf0" font-family="monospace" font-size="12" letter-spacing="1.5"><text x="20" y="27">BOVENAANZICHT</text><text x="634" y="27" text-anchor="end" fill="#b4a1ff">DAK OPENGETEKEND</text></g>
+<path d="M0 368H655M0 375H655" stroke="#f8e8d1" stroke-opacity=".22" stroke-width="2"/>
+<path d="M562 103h54l-14-10m14 10-14 10" stroke="#aca2c4" fill="none" stroke-width="2"/>
+<g transform="translate(-36 0)">
+<rect x="143" y="179" width="431" height="176" rx="42" fill="#0c0a13" opacity=".8"/>
+<path d="M148 192Q154 175 194 171L292 169H428L515 171Q564 174 568 201Q579 251 568 301Q564 330 517 334L192 336Q152 335 146 312Q136 252 148 192Z" fill="url(#m-shell)" stroke="#ffcc9a" stroke-width="1.6"/>
+<path d="M150 204L174 195L183 202V302L148 311M492 185L542 194L561 213V291L542 308L490 320Q512 255 492 185Z" fill="#a56443" stroke="#753f2e" stroke-width="2"/>
+<path d="M188 202L254 181L413 181Q472 180 489 206Q503 250 489 297Q473 324 414 324H254L188 302Q177 254 188 202Z" fill="#16151e" stroke="#602f1d" stroke-width="3"/>
+<path d="M191 202L245 187Q230 251 245 317L191 301Q181 250 191 202M436 185Q474 183 487 207Q500 250 487 295Q476 320 436 320Q455 252 436 185Z" fill="url(#m-glass)" stroke="#9e8d94"/>
+<path d="M553 189Q568 195 569 219L560 215L541 189ZM553 316Q568 310 569 286L560 290L541 316Z" fill="#fff5c8"/>
+<path d="M145 212L151 191L159 188L153 216ZM145 292L151 313L159 316L153 288Z" fill="#ff5449"/>
+<path d="M424 322L439 348L428 350L411 330Z" fill="#cb8056" stroke="#ffcb92"/>
+<path d="M515 207L539 217V288L515 298" fill="none" stroke="#ffd19e" opacity=".45"/>
+<g fill="#181521"><rect x="207" y="164" width="49" height="6" rx="3"/><rect x="207" y="335" width="49" height="6" rx="3"/><rect x="466" y="165" width="49" height="6" rx="3"/><rect x="466" y="334" width="49" height="6" rx="3"/></g>
+<use href="#m-seat" x="353" y="216"/><use href="#m-seat" x="353" y="289"/><use href="#m-seat" transform="translate(277 216) scale(.8 1)"/><use href="#m-seat" transform="translate(277 289) scale(.8 1)"/>
+<rect x="336" y="247" width="96" height="11" rx="4" fill="#433e50"/><rect x="398" y="249" width="23" height="7" rx="3" fill="#17151d"/>
+<rect x="306" y="167" width="115" height="23" fill="#201e29"/><path d="M307 177H421" stroke="#877888" stroke-dasharray="4 5"/>
+<ellipse cx="409" cy="214" rx="9" ry="17" stroke="#9f93a0" fill="#191821" stroke-width="3"/><path d="M401 210L416 211M409 210V231" stroke="#807381" stroke-width="4"/>
+<path d="M305 172A116 116 0 0 1 358 74.7L421 172Z" fill="#ffb875" opacity=".08"/>
+<path d="M305 172A116 116 0 0 1 358 74.7" fill="none" stroke="#ffb875" stroke-dasharray="4 4"/>
+<text x="309" y="72" font-size="12" font-family="monospace" fill="#ffca99">57°</text>
+<g id="m-door" transform="translate(421 172)">
+<path d="M-15-2L-2-26L8-24L3-1" fill="#bd774c" stroke="#ffc897"/>
+<rect x="-116" y="-5" width="117" height="12" rx="5" fill="#f3ab72" stroke="#ffe0bf"/><rect x="-107" y="-6" width="19" height="4" rx="2" fill="#382524"/><rect x="-73" y="4" width="20" height="5" rx="2" fill="#483331"/>
+</g>
+<circle cx="421" cy="172" r="4.5" fill="#ffddaa" stroke="#4a332d"/>
+<path d="M305 125C266 73 326 90 343 132S349 196 353 216" stroke="#bfa9ff" stroke-width="2" stroke-dasharray="2 6" fill="none"/>
+<g id="m-feet" stroke="#191727" stroke-width="2" fill="#f7ead7"><rect id="m-lf" x="-7" y="-5" width="22" height="10" rx="5"/><rect id="m-rf" x="-7" y="-5" width="22" height="10" rx="5"/></g>
+<path id="m-legs" fill="none" stroke="#726599" stroke-width="12" stroke-linecap="round"/>
+<path id="m-arms" fill="none" stroke="#b4a1ff" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>
+<g id="m-torso"><rect x="-14" y="-23" width="29" height="46" rx="13" fill="#b4a1ff" stroke="#5b4b92"/><circle cx="-4" cy="0" r="15" fill="#7967c1"/><circle cx="3" cy="0" r="11.5" fill="#332c49" stroke="#e1d6ff" stroke-width="2"/><path d="M9-4L15 0L9 4Z" fill="#f2e8ff"/></g>
+<circle id="m-left" r="6" fill="#ffcf96" stroke="#382333"/><circle id="m-right" r="6" fill="#ffcf96" stroke="#382333"/>
+<circle id="m-hit" r="11" stroke="#ffcd9a" stroke-width="1.8" fill="none"/>
+</g>
+<g transform="translate(22 195)" font-family="monospace" font-size="13"><circle cx="5" cy="1" r="5" fill="#b4a1ff"/><text x="0" y="23" fill="#d2c8f1">Speler</text><circle cx="5" cy="60" r="5" fill="#ffbf86"/><text x="0" y="82" fill="#ffca99">Greep</text></g>
+</svg>
+</div>
+<div class="m-info">
+<div class="m-caps">Timingstudie · Instappen</div>
+<div class="m-phases" id="m-phases"></div>
+<p class="m-note" id="m-note"></p>
+</div>
+<div class="m-controls">
+<button type="button" id="m-play">▶ Afspelen</button>
+<input id="m-slider" type="range" min="0" max="2400" step="1" value="0" aria-label="Moment in de animatie">
+<output id="m-time">0,00 / 2,40 s</output>
+<button type="button" id="m-speed" aria-label="Afspeelsnelheid wijzigen">1×</button>
+</div>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById('m-'+id),set=(id,attr,v)=>$(id).setAttribute(attr,v),pos=(id,x,y,a=0)=>set(id,'transform','translate('+x+' '+y+') rotate('+a+')');
+const cues=[
+[0,'Naar de greep','De linkervoet staat vast. De linkerhand zoekt de greep terwijl de blik naar de deur draait.'],
+[300,'Deur opent','De hand volgt de greep. De bestuurder stapt schuin achteruit, vrij van de deurboog.'],
+[850,'Over de dorpel','De rechtervoet gaat eerst naar binnen. Het hoofd duikt onder de dakrand en de hand wisselt van greep.'],
+[1300,'In de stoel','De heupen zakken naar de zitting. De rechterhand steunt op het stuur en de linkervoet komt los.'],
+[1730,'Deur dicht','Zodra de linkervoet binnen is, trekt de bestuurder de deur dicht. Het slot klikt bij het eindpunt.'],
+[2140,'Klaar voor vertrek','De linkerhand komt op het stuur. De camera stabiliseert op ooghoogte voordat de besturing vrijkomt.']
+];
+let time=0,speed=1,playing=false,last=0,frame=0,phase=-1;
+const fmt=t=>(t/1000).toFixed(2).replace('.',',');
+const buttons=cues.map(([t,label])=>{const b=document.createElement('button');b.type='button';b.innerHTML='<span>'+fmt(t)+'</span>'+label;b.onclick=()=>{pause();render(t)};$('phases').appendChild(b);return b});
+const rad=a=>a*Math.PI/180;
+function render(t){
+time=t;
+function key(...frames){
+let i=1;while(i<frames.length-1&&t>frames[i][0])i++;
+const a=frames[i-1],b=frames[i],u=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0]))),p=u*u*(3-2*u);
+return a.slice(1).map((v,j)=>v+(b[j+1]-v)*p);
+}
+const [door]=key([300,0],[850,57],[1730,57],[2140,0]),sn=Math.sin(rad(door)),cs=Math.cos(rad(door));
+pos('door',421,172,door);
+const [x,y,a]=key([0,303,120,75],[300,306,124,80],[550,282,99,5],[850,327,107,-12],[1080,338,140,21],[1300,343,164,18],[1730,358,189,4],[2140,353,216,0]);
+pos('torso',x,y,a);
+const lf=key([330,312,129,75],[560,285,87,10],[950,320,100,15],[1300,334,143,23],[1710,400,202,0],[1920,403,203,0]);
+const rf=key([270,292,126,77],[460,279,111,12],[810,334,124,29],[1260,391,214,21],[1600,416,225,0]);
+pos('lf',...lf);pos('rf',...rf);
+set('legs','d','M'+lf[0]+' '+lf[1]+'L'+x+' '+y+'L'+rf[0]+' '+rf[1]);
+const dx=Math.sin(rad(a))*18,dy=-Math.cos(rad(a))*18;
+const l=key([0,328,143],[300,323,167],[850,323,167],[1100,358,178],[2140,358,178],[2400,404,201]);
+if(t>=300&&t<=2140){
+const [dist,offset]=key([850,98,-5],[1100,63,6]);
+l[0]=421-dist*cs-offset*sn;l[1]=172-dist*sn+offset*cs;
+}
+const r=key([0,292,143],[300,290,146],[550,304,121],[850,346,134],[1050,369,161],[1350,408,226]);
+pos('left',...l);pos('right',...r);pos('hit',...l);set('hit','opacity',t>=300&&t<=2140?1:0);
+const arm=(s,h)=>{const u=x+s*dx,v=y+s*dy;return 'M'+u+' '+v+'Q'+(u+h[0])*.5+' '+((v+h[1])*.5-8*s)+' '+h.join(' ')};
+set('arms','d',arm(1,l)+arm(-1,r));
+$('slider').value=t;$('time').textContent=fmt(t)+' / 2,40 s';
+const i=cues.filter(c=>t>=c[0]).length-1;
+if(i!==phase){phase=i;buttons.forEach((b,j)=>b.setAttribute('aria-current',i===j?'true':'false'));$('note').textContent=cues[i][2]}
+}
+function pause(){playing=false;cancelAnimationFrame(frame);$('play').textContent='▶ Afspelen'}
+function tick(now){if(!playing)return;render(Math.min(2400,time+Math.max(0,now-last)*speed));last=now;if(time>=2400)pause();else frame=requestAnimationFrame(tick)}
+$('play').onclick=()=>{if(playing)return pause();if(time>=2400)render(0);playing=true;last=performance.now();$('play').textContent='Ⅱ Pauze';frame=requestAnimationFrame(tick)};
+$('slider').oninput=e=>{pause();render(+e.target.value)};
+$('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;$('speed').textContent=String(speed).replace('.',',')+'×'};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+render(0);
+})();
+</script>
+</div></section>
+<div id="taskN" class="rowN"><div aria-live="polite"><div class="tinyN" id="missionN"></div><p id="txtN"></p></div><button class="goN" id="ctaN"></button></div>
+<nav id="placesN" aria-label="Locaties"></nav>
+<div class="spaceN" id="belowN"><span>Interactief beeldconcept · Geen Godot-opname · Je beat blijft bewaard zolang deze pagina openstaat.</span><button class="toolN" id="quietN">Regen aan</button></div>
+</main><style>/* Nachtshift • rustig beeld */
+.calm{background:#101112;color:#f3f1e9;font-family:"Segoe UI",system-ui,sans-serif;--a:#fbc079;--v:#fbc079;--line:#393734}
+.calm #frame{width:min(100%,max(1000px,149vh));max-width:1950px;padding:0 0 15px}
+.calm #topN,.calm #taskN,.calm #belowN{padding:10px clamp(14px,2.1vw,36px);border:0}
+.calm #topN{min-height:54px}.calm .logoN{font-family:"Arial Narrow","Segoe UI",sans-serif;font-weight:750;font-size:21px;letter-spacing:-.7px;font-style:normal;text-transform:lowercase;gap:14px}
+.calm .logoN::first-letter{text-transform:uppercase}
+.calm .logoN svg,.calm .stampN,.calm .baseN .cueN,.calm .hudN .cueN,.calm .stepN,.calm .placeN img,.calm #missionN,.calm #kickerN{display:none}
+.calm .logoN:after{content:"Nachtshift";font:400 15px "Segoe UI",system-ui,sans-serif;text-transform:none;color:#b9b6ad;letter-spacing:0}
+.calm .toolN,.calm #audioN,.calm #hintN,.calm #compareN{background:transparent;color:#c7c5bf;border:0;border-radius:2px;padding:9px 10px;font:500 14px/1.35 "Segoe UI",system-ui,sans-serif}
+.calm #audioN{width:80px;text-align:left;color:var(--a)}
+.calm .toolN:hover,.calm #compareN:hover,.calm #hintN:hover,.calm #audioN:hover,.calm .placeN:hover{color:white;text-decoration:underline;text-underline-offset:5px}
+.calm #stillN,.calm #stageN,.calm #sgbeat{border-radius:0;box-shadow:none;border:0}
+.calm .hudN,.calm .baseN{top:4.7%;bottom:auto;left:2.6%;right:2.6%;justify-content:flex-end;font:500 16px/1.3 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.1px}
+.calm .baseN h1{font-size:clamp(19px,1.8vw,33px);font-weight:550;letter-spacing:-.035em;text-shadow:0 1px 5px #140b00}
+.calm #planeN:before{background:linear-gradient(180deg,#0707079c,transparent 19%,transparent 84%,#07070780)}
+.calm #hintN{bottom:1.75%;right:1.8%;color:#fff;text-shadow:0 1px 4px #000,0 0 9px #000}
+.calm #stillN.cleanN #hintN{opacity:0}
+.calm #stillN.cleanN:is(:hover,:focus-within) #hintN{opacity:1}
+.calm .pinN{height:44px;width:44px;justify-content:center;gap:0;padding:0;border:0;box-shadow:none;background:transparent}
+.calm .pinN .keyN{font:600 12px/1 system-ui;height:21px;width:21px;color:transparent;background:radial-gradient(circle,#fff 0 19%,#100c0966 22%);border:1.4px solid #fff9;box-shadow:0 1px 3px #0007}
+.calm .pinN.firstN .keyN{border:2px solid #ffd096;background:radial-gradient(circle,#ffd096 0 24%,#1d130b80 26%)}
+.calm .pinN span+span{display:block;position:absolute;top:calc(100% - 3px);opacity:0;pointer-events:none;color:#fff;padding:6px 10px;background:#100e0bea;border-radius:3px;font:500 14px/1.3 "Segoe UI",system-ui,sans-serif}
+.calm .pinN:is(:hover,:focus-visible) span+span{opacity:1}
+.calm .pinN:is(:hover,:focus-visible) .keyN{color:#19120a;background:#ffca87;border-color:#fff2db}
+.calm #taskN{min-height:70px;gap:16px;background:#1a1b1b}
+.calm #taskN p{font-size:clamp(14px,1.2vw,17px);margin:0;color:#f4f1e9;line-height:1.5}
+.calm #ctaN{background:none;color:var(--a);font:600 15px/1.3 "Segoe UI",system-ui,sans-serif;padding:9px 0;white-space:normal;text-align:right}
+.calm #ctaN:before{content:'E';line-height:22px;border:1px solid currentColor;width:23px;border-radius:3px;font-size:13px;text-align:center;flex:none}
+.calm #ctaN:hover{color:white}
+.calm #placesN{display:flex;flex-wrap:wrap;justify-content:center;margin:10px 0;gap:clamp(12px,4vw,82px)}
+.calm .placeN{padding:9px 4px;border:0;background:none;color:#aeaead;font:500 15px/1.3 "Segoe UI",system-ui,sans-serif}
+.calm .placeN[aria-current=true]{color:#fff;text-decoration:underline;text-decoration-color:var(--a);text-decoration-thickness:2px;text-underline-offset:7px}
+.calm #belowN{padding-top:0;font-size:12px}
+.calm #editorN,.calm #sgbeat,.calm #stageN{background:#191a1b}
+.calm #sgbeat .b-top,.calm #sgbeat .b-bottom{background:#212223}
+.calm #sgbeat .b-project svg{display:none}
+.calm #sgbeat .b-project b{font-size:19px}
+.calm #sgbeat .b-line .b-pad{background:#363737;border-radius:3px;border:1px solid #ffffff0f;box-shadow:inset 0 -3px #14151766}
+.calm #sgbeat .b-line .b-pad:nth-child(8n+2),.calm #sgbeat .b-line .b-pad:nth-child(8n+3),.calm #sgbeat .b-line .b-pad:nth-child(8n+4),.calm #sgbeat .b-line .b-pad:nth-child(8n+5){background:#454641}
+.calm #sgbeat .b-line .b-pad[aria-pressed=true]{background:var(--b-tint);border-top-color:#fff4}
+.calm #sgbeat .b-line .b-pad[aria-pressed=true]:after{background:#121313b3;width:40%;height:3px;border-radius:0}
+.calm #sgbeat .b-line .b-label{border-radius:0;background:transparent}
+.calm #sgbeat .b-line:nth-child(2){--b-tint:#f5ac60!important}
+.calm #sgbeat .b-line:nth-child(3){--b-tint:#dd866c!important}
+.calm #sgbeat .b-line:nth-child(4){--b-tint:#dcd8c8!important}
+.calm #sgbeat .b-line:nth-child(5){--b-tint:#91b5bd!important}
+.calm #sgbeat .b-line:nth-child(6){--b-tint:#e8c278!important}
+.calm #sgbeat #b-source{color:#e6cfab}
+@media(min-width:1050px){.calm #frame{width:100%;max-width:2000px}.calm #stillN{max-height:calc(100svh - 132px)}.calm #planeN{width:100%;height:min(56.25vw,calc(100svh - 132px));min-height:0;aspect-ratio:auto}.calm #imageN{object-fit:contain;background:#0d0e0e}.calm #planeN{max-width:calc((100svh - 132px) * 1.7777778);margin:auto}.calm #topN,.calm #taskN,.calm #belowN{width:min(100%,max(980px,calc((100svh - 132px) * 1.7777778)));margin:auto}.calm #stageN{max-width:1280px;margin:auto}}
+@media(min-width:681px) and (max-width:940px){.calm .logoN:after{display:none}.calm #topN .groupN{gap:0}.calm .toolN,.calm #compareN,.calm #audioN{padding:9px 6px;font-size:13px;width:auto}}
+@media(max-width:680px){
+.calm #topN{gap:4px;padding-top:14px}.calm .logoN{font-size:20px}.calm #topN .groupN{gap:0;justify-content:space-between}
+.calm #topN .groupN button,.calm #topN .groupN #compareN,.calm #topN .groupN #audioN{padding:10px 2px;font-size:12px;flex:none;width:auto}
+.calm #shortN{padding:9px 12px 12px;gap:3px 11px}.calm #shortN button{font-size:13px;background:none;border:0;padding:7px 0}
+.calm .baseN,.calm .hudN{display:flex;top:6%;font-size:12px}.calm .baseN{justify-content:flex-start}.calm .baseN h1{font-size:16px}
+.calm .pinN .keyN{color:#fff;background:#121110dc;font-size:11px;width:23px;height:23px}.calm .pinN.firstN .keyN{background:#fbc079;color:#181616}
+.calm .pinN span+span,.calm #ctaN:before{display:none}
+.calm #taskN{padding:13px 15px}.calm #ctaN{justify-content:flex-start;text-align:left;margin-top:3px}.calm #placesN{gap:8px;justify-content:space-evenly}.calm .placeN{font-size:13px;padding:8px 0}
+.calm #belowN{font-size:12px}.calm #belowN button{display:block;padding-left:0}.calm #sgbeat .b-grid{overflow-x:auto;scrollbar-color:#b4a694 #242424}.calm #sgbeat .b-line{min-width:618px;grid-template-columns:78px repeat(16,minmax(0,1fr))}.calm #sgbeat .b-line>:first-child{position:sticky;left:0;background:#191a1b;z-index:2}.calm #sgbeat .b-line .b-label{background:#191a1b}
+}
+@media(max-width:374px){.calm #topN .groupN button,.calm #topN .groupN #compareN{font-size:11px}.calm .logoN:after{display:none}.calm #placesN{display:grid;grid-template-columns:1fr 1fr;padding-left:15px}}
+@media(hover:none) and (min-width:681px){.calm #shortN{display:flex;gap:14px;padding:10px 14px;flex-wrap:wrap}.calm #shortN button{color:#ddd}.calm #shortN b{color:#fbc079}.calm .pinN .keyN{color:white;background:#141414c9}}
+@media(min-width:1050px){.calm #planeN{height:min(1125px,56.25vw,calc(100svh - 132px))}}
+@media(max-width:680px){#topN .groupN{flex-wrap:wrap} #topN .groupN button{min-width:0} .calm #topN .groupN{row-gap:2px}}
+</style>
+<dialog id="infoN"><div class="spaceN"><h2>Van de kade naar de radio</h2><button class="toolN" id="closeN">Sluiten</button></div>
+<p>Een nachtdienst in een fictieve havenstad. Tik in de winkel een klank aan, bouw er een beat mee en test die in je geparkeerde auto. Met E kies je de voorgestelde actie. De cijfers bedienen de punten in beeld. Met Origineel en Rustig wissel je van weergave. H verbergt de markeringen, Esc gaat terug. Op je telefoon staan de acties ook onder het beeld.</p>
+<h3>Wat hier echt werkt</h3><p>Je maakt een patroon met eigen syntheseklanken. De regen komt uit gefilterde ruis. Dezelfde beat klinkt via twee afluisterstanden. De deurstudie laat contact en timing zien. De locaties zijn stilstaande conceptbeelden. Er is geen rijbesturing, microfoontoegang of opname. Beweging in de uiteindelijke game vraagt animatie op het echte 3D-model.</p>
+<h3>Wat de speler moet zien</h3><p>De voetstappen lopen tot je stoel. De jas hangt nog uit te lekken. Je hoort het patroon uit de winkel terug bij de kade. Achter de microfoon trekt Ghost de band van zijn tas aan als de sessie dreigt te mislukken. Al die signalen werken ook zonder een lange uitleg op het scherm.</p>
+<h3>Rechten en herkomst</h3><p>Alle zes beelden zijn interne AI-referenties. Bouw de uiteindelijke scène met eigen werk of gecontroleerd CC0-materiaal. Laat onder meer de brug, de winkelnaam en de monitor opnieuw ontwerpen en controleren. LOOPR is een werknaam. Een klik op een bronregel toont de gebruikte beeldprompt.</p><div id="sourcesN"></div></dialog>
+<script>
+(()=>{
+const art={"Zuidkade": ["img/Zuidkade.jpg", "Wide 16:9 horizontal, premium believable stylized-realism 3D game environment screenshot for the original Dutch producer sim Studio Grind. A November night, lived-in Rotterdam inspired fictional city. Clearly a carefully art directed real-time 3D game, tactile materials, softened edges, slightly simplified forms, deep shadows with rich midtones, well defined scale and clean shapes. First person 24mm, straight verticals, crisp front to back, no player body, no overlay, no HUD, no real brands or logos. Exterior HERO gameplay street view from the pavement on the fictitious Zuidkade at 01:45. Left foreground, small corner snackbar in a narrow Dutch dark brick building. Its simple cream illuminated fascia reads exactly \"DE HOEK\" in bold red workman letters, warm light and silhouettes of cook inside. Across its worn threshold a lone customer in a damp jacket. A pair of old Dutch commuter bicycles with rear racks, one blue plastic crate, a torn gig poster and torn stickers on a signpost. On right a damp red cycle track, narrow wet segmental brick pavement and tram rails leading toward the river, a blue white tram number 4 in middle distance, low mooring bollards and a dramatic asymmetrical cable-stayed bridge, port cranes and lit windows across the Maas in mist, immediately feels like the Rotterdam river at night. Sodium amber pools interrupted by broken wet asphalt reflections, dry patches under the shop awning, cooler pale blue LED pools near the river. Tiny violet music shop accent in mid distance. No neon city, no fantasy, no grunge filter. Emphasize warm snackbar entrance as the single playable point of interest, dark calm sky, strong silhouette of bikes. Include unimpeded walking path, no central obstruction.", "Studio-Grind-Preview.html"], "LastTake": ["img/LastTake.jpg", "Make the one unforgettable gameplay frame that would sell an original premium Dutch producer sim on the strength of the rapper's eyes alone. Studio Grind, landscape 16:9. Grounded stylized-realism 3D game art, a meticulously art-directed authored asset, slightly exaggerated silhouette, graphic readable planes, no photography. Use the supplied character turnaround for the SAME Ghost design. Single image, NO panel, NO split, NO typography, no title or UI. First person from the desk turned toward the DIY mic booth in the back right corner. Tight chest-up medium shot at eye level, subject's eyes sharp on upper third, 2 meters away, eyes in line with viewer. You just blew a take and he has ONE left. Ghost has suddenly stopped bouncing, dropped his chin and leaned a few degrees toward the player with direct controlled furious eye contact. Inside corners of two thick eyebrows pulled down and sharply together, tense lower eyelids, NOT wide-eyed surprise. Left gloved hand halfway gripping crossbody strap, one shoulder rotated towards the exit. Absolutely keep fitted matte black rib-knit balaclava, single horizontal opening for expressive eyebrows and eyes only, covered mouth & nose, sleek thick down jacket with four stacked horizontal black baffles, strap from his RIGHT shoulder (image left) to his LEFT hip (image right). Distinguish rib knit, dim satin technical nylon, coarse seatbelt webbing and soft gloves by reflection width. Small stray wet droplets only on shoulder seams. On left third a gold capsule condenser microphone on shock mount and thin black circular pop screen in profile slightly forward, never cover eyes. BACK wall behind Ghost is a cheap striped secondhand tufted grey mattress propped against roughly taped acoustic foam tiles, RIGHT SIDE WALL has narrow streaked rain window, sodium harbour lights and faint river shapes outside. Warm grazing desk lamp from camera left on his brow, soft cool blue window fill from the right skims the black fabric. Single faint violet bounce by elbow. Moody but readable. Keep characteristic precision and restraint, small imperfect details only where touched. No visible breath, no thick fog, no fluorescent rim, no rapper logos, no text, no weapon.", "Studio-Grind-Preview.html"], "Kade": ["img/Kade.jpg", "Wide 16:9 horizontal, premium believable stylized-realism 3D game environment screenshot for the original Dutch producer sim Studio Grind. A November night, lived-in Rotterdam inspired fictional city. Clearly a carefully art directed real-time 3D game, tactile materials, softened edges, slightly simplified forms, deep shadows with rich midtones, well defined scale and clean shapes. First person 24mm, straight verticals, crisp front to back, no player body, no overlay, no HUD, no real brands or logos. Show the inside of a humble rectangular 4.2 x 5.2m Dutch flat bedroom from the entrance at standing eye height looking toward BACK WALL. Keep a clear walking path across the middle. Worn 1.46m wide wooden producer desk against the BACK wall towards the left, single monitor with word LOOPR small on dark purple music sequencer, two speakers on stands, headphones, mini keyboard, wired mic preamp, desk light. To its right along same BACK wall a DIY booth, upright ribbed mattress, crooked foam squares, tiny ON AIR light, gold capsule condenser microphone on a tripod with a round pop shield. NO window behind the desk. Rain-streaked apartment window in the RIGHT SIDE wall to the right of mic looks out at the river and towers, blue grey curtains. Right bottom foreground corner unmade narrow bed. An empty chair. One RAKET soda can. A few personal meaningful objects. No one present. Mood option cold \"Kade\". A stormy evening, desaturated marine-blue atmosphere, steel blue side light from the river washes the right wall with raindrop caustics, one orange pool of sodium light grazing the duvet and windowsill. Monitor as brightest object. Muted violet LED only behind the monitor. Oiled dark planks, rough indigo walls, drawings and photos of port cranes pinned up, a wet jacket on a hook, a reflective bicycle vest, wet footprints that end a few steps inside, radiator, oblique shadows. Localised light sources. Avoid purple washes.", "Studio-Grind-Preview.html"], "Studio": ["img/Studio.jpg", "Create one 16:9 horizontal edge-to-edge first-person environment concept for Studio Grind, an original Dutch music producer sandbox. Aim for a physically grounded, slightly stylized real-time 3D game, tactile materials, softened edges and clear silhouettes at normal playing height. Match the rainy Dutch port city mood, contrast, believable restrained realistic game aesthetic and amber vs blue lighting of attached art. No HUD, player or captions, no brands, no real people, no real logos or recognizable copyrighted artwork, no real product designs, no fake text. Full frame, level verticals, clean and sharply readable, natural light falloff. Revisit this exact bedroom from near the entrance. Keep the room geometry, open walking path from the door, tiny rumpled bed right foreground, dark indigo plaster walls, secondhand furniture, music desk left against back wall, gold mic and pop filter on stand against one flat striped upright thrifted mattress taped to that SAME back wall at right, and window on the RIGHT side wall with a DIFFERENT FICTIONAL view of distant amber port cranes across the river through rain, NO bridge. No closed recording booth or wardrobe. Empty room, no one inside, no red lights or ON AIR sign lit anywhere. Make it feel like someone just came home from a late shift desperate to make a beat. The strongest focus is a welcoming rich amber pool of light from a worn mustard metal articulated desk lamp on the wood, beautiful wood scratches, single drink ring, an unbranded orange soda can, handwritten take list, two foam mounted speakers and ivory tiny MIDI keyboard. A central wide black music monitor showing a clear small word LOOPR and sparse cyan and lilac sequencer blocks, and an open slim secondary silver laptop on the left with a simple waveform. Headphones, scuffed black office swivel chair. A few wet shoe prints fading on wooden floor. Personal plant growing from a jar on right sill. Taped hand-drawn fictional harbor sketches on wall. Delicate violet LED softly grazing only the back edge of desk. Keep single small flat bedroom feeling. Crisp distinct readable silhouettes, very restrained weathering, standout golden warm desk lighting. ", "Kade uit Studio-Grind-Preview.html"], "Car": ["img/Car.jpg", "Create one 16:9 horizontal edge-to-edge first-person environment concept for Studio Grind, an original Dutch music producer sandbox. Aim for a physically grounded, slightly stylized real-time 3D game, tactile materials, softened edges and clear silhouettes at normal playing height. Match the rainy Dutch port city mood, contrast, believable restrained realistic game aesthetic and amber vs blue lighting of attached art. No HUD, player or captions, no brands, no real people, no real logos or recognizable copyrighted artwork, no real product designs, no fake text. Full frame, level verticals, clean and sharply readable, natural light falloff. Show the same waterfront from INSIDE the producer's very first secondhand dark petrol green compact hatchback parked safely in a marked bay by the river. Dutch left hand drive from the driver's actual eyes. Single windshield with small sharp droplets around edge and two wiper-cleared arcs. See warm light of the De Hoek snack shop out to the left, its two bicycles and a blue tram receding, quiet wet quayside in front and port cranes across the water instead of the bridge. No recognizable landmarks. Lower half of image a completely original, non-branded car interior. Tactile grey molded fabric on dashboard, worn black steering wheel with blank hub at lower left, 2 small dim amber analog gauges with needles at rest, manual transmission. On the right center stack a retro horizontal backlit amber stereo with physical buttons and a short lit equalizer. A hand labelled blank silver mini cassette with a strip of lilac tape in the tray, coiled aux lead, old receipt. Dark fabric headliner and rear-view mirror. Make scene inviting and believable, no people visible inside, no movie crop, no red lighting effects.", "Zuidkade uit Studio-Grind-Preview.html"], "Store": ["img/Store.jpg", "Create one 16:9 horizontal edge-to-edge first-person environment concept for Studio Grind, an original Dutch music producer sandbox. Aim for a physically grounded, slightly stylized real-time 3D game, tactile materials, softened edges and clear silhouettes at normal playing height. Match the rainy Dutch port city mood, contrast, believable restrained realistic game aesthetic and amber vs blue lighting of attached art. No HUD, player or captions, no brands, no real people, no real logos or recognizable copyrighted artwork, no real product designs, no fake text. Full frame, level verticals, clean and sharply readable, natural light falloff. Move inside the tiny independent beats and records shop on this block of the quay. Interior view from the open door, wearing-in on the floor, eye height, a clear short path through a dense but very legible store. Old honey oak vinyl record bins with distinctive home-made abstract blank graphic sleeves in rust, dusty aqua and lilac, no faces or lettering on the records. The bright focal point is a small audition station right of center with a big pair of well-worn headphones hanging from a hook next to a simple sampler with ivory rubber pads, one cyan status LED and a little vinyl turntable. An inviting hand-painted sign reading exactly \"WAX & WIRES\" above the back wall. Coiled cables hanging in loops, percussion shakers, an old drum machine for repairs on back counter. Narrow tall shop window on left with beads of rain, amber lamps and reflection of a tram and bicycles outside. The only hint of violet comes from the window. An unoccupied music shop, no people. Beautiful human touch, warm honey lamps over the sampler area, blue shadow in corners. ", "Zuidkade uit Studio-Grind-Preview.html"]}, brand='LOOPR', $=id=>document.getElementById(id+'N'), b=window.beat;
+const places=['Zuidkade','Store','Studio','Car'],names=['Zuidkade','Wax & Wires','Thuisstudio','Autoradio'];
+let loc='Studio',mode='',prior='',unlocked=false,radio=true,shared=false,act=[],rain,noise,wet,precip=false,grip=false;
+function weather(){
+ try{
+ if(!rain){rain=new (window.AudioContext||window.webkitAudioContext)();let buf=rain.createBuffer(1,rain.sampleRate*5,rain.sampleRate),a=buf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+ noise=rain.createBufferSource();noise.buffer=buf;noise.loop=true;wet=rain.createGain();wet.gain.value=0;let cut=rain.createBiquadFilter();cut.type='lowpass';cut.frequency.value=3100;noise.connect(cut).connect(wet).connect(rain.destination);noise.start()}
+ rain.resume();precip=!precip;mixRain();$('quiet').textContent=precip?'Regen uit':'Regen aan'
+ }catch{$('quiet').textContent='Audio niet beschikbaar'}
+}
+function mixRain(){if(wet)wet.gain.setTargetAtTime(precip?(loc==='Zuidkade' ? .065 : loc==='Car' ? .036 : .015):0,rain.currentTime,.12)}
+function task(label,line,key,action){$('mission').textContent=label;$('txt').textContent=line;$('cta').textContent=key;$('cta').onclick=action}
+function state(){$('audio').textContent=b.isPlaying()?'■ Stop':'▶ Beat';$('audio').setAttribute('aria-pressed',String(b.isPlaying()))}
+function display(){
+ $('stage').hidden=!mode;$('still').hidden=!!mode;$('short').hidden=!!mode;$('editor').hidden=mode!=='beat';$('timing').hidden=mode!=='motion';
+ document.querySelectorAll('.placeN').forEach((el,i)=>el.setAttribute('aria-current',String(places[i]===(['Kade','LastTake'].includes(loc)?'Studio':loc))));
+ $('still').classList.remove('cleanN');$('hint').textContent='Verberg acties · H';mixRain();state();
+ if(mode){
+ $('module').textContent=mode==='beat'?brand+'  /  Nachtlijn':'De bestuurdersdeur';
+ $('kicker').textContent=mode==='beat'?'Werknaam  ·  Patroon 01':'Bewegingsstudie  ·  Bovenaanzicht';
+ if(mode==='motion')task('Animatieontwerp','Volg de hand bij de greep en de voeten bij de dorpel.','Bekijk vanuit de stoel',()=>go('Car'));
+ else if(!unlocked)task('Optionele klank','De winkel heeft een metalen bel die boven de bas uitkomt. Je patroon blijft staan.','Naar de winkel',()=>go('Store'));
+ else task('03  /  Luister terug','Laat je beat doorlopen en vergelijk de lage tonen in de auto.','Stap in',()=>go('Car'));
+ return}
+ const jump=l=>()=>go(l),lab=()=>openMode('beat'),move=()=>openMode('motion');
+ let name,meta,time;
+ switch(loc){
+ case 'Studio':
+ [name,meta,time]=['Thuisstudio','Boven de kade  /  2 hoog','23:48'];
+ act=[[46,36,'Maak een beat',lab],[68,47,'Naar de mic',jump('LastTake')],[12,64,'Naar buiten',jump('Zuidkade')],[85,32,precip?'Zet regen uit':'Luister naar regen',()=>{weather();display()}],[30,53,'Vorige opstelling',jump('Kade')]];
+ if(!unlocked)task('01  /  Nachtlijn','Wax & Wires sluit om twaalf. Haal de bel voor je beat.','Ga naar buiten',jump('Zuidkade'));
+ else task('02  /  De sessie','Je winkelbel staat in de beatmaker. Probeer twee tikken net voor de snare.','Open '+brand,lab);break;
+ case 'Kade':
+ [name,meta,time]=['Eerste opstelling','Vergelijking  /  vorig concept','23:47'];act=[[46,39,'Nieuwe opstelling',jump('Studio')],[67,34,'Ghost',jump('LastTake')]];
+ task('Vergelijk het licht','De nieuwe werklamp maakt de rand van het bureau, de toetsen en de microfoon beter zichtbaar.','Nieuwe opstelling',jump('Studio'));break;
+ case 'Zuidkade':
+ [name,meta,time]=['Zuidkade','Havenkwartier  /  lijn 4','23:51'];act=[[51,49,'Wax & Wires',jump('Store')],[23,23,'Naar boven',jump('Studio')],[76,68,'Stap in',jump('Car')],[30,64,'De Hoek',()=>task('Op de bon','De verkoper schrijft een tip op je bon. “Luister op goedkope speakers. Dan weet je of die bas werkt.”','Test in de auto',jump('Car'))]];
+ if(unlocked)task('Nachtlijn','Thuis kun je de bel in je ritme zetten.','Naar de studio',jump('Studio'));
+ else task('01  /  Nog negen minuten','Zoek de paarse winkelpui naast De Hoek.','Ga naar binnen',jump('Store'));break;
+ case 'Store':
+ [name,meta,time]=['Wax & Wires','Platen en apparaten  /  open tot 00:00','23:54'];
+ const pickup=()=>{if(!unlocked){unlocked=true;b.unlock()}if(!b.isPlaying())b.toggle();display()};
+ act=[[79,58,unlocked?'Naar je beat':'Pak de bel',unlocked?lab:pickup],[23,42,'Terug naar buiten',jump('Zuidkade')],[49,47,'Luister mee',()=>b.toggle()]];
+ if(unlocked)task('01  /  Binnen','De bel zit in je patroon. Zet de beat aan om hem met de drums te horen.','Open de beatmaker',lab);
+ else task('01  /  Op de toonbank','Tik op de sampler naast de platenspeler. Daarmee voeg je de winkelbel toe en start de beat.','Voeg de bel toe',pickup);break;
+ case 'LastTake':
+ [name,meta,time]=['Nog één take','Ghost  /  Aan de microfoon','00:16'];
+ act=[[21,40,'Terug naar je mix',lab],[57,63,'Lees zijn houding',()=>{grip=true;display()}],[82,32,'Naar de stoel',jump('Studio')]];
+ task('Regie  /  Laatste kans',grip?'Zijn hand klemt om de band. Laat eerst de blik ontspannen en dan pas zijn schouders zakken.':'Ghost is gestopt met meeknikken. Waar zit de spanning in dit beeld?',grip?'Pas de beat aan':'Kijk naar zijn hand',grip?lab:()=>{grip=true;display()});break;
+ case 'Car':
+ [name,meta,time]=['Langs het water','Geparkeerd  /  0 km/u','00:28'];
+ const listen=()=>{if(!b.isPlaying())b.toggle();shared=true;display()};const compare=()=>{radio=!radio;b.filter(radio);shared=true;if(!b.isPlaying())b.toggle();display()};
+ act=[[58,67,!shared?'Start autoradio':radio?'A · Studiomix':'B · Autoradio',!shared?listen:compare],[14,42,'Stap uit',jump('Zuidkade')],[74,28,'Bekijk instappen',move]];
+ task((radio?'B  /  Autoradio':'A  /  Studiomix')+(shared?'   ·   Vergelijking':'  ·  Nachtlijn'),shared?'Hoor je de kick nog door de bas heen? Wissel nog eens of pas je patroon aan.':'Vergelijk je beat met dezelfde mix in de studio. De auto blijft geparkeerd.',!shared?'Start autoradio':radio?'Luister in de studio':'Luister in de auto',!shared?listen:compare);break;
+ }
+ $('image').src=art[loc][0];$('image').alt=name+' • '+meta;$('scene').textContent=meta;$('title').textContent=name;$('time').textContent=time;
+ $('points').replaceChildren();$('short').replaceChildren();
+ act.forEach(([x,y,title,fn],i)=>{let a=document.createElement('button');a.className='pinN'+(i===0?' firstN':'');a.style.setProperty('--px',x+'%');a.style.setProperty('--py',y+'%');a.setAttribute('aria-label',title);a.innerHTML='<span class="keyN">'+(i+1)+'</span><span>'+title+'</span>';a.onclick=fn;$('points').append(a);let q=document.createElement('button');q.innerHTML='<b>'+(i+1)+'</b>'+title;q.onclick=fn;$('short').append(q)})
+}
+function go(l){mode='';loc=l;radio=true;if(l==='Car')shared=b.isPlaying();b.car(l==='Car');display()}
+function openMode(m){if(!mode)prior=loc;mode=m;b.car(false);display()}
+function back(){if(mode)go(prior);else if(loc==='Kade'||loc==='LastTake')go('Studio');else go(loc==='Zuidkade'?'Studio':'Zuidkade')}
+places.forEach((v,i)=>{let tag=document.createElement('button');tag.className='placeN';tag.innerHTML='<img alt=""><span><span class="stepN">0'+(i+1)+' / '+['Straat','Winkel','Studio','Auto'][i]+'</span>'+names[i]+'</span>';tag.querySelector('img').src=art[v][0];tag.onclick=()=>go(v);$('places').append(tag)});
+Object.entries(art).forEach(([k,[,p,ref]])=>{let tag=document.createElement('details');let sum=document.createElement('summary');sum.textContent=k;let note=document.createElement('small');note.textContent='OpenAI ImageGen · Seed onbekend · '+ref;let prompt=document.createElement('p');prompt.textContent=p;tag.append(sum,note,prompt);$('sources').append(tag)});
+$('hint').onclick=()=>{$('hint').textContent=$('still').classList.toggle('cleanN')?'Toon acties · H':'Verberg acties · H'};
+$('lab').onclick=()=>openMode('beat');$('back').onclick=back;$('move').onclick=()=>openMode('motion');$('open').onclick=()=>$('info').showModal();$('close').onclick=()=>$('info').close();$('audio').onclick=()=>b.toggle();$('quiet').onclick=()=>{weather();if(!mode)display()};
+document.addEventListener('beatstate',state);
+document.addEventListener('keydown',e=>{if($('info').open||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
+if(!mode&&e.key.toLowerCase()==='e')$('cta').click();else if(e.key==='Escape')back();else if(!mode&&e.key.toLowerCase()==='h')$('hint').click();else if(!mode&&/^[1-5]$/.test(e.key))act[+e.key-1]?.[3]()});
+$('compare').onclick=()=>{
+ const calm=document.body.classList.toggle('calm');
+ $('compare').textContent=calm?'Origineel':'Rustig';
+ $('compare').setAttribute('aria-pressed',String(calm));
+};
+go('Studio');
+})();
+</script></body></html>

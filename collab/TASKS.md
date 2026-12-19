@@ -9,4 +9,6 @@ Statussen: `todo` · `doing` · `review` (opgeleverd, wacht op controle) · `don
 | 004 | M1b: ~~menu's op `can_pay`, grote aankopen via overboeking~~ ✅; ~~RAKET-varianten, kluis, Pietje, ATM Centraal~~ ✅ | Claude | done | docs/FINANCE_MASTERPROMPT.md §2–3 |
 | 005 | M2: Kadebank + leningen | Claude | todo | docs/FINANCE_MASTERPROMPT.md §4 |
 | 006 | Balans-check van de economie (na `tests/econ_sim.gd`) | ChatGPT | todo (wacht op 004/005) | volgt |
-| 007 | Rappers fotorealistisch: 3 stijlrichtingen (Ghost, Big Earl, Lil Tear) | ChatGPT | todo | to_gpt/007-rapper-style-options.md |
+| 007 | Rappers fotorealistisch: 3 stijlrichtingen (Ghost ✅ proef in Canva; Big Earl, Lil Tear volgen na Sams keuze) | Astra 6.3 | doing | to_gpt/007-rapper-style-options.md |
+| 008 | Character-sheets van de overige 6 rappers + 6 humeuren, in de gekozen stijl | Astra 6.3 | todo (wacht op Sams stijlkeuze) | ASTRA_VISUAL_OVERDRACHT.md §7 |
+| 009 | Style bible: huid, haar, stof, palet, nat en neon | Astra 6.3 | todo (wacht op 008) | ASTRA_VISUAL_OVERDRACHT.md §7 |

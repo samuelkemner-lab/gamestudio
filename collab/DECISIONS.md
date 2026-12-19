@@ -9,3 +9,5 @@
 
 ## Voorstellen (wacht op keuze van Sam)
 (leeg)
+
+- 2026-12-19: Sam wil de personages fotorealistisch. Stijl A/B/C nog niet gekozen (proef Ghost in Canva). Astra 6.3 neemt de visuele werkstroom over (`collab/ASTRA_VISUAL_OVERDRACHT.md`). Claude bouwt het 3D-model (MakeHuman CC0 + Mixamo), AI-beelden blijven referentie.

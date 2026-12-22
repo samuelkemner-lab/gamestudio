@@ -12,3 +12,4 @@ Statussen: `todo` · `doing` · `review` (opgeleverd, wacht op controle) · `don
 | 007 | Rappers fotorealistisch: 3 stijlrichtingen (Ghost ✅ proef in Canva; Big Earl, Lil Tear volgen na Sams keuze) | Astra 6.3 | doing | to_gpt/007-rapper-style-options.md |
 | 008 | Character-sheets van de overige 6 rappers + 6 humeuren, in de gekozen stijl | Astra 6.3 | todo (wacht op Sams stijlkeuze) | ASTRA_VISUAL_OVERDRACHT.md §7 |
 | 009 | Style bible: huid, haar, stof, palet, nat en neon | Astra 6.3 | todo (wacht op 008) | ASTRA_VISUAL_OVERDRACHT.md §7 |
+| 011 | Sharpen-skill + producer MIK17: 4-view T-pose, identity, clean 3D modelling brief | ChatGPT / Claude | review | from_gpt/011-MIK17-character-turnaround.md; to_claude/011-MIK17-3d-implementation.md |
